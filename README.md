@@ -79,7 +79,7 @@ In an [mr-moqui](https://github.com/moqui/mr-moqui#quick-start) checkout:
 ./moq run
 ```
 
-Open `http://localhost:8080` and sign in as `john.doe` with the password `moqui`. The app list shows the BOSS apps.
+Open `https://localhost:8443` and sign in as `john.doe` with the password `moqui`. The app list shows the BOSS apps.
 The demo data is a company, Ziziwork Industries, with its customers, suppliers, products, orders, mail and
 projects. There is also a demo user for each role, such as `sales.rep`, `finance.ar` and `maint.tech`, with the same
 password, to see an app as that role does.
@@ -105,7 +105,7 @@ the commerce forum can read its site. Use `./moq load seed seed-initial install`
 - **[mr-pass](https://github.com/moqui/mr-pass)**, IronStone PASS, is the public side: the Shop that Commerce runs,
   the Forum, and the customer and supplier pages of Sales, Marketing, Customer Service, Accounting and Purchasing.
   PASS runs without BOSS.
-- **[mr-l10n](https://github.com/moqui/mr-l10n)** has Spanish and Simplified Chinese for nine of the apps so far.
+- **[mr-l10n](https://github.com/moqui/mr-l10n)** has Spanish and Simplified Chinese for the apps.
 - **[mr-home](https://github.com/moqui/mr-home)**, IronStone HOME, is a household suite planned on BOSS.
 
 ## Developing
