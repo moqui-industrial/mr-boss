@@ -631,7 +631,7 @@ calendar, Chatter, files and approvals references keep their existing design own
 | Screen | Path | Archetype | Impl | Purpose | Main record | Reused | Roles | Scope | Context |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | ContactDetail | Commons/Contacts/ContactDetail | detail | xml | Maintain the existing contact record | Party | Commons §6 owner; per-app mounts in §3.1 here | party readers | parity | Party partyId |
-| LocalMap (proposed) | `component://tools/screen/Maps/LocalMap.xml`, mounted dialog | detail dialog | xml + shared map widget | View an authorized record location; open full-screen Maps or propose a location when permitted | address, GeoPoint or registered record adapter | framework Maps owner; §3.32 | map-view plus source-record reader; separate source edit for saving | new | registered adapter, canonical record/address purpose, authorized profile and initial extent |
+| LocalMap | `component://tools/screen/Maps/LocalMap.xml`, mounted dialog (`Shared/LocalMap.xml`) | detail dialog | xml + shared map widget | View an authorized record location; open full-screen Maps or propose a location when permitted | address, GeoPoint or registered record adapter | framework Maps owner; §3.32 | map-view plus source-record reader; separate source edit for saving | new | registered adapter, canonical record/address purpose, authorized profile and initial extent |
 | Customer360 | Shared/Customer360 | 360 | xml | Customer operations and financial context | Party | own §3.2 | customer readers | parity | Party partyId |
 | Supplier360 | Shared/Supplier360 | 360 | xml | Supplier sourcing, receipts and AP context | Party | own §3.3 | supplier readers | parity | Party partyId |
 | PersonDetail | Projects/Resources/PersonDetail | 360 | xml | Existing person/resource workbench; links the People-owned HR record | Party | Projects §9; §3.4 here | resource readers | new | Party partyId |
@@ -2286,6 +2286,22 @@ an employee's time entry and no employee rate row.
 formats, standards, projections and editing support. BOSS reuses the widget/dialog and contributes authorized record
 adapters; it does not duplicate the renderer, postal reference dataset or resource/tile service. Needs: CX-MAPS.
 
+**Built** (mr-moqui Maps P3, November 25, 2026): `screen/Shared/LocalMap.xml`, the framework's LocalMap by the thin-wrapper
+rule (`include-screen`, `getConfig` and `storeLocation`; no `source`, which the framework's own route serves), is mounted
+hidden as `LocalMap` under Commons, Sales, Marketing, Customer Service, Maintenance, Warehouse and Manufacturing and reached
+by each root's own grant; no grant names it, and Mantle's adapters ([MapAdapters](https://github.com/moqui/mr-mantle/blob/master/docs/MapAdapters.md))
+check every read and save. **View map** is on each current address of the contact record (`template/ContactRecord.xml`,
+adapter `postalAddress`, so Commons ContactDetail and the Sales, Marketing and Customer Service contact mounts), in
+FacilityDetail's header (`facility`, every app's context) and in Maintenance's EquipmentDetail header (`asset`); a save closes
+the dialog and reloads the host. The answer's route keys (`partyDetail`, `facilityDetail`, `assetDetail`) are resolved under
+the dialog by `service/ironstone/shared/MapLinks.js` to the host app's screen of the record, else
+`PaletteServices.get#RecordLink`'s, for a screen the user may open, leaving out the record shown. `BOSS_CONTACT_ADMIN` holds
+`PARTY_LOCATION_EDIT` (with its bundle row); as in the contact record, the adapter leaves a shared (`_NA_`-owned) contact read
+only and an internal organization's own address to its settings manager (`ADMIN_SETTINGS_MANAGE`, SEC-BOS-89); facility and equipment editors already held `FACILITY_EDIT` and
+`MAINTENANCE_RESOURCE_EDIT`. BOSS adds no Maps app entry: Open in Maps opens the framework's `/qapps/maps` for a holder of its
+own grant. Regression: `test/Shared/RecordMap.spec.js`. Not yet: Customer360, Supplier360, Employee360, OrderDetail and
+ShipmentDetail addresses, Warehouse and Manufacturing equipment headers, Commerce stores and Admin organization contacts.
+
 **Layout and interaction:** **View map** beside an address or coordinate opens a local-context dialog, preserving
 the host form and selected address purpose. The dialog shows the point/area, label, source/precision, nearby context
 and **Open in Maps**. **Choose location** returns a proposed point only for a caller allowed to update that record;
@@ -2300,7 +2316,11 @@ record and other permitted layers. A standalone Maps app grant is separate from 
 Full display fields are the readable record label, canonical identity, selected address text/purpose, longitude,
 latitude or extent, CRS, source/edition, precision, observation/match date where known and permitted record link.
 Full selection inputs add the selected candidate/manual point and current record/address version; neither a profile
-ID nor the client-supplied adapter context is authority. Service package names for the domain adapters are finalized
+ID nor the client-supplied adapter context is authority. `get#RecordMapContext` and `store#RecordLocation` are
+interface services of the framework's `org.moqui.maps.MapServices`
+([Maps §3.2](../../../../../plans/Maps.md#32-map-widget-and-local-map-dialog)); a domain adapter implements them
+and registers by key, and **Choose location** posts to the dialog's own transition, which calls the adapter, so no
+value is handed back to the host form. Service package names for the domain adapters are finalized
 with their owner; these names describe proposed contracts, not existing services or new generic entity writers.
 
 **Per-app context and rollout:**
@@ -3875,7 +3895,7 @@ domain-owned. INS-12 owns the cash forecast service; Accounting keeps no AC row 
 
 | Need | Kind | Owner | Shared contract |
 | --- | --- | --- | --- |
-| CX-MAPS | XML Screen element, Vue component, service type, data model, seed data | framework; Mantle record adapters; app contexts | [Maps](../../../../../plans/Maps.md) owns the OpenLayers Tools browser/dialog, OpenFreeMap, ResourceFacade PMTiles, global/personal metadata, Rust services and postal Geo lookup. §3.32 owns BOSS placement/access; app designs refer to it. All are proposed work, independent of the existing report geomap. |
+| CX-MAPS | XML Screen element, Vue component, service type, data model, seed data | framework; Mantle record adapters; app contexts | [Maps](../../../../../plans/Maps.md) owns the OpenLayers Tools browser/dialog, OpenFreeMap, ResourceFacade PMTiles, global/personal metadata, Rust services and postal Geo lookup. Its configuration screen is `component://tools/screen/Maps/Configuration.xml` (`/qapps/maps/Configuration`), where an administrator also imports the Geo data the lookup reads; none ships. §3.32 owns BOSS placement/access; app designs refer to it. All are proposed work, independent of the existing report geomap. |
 
 ## 8. Decided
 
