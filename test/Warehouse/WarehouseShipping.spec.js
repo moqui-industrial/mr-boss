@@ -99,6 +99,51 @@ feature("labels are bought, a failed print keeps them and offers a reprint, and 
         trackingRows.trackingRows.every(row => row.carrierName == "Test Carrier" && row.shipped)
     }
 })
+feature("the label preview opens a stored label URL only when the server would fetch it (SEC-BAP-126)", {
+    when() {
+        const already = ec.artifactExecution.disableAuthz()
+        const seg = ec.entity.find("mantle.shipment.ShipmentPackageRouteSeg").condition("shipmentId", shipmentId).list()[0]
+        // every route segment of the package, as the preview reads the first it finds
+        const segs = Array.from(
+            ec.entity
+                .find("mantle.shipment.ShipmentPackageRouteSeg")
+                .condition({shipmentId, shipmentPackageSeqId: seg.shipmentPackageSeqId})
+                .list()
+        )
+        const kept = segs.map(row => ({labelImage: row.labelImage, labelUrl: row.labelUrl}))
+        const write = fieldsOf => {
+            ec.artifactExecution.disableAuthz()
+            segs.forEach((row, index) =>
+                ec.entity
+                    .find("mantle.shipment.ShipmentPackageRouteSeg")
+                    .condition({
+                        shipmentId,
+                        shipmentPackageSeqId: row.shipmentPackageSeqId,
+                        shipmentRouteSegmentSeqId: row.shipmentRouteSegmentSeqId
+                    })
+                    .one()
+                    .setAll(fieldsOf(index))
+                    .update()
+            )
+            if (!already) ec.artifactExecution.enableAuthz()
+        }
+        const preview = url => {
+            write(() => ({labelImage: null, labelUrl: url}))
+            return asUser("warehouse.ship", () =>
+                refusal(shipping + "get#LabelDocument", {shipmentId, shipmentPackageSeqId: seg.shipmentPackageSeqId})
+            )
+        }
+        try {
+            return {refused: preview("javascript:alert(1)"), allowed: preview("https://labels.example.com/l.pdf")}
+        } finally {
+            write(index => kept[index])
+        }
+    },
+    then({refused, allowed}) {
+        refused.includes("LABEL_URL_REFUSED")
+        allowed == ""
+    }
+})
 function refusalOrResult(service, parameters) {
     ec.message.pushErrors()
     try {

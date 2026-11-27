@@ -226,3 +226,31 @@ feature("Schedules renders in qvue; Joe Developer may not cancel john.doe's book
         bob.json.statusId == "WefAssigned"
     },
 })
+
+// SEC-BAP-104: another organization's equipment is not listed or booked, manufacturing equipment not listed; the user's
+// organization's equipment is booked (the video kit above)
+feature("another organization's equipment is not listed or booked, and manufacturing equipment not listed or booked from Commons", {
+    when() {
+        const projector = one("mantle.product.asset.Asset", { assetId: "BOSS_DEMO_PROJECTOR" })
+        sys(() => {
+            for (const [assetId, ownerPartyId, classEnumId] of [["BOSS_TEST_OTHER_KIT", "ORG_ACME", "AsClsComputerHard"],
+                    ["BOSS_TEST_MFG_KIT", projector.ownerPartyId, "AsClsMfgEquip"]]) {
+                if (ec.entity.find("mantle.product.asset.Asset").condition("assetId", assetId).one() != null) continue
+                ec.service.sync().name("create#mantle.product.asset.Asset").parameters({ assetId, assetTypeEnumId: "AstTpEquipment", classEnumId,
+                    assetName: "BOSS_TEST " + assetId, ownerPartyId, bookable: "Y" }).call()
+            }
+        })
+        const list = (get("resources", { type: "equipment" }).json.resourceList || []).map((item) => item.key)
+        const other = post("bookSlot", { resource: "equipment|BOSS_TEST_OTHER_KIT", date: day(6), from: "09:00", to: "10:00", purpose: "BOSS_TEST other kit" })
+        // from Commons' Schedules, manufacturing equipment is not booked either (listedOnly); Maintenance's calendar books it
+        const mfg = post("bookSlot", { resource: "equipment|BOSS_TEST_MFG_KIT", date: day(6), from: "09:00", to: "10:00", purpose: "BOSS_TEST mfg kit" })
+        return { list, other, mfg }
+    },
+    then({ list, other, mfg }) {
+        mfg.errors.includes("is not a room or equipment to book")
+        list.includes("equipment|BOSS_DEMO_PROJECTOR")
+        // manufacturing equipment stays out of the list (Manufacturing schedules it); Maintenance books it under its policy
+        !list.includes("equipment|BOSS_TEST_OTHER_KIT") && !list.includes("equipment|BOSS_TEST_MFG_KIT")
+        other.errors.includes("is not a room or equipment to book")
+    },
+})
