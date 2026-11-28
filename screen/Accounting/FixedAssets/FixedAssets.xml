@@ -123,7 +123,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </thead>
                         <tbody>
                 ]]></text>
-                <iterate list="records" entry="rec">
+                <section-iterate name="AssetRows" list="records" entry="rec"><widgets>
                     <text type="html,html-print"><![CDATA[
                             <tr>
                                 <td><code>${rec.assetId}</code></td>
@@ -138,7 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <td class="text-center">${rec.stateText}</td>
                             </tr>
                     ]]></text>
-                </iterate>
+                </widgets></section-iterate>
                 <text type="html,html-print"><![CDATA[
                             <tr class="totals-row">
                                 <td colspan="6" class="text-right">${ec.l10n.localize('GRAND TOTALS')}:</td>
