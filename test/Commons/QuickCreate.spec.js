@@ -35,7 +35,10 @@ spec({
 
 feature("the #kind form renders in qvt (#label)", {
     where: [
-        { kind: "task", label: "Due", parameters: {} },
+        // a web page the desktop app handed over (mr-moqui plans/Autofill-Tools.md §3.10): its title names the task, its address
+        // and selection fill the notes
+        { kind: "task", label: "Due", parameters: { pageUrl: "https://example.com/plan", pageTitle: "The launch plan", pageText: "Ship it on Friday." },
+          also: ["The launch plan", "https://example.com/plan", "Ship it on Friday."] },
         // the server-static form composes "Linked to <record>" in the browser: the record's title is in its data
         { kind: "task", label: "Set up the shared team calendar", parameters: request },
         { kind: "activity", label: "An activity is always on a record", parameters: {} },
@@ -47,12 +50,13 @@ feature("the #kind form renders in qvt (#label)", {
         { kind: "contact", label: "Directory (everyone)", parameters: {} },
         { kind: "request", label: "Customer", parameters: {} },
     ],
-    expect({ kind, label, parameters }) {
+    expect({ kind, label, parameters, also }) {
         const shown = render(Object.assign({ kind }, parameters))
         shown.status == 200
         shown.errors == ""
         !shown.broken
         shown.output.includes(label)
+        (also || []).every((text) => shown.output.includes(text))
         // server-static qvt returns compiled vnode props, not an HTML input; a bare Boolean prop compiles to "".
         kind !== "task" || /\bid:\s*["']QuickTask_workEffortName["'][^}]{0,600}\brequired:\s*(?:true|["']["'])/.test(shown.output)
     },
@@ -277,7 +281,7 @@ feature("an activity on another user's personal contact is refused and makes not
         return { refused, before, after: list("mantle.work.effort.WorkEffort", { workEffortName: "Call a private contact" }).length }
     },
     then({ refused, before, after }) {
-        refused.status == 500
+        refused.status == 400
         after == before
     },
 })
@@ -349,8 +353,8 @@ feature("quick create on a registered record type of an app's screen, by its rul
         store.errors == ""
         storeLink != null
         container.errors == ""
-        unregistered.status == 500
-        joeStore.status == 500
+        unregistered.status == 400
+        joeStore.status == 400
         joeTasks == 0
     },
 })
@@ -389,9 +393,9 @@ feature("a Retail user who is no Commerce staff is refused a store's card and qu
         // a card the user may not see names the id alone, with no type
         !!johnStoreCard.json.typeLabel && !!johnFormCard.json.typeLabel
         !storeCard.json.typeLabel && storeCard.json.title == "POPC_DEFAULT"
-        storeTask.status == 500
+        storeTask.status == 400
         !formCard.json.typeLabel && formCard.json.title == "BOSS_MKT_FORM_VISIT"
-        formTask.status == 500
+        formTask.status == 400
         agentTasks == 0
     },
 })
@@ -419,6 +423,6 @@ feature("a site's card and notes are its organizations' users': Retail's shop si
     then({ retail, services, servicesTask }) {
         !!retail.typeLabel
         !services.typeLabel
-        servicesTask.status == 500
+        servicesTask.status == 400
     },
 })
