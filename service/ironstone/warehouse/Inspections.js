@@ -314,7 +314,7 @@ function choices(p) {
                 .map(row => ({value: row.enumId, label: row.description}))
     }
     if (!Object.hasOwn(sources, p.choice)) throw new Error("Unknown Warehouse inspection choice " + p.choice)
-    return {options: sources[p.choice]()}
+    return {options: lib.selectedOption(sources[p.choice](), term)}
 }
 
 // ===== Today and Home =====

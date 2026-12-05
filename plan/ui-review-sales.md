@@ -1,6 +1,6 @@
 # IronStone BOSS — UI review: Sales
 
-Prepare the first live review of Sales from its [app root](../screen/Sales.xml) at `/qapps/Sales`. The inventory and activities were checked against mr-boss `320ea2e8` on December 4, 2026. **All live outcomes are pending.**
+Prepare the first live review of Sales from its [app root](../screen/Sales.xml) at `/qapps/Sales`. The inventory and activities were checked against mr-boss `320ea2e8` on December 4, 2026. The December 4 live outcomes are recorded in §5.
 
 ## 1. Scope and setup
 
@@ -269,19 +269,35 @@ Use the [framework review method](../../../../../docs/dev/UI-Review.md). Check t
 
 | Activity | Current status | Result, evidence and finding |
 |---|---|---|
-| SAL-01 — Qualify a lead and win the opportunity | pending | — |
-| SAL-02 — Resolve a duplicate customer | pending | — |
-| SAL-03 — Price a quote and obtain approval | pending | — |
-| SAL-04 — Release an order and follow fulfillment | pending | — |
-| SAL-05 — Follow a subscription from its agreement | pending | — |
-| SAL-06 — Explain the pipeline forecast | pending | — |
-| SAL-07 — Quote two lines of an RFQ | pending | — |
-| SAL-08 — Apply a commercial change filed in Customer Service | pending | — |
-| SAL-09 — Explain a negotiated price | pending | — |
-| SAL-S — Supporting inspection | pending | — |
+| SAL-01 — Qualify a lead and win the opportunity | exercised | The representative dismissed qualification of Shelving for three stores and found the same lead after reload. Home showed the owner’s queue and the second representative saw a different lead list. Named pipeline checks retained the qualified record and its activity. [SAL-01-lead-cancellation](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-01-lead-cancellation.json) · [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) |
+| SAL-02 — Resolve a duplicate customer | exercised | The manager compared the two Adatum records side by side, closed the preview and reloaded with both intact. The separate merge scenario confirmed the survivor retained both histories and checked account and finance visibility. [SAL-02-merge-cancel](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-02-merge-cancel.json) · [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) |
+| SAL-03 — Price a quote and obtain approval | exercised | The approver refused a discounted draft with a reason; the representative could not propose it. Editing the same line created a new revision and reopened approval. The issued version retained its PDF when superseded. The PASS recipient opened the issued quote and PDF on a 390 px page, entered the PO, accepted and reopened the receipt. [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) · [Additional checks](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/additional-checks.json) |
+| SAL-04 — Release an order and follow fulfillment | exercised | The order approver released the accepted quote’s order. Warehouse shipped it and billing raised its invoice. Downstream readers reconciled shipment and invoice quantities. On a separate four-unit order, Customer Service withdrew its proposed increase to six; the detail showed cancellation and the original line remained four. [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) · [Additional checks](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/additional-checks.json) |
+| SAL-05 — Follow a subscription from its agreement | exercised | The Wingtip store contract and native subscription appeared together. The reader followed order 100051, returned to its filtered list, applied and cleared both Source and a customer with no matches, and had no follow-up action. The representative scheduled a Wingtip renewal follow-up. SAL-UI-001 was fixed and retested. [Browser walk](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-05-subscriptions.json) · [Source filter](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-05-filter-green.json) · [Empty customer and reset](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-05-select-customer.json) |
+| SAL-06 — Explain the pipeline forecast | exercised | Retail East’s Q4 forecast showed $48,000 open at 50%, $24,000 weighted, and $5,000 won against a $50,000 target. The manager opened Kim Park’s deal and Back restored Q4; the manager’s empty October forecast and the Q4 Sales Summary also rendered. The administrator opened the matching targets and stage setup. [Forecast drill](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-06-team-drill.json) · [Period and summary](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-06-forecast.json) |
+| SAL-07 — Quote two lines of an RFQ | exercised | An inbound Retail RFQ with attachment reached East’s queue. The representative quoted two of its three lines and then the remaining line in a second draft. Declining another request used the requester shown in the preview; the scenario compared the outbound mail destination. [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) |
+| SAL-08 — Apply a commercial change filed in Customer Service | exercised | Customer Service proposed the price, Sales approved it, and the order-change operator applied it. A picked line returned its conflict. The shared customer-service walk independently reopened the applied proposal; see CS-18. [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) |
+| SAL-09 — Explain a negotiated price | exercised | The agreement keeper dismissed End agreement and reloaded the original active period, November 1, 2026 through November 1, 2027. A separate pricing scenario ended a disposable agreement, retained the earlier negotiated quote and priced the next one at the general rate. [SAL-09-agreement-cancel](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-09-agreement-cancel.json) · [sales-commercial scenarios](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/sales-commercial-scenarios.json) |
+| SAL-S — Supporting inspection | exercised / partial | Opened Contoso Labs and followed its contact record. File, conversation and address map continuations remain open. [Browser record](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/customer/SAL-S.json) |
 
-No live findings recorded. Assign `SAL-UI-001` to the first observed finding and retain its activity, route, role, expected and observed result, evidence and retest outcome.
+**SAL-UI-001 · P1 · fixed and verified.** Under Sales → Agreements → Subscriptions, the reader chose Orders with no store, but Find Options offered only Close and Clear Parameters. Closing left both rows visible. The Sales list now declares the Find submit. The reader applied the source, reloaded to one native subscription, and cleared it to restore both records. The SalesRecurrence regression checks the rendered control. [Before](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-05-filter-red.json) · [After](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/SAL-05-filter-green.json)
 
 ## 6. Batch record
 
 December 4, 2026 — Source inventory and activity preparation only. For each live batch record its date, revision, actors, activity IDs, evidence location, findings, and any blocked or partial continuations.
+
+### December 4 live batch
+
+The customer-operations review used mr-boss `e8a8f1d9`, framework `5ecb33cae` and the disposable server on port 8191 with captured mail. The SalesPipelineWalk regression walk passed in headless Chrome at 1280 × 1000 as sales.rep. The [run summary](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/customer/golden.log) and [named walk result](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/customer/golden/TEST-mr-boss.client.SalesPipelineWalk.xml) identify the observed path. Other modes and recovery branches remain open where the activity ledger names them.
+
+Role-specific Chrome sessions used the same disposable database. Each linked browser record gives its login, route, viewport and observed steps. Names and values are demo data. A worklist or configuration screen viewed without performing the activity is marked inspected. Material evidence is at 1920 × 1080 unless the record says otherwise.
+
+The real terminal client opened [Forecast and Sales Summary at 120 × 40](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/customer/SAL-06-terminal.txt). The captures show the controls and renderer text at that width. The remaining terminal interactions are open.
+
+[Customer operations evidence index](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/customer/manifest.md).
+
+## Branch continuation · December 4, 2026
+
+The return and withdrawal checks used separate disposable orders. The PASS customer view used the issued quote and public receipt fixture. The subscription regression and browser captures are linked under SAL-UI-001. [Named checks](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/additional-checks.json)
+
+[Continuation evidence and review conditions](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/coordinator/README.md).

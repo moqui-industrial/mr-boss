@@ -1,6 +1,6 @@
 # IronStone BOSS — UI review: Maintenance
 
-Prepare the first live review of Maintenance from its [app root](../screen/Maintenance.xml) at `/qapps/Maintenance`. The inventory and activities were checked against mr-boss `320ea2e8` on December 4, 2026. **All live outcomes are pending.**
+Prepare the first live review of Maintenance from its [app root](../screen/Maintenance.xml) at `/qapps/Maintenance`. The inventory and activities were checked against mr-boss `320ea2e8` on December 4, 2026. See §5 for the December 4 live outcomes.
 
 ## 1. Scope and setup
 
@@ -269,19 +269,45 @@ Use the [framework review method](../../../../../docs/dev/UI-Review.md). Check t
 
 | Activity | Current status | Result, evidence and finding |
 |---|---|---|
-| MNT-01 — Complete a corrective work order | pending | — |
-| MNT-02 — Share a technician’s location | pending | — |
-| MNT-03 — Triage a request against the right asset | pending | — |
-| MNT-04 — Generate work from a due plan | pending | — |
-| MNT-05 — Resolve a booking conflict | pending | — |
-| MNT-06 — Explain the cost of completed work | pending | — |
-| MNT-07 — Restore equipment after a production outage | pending | — |
-| MNT-08 — Account for parts issued to a repair | pending | — |
-| MNT-09 — Return a customer repair to the case agent | pending | — |
-| MNT-S — Supporting inspection | pending | — |
+| MNT-01 — Complete a corrective work order | exercised | The assigned technician corrected a refused negative duration to 0.5 h on work 100014 and cancelled the completion dialog; the order stayed In Progress. The other technician could not open that assigned work. In the time-entry service the original technician also changed an already-saved one-hour entry to 0.5 hours on the same ID and work order. The earlier supervisor close and printed report remain verified. See mnt01-{alternate-tech,time-refusal,corrected-time-reopened,canceled-completion,retained-correction}. |
+| MNT-02 — Share a technician’s location | exercised | The assigned technician shared synthetic coordinates with the real recipient of a capture-only email. A new browser showed the point and then the ended-share message after Stop. Denying permission left the form unsent. In the native app on an isolated API 36 emulator, the recipient saw movement with the app backgrounded and the Android notification’s Stop removed both sharing and the notification. See mnt02-recipient and mnt02-native-location. |
+| MNT-03 — Triage a request against the right asset | exercised | The requester and planner independently reopened BOSS_MNT_REQ_COMP for compressor C-1. The cost reader followed its unmapped equipment to Room 102, where the authorized facility administrator saved a synthetic point. The reader reopened the mapped room without an edit control and returned to the original request. See mnt03-{compressor-map,reader-mapped-room,reader-mapped-return}. |
+| MNT-04 — Generate work from a due plan | exercised | The approved AC-200 procedure generated the actual phone checklist; the technician supplied evidence and the supervisor amended and waived steps. The plan scenarios covered retired/inapplicable procedures and the generation service rejected a blocked plan without abandoning the other due work. |
+| MNT-05 — Resolve a booking conflict | exercised | The phone approver handled Room 101 from Commons and the organizer rescheduled it. The new time required approval again. The calendar kept booked and blackout intervals distinct; the resource policy rejected dates outside its allowed interval. |
+| MNT-06 — Explain the cost of completed work | exercised | The same repair contained two approved technician entries. After the rate changed from USD 40 to 60 an hour between their start times, the cost reader reopened work 100015 and saw the root/step labor total change from USD 120 to 160; the earlier hour retained the old rate. See mnt06-effective-rates. |
+| MNT-07 — Restore equipment after a production outage | exercised | The production stop linked to the compressor work order. The order started and finished with the asset still down and a follow-up. The supervisor restored it with the follow-up open, and Manufacturing showed availability again. |
+| MNT-08 — Account for parts issued to a repair | exercised | The technician issued two filters and returned one. The cost reader reopened the source IDs, followed Stock for the same product, and saw the Maintenance mount’s Movements limitation. Warehouse showed Issuance 100052 and Receipt 100053 on the actual asset. A Services cost reader with warehouse read access independently saw both source references in its Warehouse ledger. See mnt08-{reader-cost,reader-stock-link,stock-movements,warehouse-source-ledger,scoped-stock}. |
+| MNT-09 — Return a customer repair to the case agent | exercised | The assigned technician completed the gasket repair and stored its intervention report. The service agent sent it and closed the case. The independent test recipient capture contained one addressed message, a body and InterventionReport-100011.pdf for work 100011. See mnt09-recipient-envelope. |
+| MNT-S — Supporting inspection | exercised | On repair 100014 the technician logged the filter return and the cost reader independently added a follow-up. After reopening both messages survived. The same reader viewed the unmapped Services Campus and mapped Room 102 without editing, then returned to that work order’s conversation. The earlier technician attachment downloaded byte-for-byte. See mnts-{reader-reply-retained,reader-mapped-room,reader-back-to-conversation}. |
 
-No live findings recorded. Assign `MNT-UI-001` to the first observed finding and retain its activity, route, role, expected and observed result, evidence and retest outcome.
+**MNT-UI-001 — P1, fixed and verified.** On closed 100015, maint.tech chose More → Print work order. The Material page at 1920 × 1080 showed only the shell, order header and footer. The link now opens the standalone instructions. On the same order the technician saw the organization, room, assignee, Closed status, procedure explanation and completion signoff. Evidence: mnt01-instructions-menu, mnt01-instructions-corrected and regressions.txt. The same link issue affected Manufacturing’s MFG-UI-003. December 5: the correction had been a literal `/apps` URL written as a plain link; the framework now leaves a new-window link to the browser and sends a `/qapps` print on to `/apps` (mr-moqui merge 87b9bbf99), so Print work order is the screen link `Instructions` again (7548081a). MaintenanceWorkOrders checks the rendered link's screen, html-print and `_blank` target, and the acceptance MaintenanceCorrectiveWalk clicks More → Print work order in the browser and reads the instructions at their `/apps` address; activity retest pending.
+
+**MNT-UI-002 — P2, fixed December 5 (d1da14f9, 9ddb9454; mr-mantle 3c5a2eed); regression MaintenanceCosts and MaintenanceParts pass; activity retest pending.** The cost reader saw the posted issue and receipt IDs as plain text. Stock on the Parts tab opened the shared inventory summary, where Movements was unavailable on the Maintenance mount. Opening Warehouse with the same organization and read grant showed the corresponding issue and return. See `mnt08-{reader-cost,reader-stock-link,stock-movements,scoped-stock}`. Each part source on the Costs tab now links its stock in Warehouse, whose ledger shows the movement, for a reader Warehouse admits to that stock, and stays text for others. Movements stays Warehouse's (the InventoryAvailability mount row): the Maintenance mount offers no Movements tab, which MaintenanceParts now checks.
+
+The charge-currency blocker on MNT-09 is recorded by the owning application as CS-UI-002. See the [Customer Service findings](ui-review-customer-service.md) and MNT-09 above.
+
+
+
+### December 4 continuation of previously exercised activities
+
+These rows extend the initial activity ledger after BOSS checkpoint `da9ca546`. The feature-by-feature evidence in mr-moqui-info is [Maintenance scenario results](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss-continuation/production/mnt-executed-scenarios.md). The index maps each activity to its named scenarios. Browser observations name the role or screen. Server and regression observations identify their separate mode. Each row credits the specific branches observed; other recovery variants in the original activity retain their earlier status.
+
+| Activity | Additional observations |
+|---|---|
+| MNT-01 | At phone size the technician started the compressor work and recorded time. The planner also created room work without equipment and used separate assignment; completing and closing retained explicit finish. The Admin offboarding view listed the technician’s open orders for reassignment. |
+| MNT-02 | The scheduled follow-up used an assigned customer repair on a capture-only server. MaintenanceShareLocation separately exercised the assigned repair and customer linkage, sent the link only after confirmation, and confirmed stopping before send leaves mail unsent. Customer view/device checks are distinguished below. |
+| MNT-03 | The requester filed the compressor leak from Commons with a photo. The planner created the linked work and treated a second report as the same fault. On a phone the requester also used Report a problem. The saved-coordinate sample for a facility has its own role and record IDs. |
+| MNT-04 | The planner activated three draft plans, compared the meter’s threshold/staleness and changed an interval with a reason while keeping its old term. An inapplicable procedure blocked van plan activation. The completed AC-200 browser checklist included technician evidence, a supervisor amendment/waiver and its printed PDF. |
+| MNT-05 | The booking manager saw the resource conflict. The approver approved the Room 101 request from the phone inbox. After the organizer moved the meeting it waited for approval again. Approval retained the new time and the calendar distinguished bookings and blackouts. |
+| MNT-06 | The server-screen scenario issued the belt, approved two technician hours and accepted the external rewind. maint.cost saw parts, labor and outside service with sources, the project reflected the repair cost, and the planner lacked the cost panel. |
+| MNT-07 | Start linked the compressor to its open outage. The work order completed with the compressor still down and a follow-up. Ending the shop stop restored nothing; Restore named the open follow-up until a reason was entered. After restoration Manufacturing showed the compressor available. |
+| MNT-08 | The assigned technician issued two filters and returned one. The journal showed maintenance expense and the facility/cost center on the return. Ending the account mapping made the next issue fail until a new mapping was set. MaintenanceMaterials separately rejected a return above the available issuance. |
+| MNT-09 | The agent captured consent; the technician added a gasket, completed the repair and stored its intervention report. The agent sent it from the open case and closed the case herself. The server screen walk asserted the named customer and report; it is distinct from walking the captured customer’s mailbox. |
+| MNT-S | The assigned repair technician logged a note on work order 100015, reloaded it, uploaded review-repair-report.txt, and downloaded all 52 original bytes after reopen. See mnts-posted-conversation, mnts-retained-file and mnts-download-result.txt. The actual terminal distinguishes the unrelated ordinary technician for that record. |
+
 
 ## 6. Batch record
 
 December 4, 2026 — Source inventory and activity preparation only. For each live batch record its date, revision, actors, activity IDs, evidence location, findings, and any blocked or partial continuations.
+
+December 4, 2026 — Live Material review at 1920 × 1080 with Ziziwork Services on disposable demo data, framework `5ecb33cae`, mr-boss `e8a8f1d9`. Evidence stems refer to `2026-12-04-boss/production/` (PNG and JSON). [Verified job instructions](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/production/mnt01-instructions-corrected.txt) · [Regression results](../../../../../../mr-moqui-info/ui-review/2026-12-04-boss/production/regressions.txt).

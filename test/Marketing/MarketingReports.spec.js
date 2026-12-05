@@ -1,12 +1,14 @@
 // Marketing's reports (impl-marketing P20; design-marketing §11 Reports, CampaignPerformance): CampaignPerformance's one qvt render for
-// the analyst, with all of its checks on that render (the options, the demo running campaign's row, the basis, the CSV and print); the
+// the analyst through the web root (its campaign linked inside the app, MKT-UI-001), with all of its checks on that render (the options, the demo running campaign's row, the basis, the CSV and print);
+// DeliveryAnalysis' one html render for the administrator, its send linked inside the app (MKT-UI-001); the
 // Reports tabs of a report reader and the area refused to an author who reads no report; Marketing's entries in Insights' catalog shown
 // through Marketing's catalogue to a report reader and hidden from a user without the report permission;
 // the weekly digest's dashboard computing each of its panels. The rules are Mantle's
 // (test/marketing/MarketingReports, Attribution, MarketingRetention); the scenario is the acceptance MarketingReportsScenario.
 // Run: ./moq test mr-boss --spec MarketingReports
 const lib = ec.resource.script("component://mr-boss/test/Marketing/MarketingSpecLib.js")
-const {ids, users, asUser, invoke, page, system, screenRefusal, shell} = lib
+const {ids, users, asUser, invoke, page, webPage, system, screenRefusal, shell} = lib
+const {linkTo} = ec.resource.script("component://mr-boss/test/LinksLib.js")
 const marketingEntries = [
     "Marketing.Attribution",
     "Marketing.AudienceGrowth",
@@ -49,7 +51,7 @@ feature("CampaignPerformance shows the organization's campaigns with their basis
     when() {
         return {
             report: asUser(users.analyst, () =>
-                page("Reports/CampaignPerformance", {organizationPartyId: ids.organizationId, includeChildren: "true"})
+                webPage("Reports/CampaignPerformance", {organizationPartyId: ids.organizationId, includeChildren: "true"})
             )
         }
     },
@@ -61,9 +63,44 @@ feature("CampaignPerformance shows the organization's campaigns with their basis
         report.output.includes("Spring garden launch")
         report.output.includes("Accepted sends") && report.output.includes("Invoiced net") && report.output.includes("ROI")
         report.output.includes("never added across currencies")
-        report.output.includes("renderMode=html-print")
+        // Print is a link to this report's print view, with its options, in a new window, not a literal /apps URL
+        const print = linkTo(report.output, "Marketing/Reports/CampaignPerformance")
+        print.includes("renderMode=html-print") && print.includes("includeChildren=true") && print.includes('target="_blank"')
         // another organization's campaign is not shown
         !report.output.includes("Service plan renewals")
+        // MKT-UI-001: the campaign links its CampaignDetail inside the app, not as a plain //Marketing URL
+        /href="\/q?apps\/Marketing\/Campaigns\/CampaignDetail\?[^"]*marketingCampaignId=/.test(report.output)
+        !report.output.includes('href="//Marketing/')
+    }
+})
+
+// MKT-UI-001: DeliveryAnalysis' one html render, as the administrator through the web root as the shell serves it, for one demo
+// send: its link opens SendDetail under the app (a //Marketing screen path written as a plain URL sent the browser to host
+// "marketing")
+feature("DeliveryAnalysis links the administrator's send to its SendDetail inside the app", {
+    when() {
+        const rendered = asUser(users.admin, () => {
+            const result = ec.screen
+                .makeTest()
+                .rootScreen("component://webroot/screen/webroot.xml")
+                .renderMode("html")
+                .render("apps/Marketing/Reports/DeliveryAnalysis", {campaignSendId: ids.approvedSendId, lastStandalone: "-2"}, null)
+            const output = String(result.output || "")
+            const errors = Array.from(result.errorMessages || [])
+            ec.message.clearErrors()
+            return {status: result.status, output, errors}
+        })
+        return {
+            status: rendered.status,
+            errors: rendered.errors,
+            failed: /Error rendering|Exception in render/.test(rendered.output),
+            sendHref: rendered.output.match(/href="([^"]*SendDetail[^"]*)"/)?.[1] || ""
+        }
+    },
+    then({status, errors, failed, sendHref}) {
+        status == 200 && errors.length == 0 && !failed
+        sendHref.startsWith("/apps/Marketing/Sends/SendDetail?") || sendHref.startsWith("/qapps/Marketing/Sends/SendDetail?")
+        sendHref.includes("campaignSendId=" + ids.approvedSendId)
     }
 })
 

@@ -502,10 +502,10 @@ function choices(p) {
                 }))
             }
         }
-        return {options: enums[p.choice]()}
+        return {options: lib.selectedOption(enums[p.choice](), term)}
     }
     if (!Object.hasOwn(sources, p.choice)) throw new Error("Unknown Manufacturing inspection choice " + p.choice)
-    return {options: sources[p.choice]()}
+    return {options: lib.selectedOption(sources[p.choice](), term)}
 }
 
 const operations = {gates, inspectionList, inspectionDetail, checklist, certificate, templateList, templateDetail, scan, choices}

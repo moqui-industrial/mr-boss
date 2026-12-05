@@ -2,9 +2,9 @@
 // against the rate, shows a cancelled one apart and never a clock a merge ended; response times time a done clock in business
 // and elapsed time, and a small case by hand (a weekend and a pause on a spec calendar: median and p90); the export is the same
 // rows; return amounts only for a price or accounting reader; the catalogue offers CSAT results to service management only; the
-// shipped service dataset and its breach alert template load; and one qvt render of each report screen and Customer360's
-// Service tab. The access rules are CustomerServiceRecordAccess's; the scenarios (a merge counted once, a manager of one team, open
-// returns) CustomerServiceReportsWalk (acceptance).
+// shipped service dataset and its breach alert template load; Home's measures with a failing provider (CS-UI-008); and one
+// qvt render of each report screen and Customer360's Service tab. The access rules are CustomerServiceRecordAccess's; the
+// scenarios (a merge counted once, a manager of one team, open returns) CustomerServiceReportsWalk (acceptance).
 // Run: ./moq test mr-boss --spec CustomerService/CustomerServiceReports
 const lib = ec.resource.script("component://mr-boss/test/CustomerService/CustomerServiceSpecLib.js")
 const {ids, users, asUser, system, invoke} = lib
@@ -254,6 +254,58 @@ feature("response times by hand: median and p90 in business time (the clock's ca
         total.elapsedP90Minutes == 3960
         total.elapsedP90Text == "2 d 18 h"
         total.openCount == 0
+    }
+})
+
+// CS-UI-008: Home's dashboard with the queue count failing: it is logged and its measures say Unavailable, and the service
+// levels, CSAT and the agent's own split still answer, with no error left. The spec swaps the queue count provider of the
+// Reporting.js module it loads for one that throws and calls that module's dashboard operation itself: get#ServiceDashboard
+// loads the module again (it is not kept from the spec's load), so a swap does not reach a call of the service. Home's panels
+// are the service's own, read before the providers; the service is called once with every provider answering.
+feature("Home's dashboard with a failing queue count still gives the other providers' measures and no error", {
+    when() {
+        const reporting = ec.resource.script("component://mr-boss/service/ironstone/customerservice/Reporting.js")
+        const queueCounts = reporting.dashboardProviders.find(provider => provider.name === "queue counts")
+        const fill = queueCounts.fill
+        let swapped = false
+        queueCounts.fill = () => {
+            swapped = true
+            throw new Error("queue counts are down")
+        }
+        let failing, hasError
+        try {
+            failing = asUser(users.agent, () => {
+                const out = reporting.execute("dashboard", {periodDays: 30, split: true})
+                hasError = ec.message.hasError()
+                return out
+            })
+        } finally {
+            queueCounts.fill = fill
+        }
+        const answering = asUser(users.agent, () => invoke(R + "get#ServiceDashboard", {}))
+        const byKey = out => Object.fromEntries(Array.from(out.measures || []).map(measure => [measure.key, measure]))
+        return {
+            swapped,
+            failing: byKey(failing),
+            hasError,
+            splitKeys: Array.from(failing.splitRows || []).map(measure => measure.key),
+            answering: Array.from(answering.measures || []),
+            answeringPanels: answering.panels
+        }
+    },
+    then({swapped, failing, hasError, splitKeys, answering, answeringPanels}) {
+        swapped == true
+        failing.open.valueText == "Unavailable"
+        failing.unassigned.valueText == "Unavailable"
+        failing.csat.configured == true
+        failing.csat.valueText != "Unavailable"
+        failing.slaCompliance.valueText != "Unavailable"
+        splitKeys.includes("open")
+        hasError == false
+        // the dashboard itself, every provider answering
+        answeringPanels.myCases == true
+        answeringPanels.teamQueues == true
+        answering.every(measure => measure.valueText != "Unavailable")
     }
 })
 

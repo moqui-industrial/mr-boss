@@ -233,7 +233,8 @@ feature("a scrapped expired lot moves to the morgue, posts once to the demo's sc
             toLocationSeqId: "0991",
             comments: "Expired lot"
         }
-        const lots = asUser("warehouse.adjust", () => page("Inventory/Lots", {lotId: "BOSS_WH_LOT_B"}, "html"))
+        // Lots' one qvt render (its status chips are a render-mode qvt template): the adjuster's, of the expired lot
+        const lots = asUser("warehouse.adjust", () => page("Inventory/Lots", {lotId: "BOSS_WH_LOT_B"}, "qvt"))
         const first = asUser("warehouse.adjust", () => post("Inventory/Adjustments/scrapAsset", parameters))
         const retry = asUser("warehouse.adjust", () => post("Inventory/Adjustments/scrapAsset", parameters))
         const inventory = rows("mantle.product.asset.PhysicalInventory", {comments: "Expired lot"})[0]
@@ -255,7 +256,14 @@ feature("a scrapped expired lot moves to the morgue, posts once to the demo's sc
         }
     },
     then({lots, first, retry, inventory, trans, scrapCount, demoCount}) {
+        lots.errors.length == 0
         lots.output.includes("_openDialog=ScrapDialog")
+        // the qvt template of the stock's status: a tonal chip
+        lots.output.match(/<q-chip[^>]*m-tonal[^>]*>\s*Available/) != null
+        // the adjuster corrects every field of a lot (WH-UI-003)
+        lots.output.includes('id="CorrectLot_lotNumber"')
+        lots.output.includes('id="CorrectLot_manufacturedDate"')
+        !lots.output.includes("needs stock adjustment access")
         first == ""
         retry == ""
         qoh("BOSS_WH_P6_OLD") == 0
@@ -275,17 +283,41 @@ feature("the quality manager extends a lot's expiry with a reason, the adjuster 
         const quality = asUser("warehouse.quality", () =>
             post("Inventory/Lots/correctLot", Object.assign({}, parameters, {operationKey: key()}))
         )
-        const lots = asUser("warehouse.read", () => page("Inventory/Lots", {lotId}, "html"))
-        return {adjuster, quality, lots}
+        // Lots' one html render: the quality manager's, with the correction listed; they may only extend the expiry, so the
+        // other fields are shown read-only, saying whose they are (WH-UI-003), and the service still refuses a manufactured
+        // date from them
+        const qualityView = asUser("warehouse.quality", () => page("Inventory/Lots", {lotId}, "html"))
+        // a reader is offered no correction (Correct's condition: either capability)
+        const readerCan = asUser("warehouse.read", () =>
+            lib.invoke("ironstone.warehouse.AccessServices.get#SharedContext", {})
+        ).capabilities
+        const qualityDate = asUser("warehouse.quality", () =>
+            post(
+                "Inventory/Lots/correctLot",
+                Object.assign({}, parameters, {operationKey: key(), expirationDate: null, manufacturedDate: "2026-01-02"})
+            )
+        )
+        return {adjuster, quality, readerCan, qualityView, qualityDate}
     },
-    then({adjuster, quality, lots}) {
+    then({adjuster, quality, readerCan, qualityView, qualityDate}) {
+        qualityView.errors.length == 0
+        qualityView.output.includes(
+            "setting one on a lot that has none needs stock adjustment access, which an administrator can grant"
+        )
+        qualityView.output.includes("Save correction")
+        // the three fields are labelled but have no input; the expiry has one
+        qualityView.output.includes('<label for="CorrectLot_lotNumber">')
+        !qualityView.output.includes('id="CorrectLot_lotNumber"')
+        !qualityView.output.includes('id="CorrectLot_manufacturedDate"')
+        qualityView.output.includes('id="CorrectLot_expirationDate"')
+        qualityDate.includes("PERMISSION_DENIED")
         adjuster.includes("PERMISSION_DENIED")
         quality == ""
         calendar(one("mantle.product.asset.Lot", {lotId}).expirationDate) == "2027-09-30"
         calendar(one("mantle.product.asset.Asset", {assetId: "BOSS_WH_P6_FIX"}).expectedEndOfLife) == "2027-09-30"
-        lots.output.includes("Corrections")
-        lots.output.includes("Stability retest")
-        !lots.output.includes("Correct lot")
+        qualityView.output.includes("Corrections")
+        qualityView.output.includes("Stability retest")
+        !readerCan.adjust && !readerCan.lotExpiryExtend
     }
 })
 

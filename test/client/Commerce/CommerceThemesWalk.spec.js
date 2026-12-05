@@ -2,8 +2,8 @@
 // store's starter theme from Themes, moves the home page's hero below the products in ThemeEditor and saves, then previews
 // the draft at phone width (the frame on ZIZI_SHOP's preview host answers the editor's channel); a publisher validates it
 // on ThemeDetail and publishes it to the site. The authoring rules are Mantle's ThemeAuthoring and BOSS's CommerceThemes;
-// drag and keyboard reordering and the preview's origin check are the acceptance ThemeEditorWalk. Each run moves the hero
-// once more, so it checks the order it made, not a fixed one.
+// drag and keyboard reordering, the preview's origin check and a refused preview host are the acceptance ThemeEditorWalk.
+// Each run moves the hero once more, so it checks the order it made, not a fixed one.
 let pages = {}
 spec({
     setupSpec() {
