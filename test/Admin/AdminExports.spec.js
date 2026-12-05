@@ -4,7 +4,8 @@
 // its owner's export for who may view the book, with the fields asked for, the file to the caller's own response and one
 // record of it (never its content); the data operator, who may view no such book, exports and reads nothing of it, and a
 // user outside the Data area posts nothing to it; Exports lists an export and a scheduled report's delivery as status (its
-// id, state and counters), never its title, a target exported in its owner's place linked by Admin's mount routes, and the
+// id, state and counters), never its title, a target exported in its owner's place linked by Admin's mount routes for the
+// exporter, who may open that place (for a reader who may not it is a disabled item with no href, not checked here), and the
 // report itself stays its recipient's; Backups shows the coverage with the fixed warning to the backup operator, who opens
 // nothing else of the area, and the data operator is told it is not available. One qvt render each of Exports, DataExport
 // and Backups. The framework's rules (the wizard's request, a field the caller may not read left out and named, a field no
@@ -13,6 +14,7 @@
 // Run: ./moq test mr-boss --spec AdminExports
 const lib = ec.resource.script("component://mr-boss/test/Admin/AdminSpecLib.js")
 const {ids, users, asUser, system, page} = lib
+const {webPage, linkTo} = ec.resource.script("component://mr-boss/test/LinksLib.js")
 const T = "org.moqui.admin.DataTransferServices."
 const BATCH = "moqui.server.TransferBatch"
 const TARGET = "contactBookVCard"
@@ -34,7 +36,8 @@ function invoke(name, parameters = {}) {
 // user's own permission and scope (called here with authorization off for the same reach)
 const serviceAs = (username, name, parameters = {}) => asUser(username, () => invoke(name, parameters), false)
 const post = (user, path, parameters) => asUser(user, () => page(path, parameters, "html"))
-// a data operator with a contact book of their own, and the schedule owner whose report's delivery Admin sees as status
+// a data operator with a contact book of their own, who is also Insights' report author so that the owner's place of a dataset's
+// rows is a link for them; and the schedule owner whose report's delivery Admin sees as status
 const exporter = {userId: "SPEC_ADM_EXPORTER", username: "spec.adm.exporter"}
 const occurrenceId = "SPEC_ADM_OCC1"
 const deliveryId = "SPEC_ADM_DLV1"
@@ -73,7 +76,8 @@ spec({
                 passwordBase64: demo.passwordBase64,
                 passwordSetDate: demo.passwordSetDate
             })
-            for (const userGroupId of ["BOSS_USERS", "BOSS_ADMIN", "BOSS_ADMIN_DATA"])
+            // Insights' report author too, so the owner's place of a dataset's rows (Insights' Datasets) is a link for them
+            for (const userGroupId of ["BOSS_USERS", "BOSS_ADMIN", "BOSS_ADMIN_DATA", "BOSS_INSIGHTS", "BOSS_INSIGHTS_AUTHOR"])
                 make("moqui.security.UserGroupMember", {userGroupId, userId: exporter.userId, fromDate: 0})
             // a scheduled report's occurrence of another owner, with a delivery to its own recipient
             const now = Number(ec.user.nowTimestamp)
@@ -208,7 +212,8 @@ feature(
             out.backupList = serviceAs(users.backup, T + "find#ExportRuns")
             // the report behind a delivery: its recipient's alone
             out.report = serviceAs(users.data, "org.moqui.report.ReportServices.get#RecipientReport", {deliveryId})
-            out.exports = asUser(exporter.username, () => page("Data/Exports"))
+            // from the webroot, as the shell fetches it, so the owner routes' screen links (//Insights/...) resolve
+            out.exports = asUser(exporter.username, () => webPage("Admin", "Data/Exports"))
             out.wizard = asUser(exporter.username, () =>
                 page("Data/DataExport", {targetId: TARGET, scopeKey: bookId, review: "true"})
             )
@@ -241,7 +246,7 @@ feature(
                     target => target.targetId === "insightsDatasetRows" && target.ownerRoute === "insightsDatasets"
                 )
             )
-            assert(out.exports.output.includes("/qapps/Insights/ReportBuilder/Datasets"), "the owner's place is not linked")
+            assert(linkTo(out.exports.output, "Insights/ReportBuilder/Datasets") !== "", "the owner's place is not linked")
             assert(has(out.backupList.error, /ADMIN_TRANSFER_VIEW is required/), out.backupList.error)
             assert(
                 !out.report.contentBase64 && out.report.available !== true,
