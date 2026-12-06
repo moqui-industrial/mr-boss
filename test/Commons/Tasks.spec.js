@@ -528,6 +528,7 @@ feature("TaskDetail renders the task with its stage chips, the next status as th
         transitionsOf(overview.output).Cancel == "danger"
         overview.output.includes("changeStatus")
         overview.output.includes('parameter-name="toStatusId"')
+        overview.output.includes("expectedRevision")
         overview.output.includes("Reassign")
         overview.output.includes("Convert to request")
         overview.output.includes("Office move")
@@ -548,6 +549,32 @@ feature("TaskDetail renders the task with its stage chips, the next status as th
         watched.output.includes("Renew the domain name")
         !watched.output.includes("TaskReassignDialog")
         !watched.output.includes("changeStatus")
+    },
+})
+
+feature("a stale task edit cannot replace a newer description, and reopening allows a title change", {
+    when() {
+        const id = quickAdd("BOSS_TEST Competing task editors", inThreeText, "all").id
+        const revision = () => sys(() => call("ironstone.commons.TaskServices.get#TaskDetail", {workEffortId: id}).task.expectedRevision)
+        const edit = (expectedRevision, workEffortName, description) =>
+            post("Tasks/TaskDetail/updateTask", {workEffortId: id, expectedRevision, workEffortName, description})
+        const opened = revision()
+        const first = edit(opened, "BOSS_TEST Competing task editors", "First editor's saved description")
+        const stale = edit(opened, "Second editor's title", "")
+        const after = one("mantle.work.effort.WorkEffort", {workEffortId: id})
+        const saved = edit(revision(), "Second editor's title", "First editor's saved description")
+        const final = one("mantle.work.effort.WorkEffort", {workEffortId: id})
+        return {opened, first, stale, after, saved, final}
+    },
+    then({opened, first, stale, after, saved, final}) {
+        !!opened
+        first.errors == ""
+        stale.errors.includes("This task changed")
+        after.workEffortName == "BOSS_TEST Competing task editors"
+        after.description == "First editor's saved description"
+        saved.errors == ""
+        final.workEffortName == "Second editor's title"
+        final.description == "First editor's saved description"
     },
 })
 
@@ -581,7 +608,7 @@ feature("TaskDetail's status action completes a task along the flow; reassign, s
         afterComplete.statusId == "WeComplete"
         afterComplete.resolutionEnumId == "WerCompleted"
         // Approved is the Projects app's
-        approved.errors.includes("cannot be set to WeApproved")
+        approved.errors.includes("cannot be set to Approved") && !approved.errors.includes("WeApproved")
         reopened.errors == ""
         due.errors == ""
         dayOf(after.estimatedCompletionDate) == tomorrowText
@@ -666,11 +693,22 @@ feature("TaskDetail: Add to Today, and Delete own only for a task john.doe made 
         const deleted = post("Tasks/TaskDetail/deleteTask", { workEffortId: plain })
         // the detail task has time logged
         const withTime = post("Tasks/TaskDetail/deleteTask", { workEffortId: made.detail })
-        return { today, shown, deleted, withTime, gone: one("mantle.work.effort.WorkEffort", { workEffortId: plain }),
+        // a task with a comment is not deleted, so Delete is not offered on it (canDelete), as for one with time
+        const commented = quickAdd("BOSS_TEST Commented", "", "all").id
+        sys(() => {
+            const make = (entityName, fields) => { const row = ec.entity.makeValue(entityName); row.setFields(fields, true, null, null); row.create() }
+            make("mantle.party.communication.CommunicationEvent", { communicationEventId: "BOSS_TEST_CE_TASKDEL", body: "A comment", entryDate: ec.user.nowTimestamp })
+            make("mantle.work.effort.WorkEffortCommEvent", { workEffortId: commented, communicationEventId: "BOSS_TEST_CE_TASKDEL" })
+        })
+        const commentedDetail = sys(() => call("ironstone.commons.TaskServices.get#TaskDetail", { workEffortId: commented }))
+        const commentedDelete = post("Tasks/TaskDetail/deleteTask", { workEffortId: commented })
+        return { today, shown, deleted, withTime, commentedCanDelete: commentedDetail.canDelete, commentedDelete, gone: one("mantle.work.effort.WorkEffort", { workEffortId: plain }),
             kept: one("mantle.work.effort.WorkEffort", { workEffortId: made.detail }), watched: one("mantle.work.effort.WorkEffort", { workEffortId: "BOSS_DEMO_TASK_WATCH" }) }
     },
     allowMessageErrors: true,
-    then({ today, shown, deleted, withTime, gone, kept, watched }) {
+    then({ today, shown, deleted, withTime, commentedCanDelete, commentedDelete, gone, kept, watched }) {
+        commentedCanDelete === false
+        commentedDelete.errors.includes("has comments")
         // the third bulk task went to Joe: john.doe is not on it any more, so not on his Today
         today.errors.includes("assign this one to yourself first")
         shown.includes("deleteTask")

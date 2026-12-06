@@ -663,7 +663,10 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="ironstone.commons.TaskServices.get#TaskAccess" in-map="{workEffortId:workEffortId, need:'update', app:app}" out-map="access"/>
             <if condition="ec.message.hasError()"><return/></if>
             <if condition="app != 'projects' &amp;&amp; !['WeInPlanning', 'WeInProgress', 'WeOnHold', 'WeInReview', 'WeInTesting', 'WeComplete', 'WeCancelled'].includes(toStatusId)">
-                <return error="true" message="A task in Commons cannot be set to ${toStatusId}"/></if>
+                <!-- the status by its words (Closed, Approved), never its id -->
+                <entity-find-one entity-name="moqui.basic.StatusItem" value-field="refusedStatus" cache="true"><field-map field-name="statusId" from="toStatusId"/></entity-find-one>
+                <set field="refusedStatusLabel" from="refusedStatus?.description ? ec.l10n.localize(refusedStatus.description) : ec.l10n.localize('that status')"/>
+                <return error="true" message="A task in Commons cannot be set to ${refusedStatusLabel}; that is done in Projects"/></if>
             <if condition="stopRepeating == 'Y'">
                 <service-call name="mantle.work.TaskServices.set#TaskRecurrence" in-map="{workEffortId:workEffortId, rrule:''}"/>
                 <if condition="ec.message.hasError()"><return/></if>
@@ -746,10 +749,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <service verb="update" noun="TaskInfo">
         <description>The Edit dialog of TaskDetail: name, purpose, description, priority and due date (update#TaskField), by the
-            task's owner or an assignee; a field not given stays as it is.</description>
+            task's owner or an assignee; a field not given stays as it is. The full editor sends the revision it opened.</description>
         <in-parameters>
             <parameter name="app" default-value="commons"><description>commons or projects (get#TaskAccess)</description></parameter>
             <parameter name="workEffortId" required="true"/>
+            <parameter name="expectedRevision"/>
             <parameter name="workEffortName"/>
             <parameter name="purposeEnumId"/>
             <parameter name="description"/>
@@ -761,6 +765,14 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="ironstone.commons.TaskServices.get#TaskAccess" in-map="{workEffortId:workEffortId, need:'update', app:app}" out-map="access"/>
             <if condition="ec.message.hasError()"><return/></if>
             <script><![CDATA[
+                if (expectedRevision) {
+                    const current = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).forUpdate(true).one()
+                    const edit = ec.resource.script('component://mr-boss/service/ironstone/commons/TaskEdit.js')
+                    if (!current || edit.revision(current.getMap()) !== expectedRevision) {
+                        ec.message.addError(ec.l10n.localize('This task changed while you were editing it. Reopen Edit to use the latest values.'))
+                        return
+                    }
+                }
                 const fields = {workEffortId: workEffortId}
                 if (workEffortName != null) {
                     if (!String(workEffortName).trim()) { ec.message.addError(ec.l10n.localize('A task needs a name')); return }
@@ -955,7 +967,8 @@ along with this software (see the LICENSE.md file). If not, see
             decorated as a list row, its description, what its status-bar shows (statusFlowId, the stages In Planning, In Progress
             and Complete, and allowedStatusIds, the statuses the user may move it to), purpose, project and parent, the owner, the assignees and watchers, the records it
             is on, the sub-tasks (decorated), the user's time entries on it with the open one, the totals, and the actions
-            that apply: canUpdate (owner or assignee), canDelete (the owner, with no time logged and no sub-tasks), and the
+            that apply: canUpdate (owner or assignee), canDelete (the owner, with no time logged, sub-tasks, comments or files:
+            what delete#Task refuses), and the
             add to today of the row.</description>
         <in-parameters>
             <parameter name="workEffortId" required="true"/>
@@ -1006,6 +1019,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 task = Object.assign({}, decorate([workEffort])[0] || {}, {description: workEffort.description || '', ownerPartyId: workEffort.ownerPartyId || null,
                     isWatcher: !!access.isWatcher, roleList: access.roleList || []})
+                if (canUpdate) task.expectedRevision = ec.resource.script('component://mr-boss/service/ironstone/commons/TaskEdit.js').revision(workEffort)
                 if (workEffort.parentWorkEffortId) {
                     const parent = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffort.parentWorkEffortId).one()
                     task.parentName = parent ? (parent.workEffortName || parent.workEffortId) : workEffort.parentWorkEffortId
@@ -1121,7 +1135,11 @@ along with this software (see the LICENSE.md file). If not, see
                 myHoursText = ec.l10n.format(myHours, '#,##0.00')
                 const hasTime = ec.entity.find('mantle.work.time.TimeEntry').condition('workEffortId', workEffortId).count() > 0
                 const hasChildren = ec.entity.find('mantle.work.effort.WorkEffort').condition('parentWorkEffortId', workEffortId).count() > 0
-                canDelete = (isOwner || canManage) && !hasTime && !hasChildren
+                        || ec.entity.find('mantle.work.effort.WorkEffort').condition('rootWorkEffortId', workEffortId).count() > 0
+                // what delete#Task refuses, so Delete is not offered and then refused on click: comments and files too
+                const hasComments = ec.entity.find('mantle.work.effort.WorkEffortCommEvent').condition('workEffortId', workEffortId).count() > 0
+                const hasFiles = ec.entity.find('mantle.work.effort.WorkEffortContent').condition('workEffortId', workEffortId).count() > 0
+                canDelete = (isOwner || canManage) && !hasTime && !hasChildren && !hasComments && !hasFiles
             ]]></script>
         </actions>
     </service>
