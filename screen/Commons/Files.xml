@@ -18,7 +18,8 @@ along with this software (see the LICENSE.md file). If not, see
     as a list or a grid with breadcrumbs, sort, type filter and search, uploads (files or a folder, by drop or pick, with the
     replace, keep both or skip question and progress), new folders and text files, rename, move and copy, download and zip,
     trash and restore, favorites, tags, the share dialog (people and groups, links with a password and expiry), the details
-    pane (preview, details, sharing, versions with compare and restore, activity) and the Files key scope; its subscreens
+    pane (preview, details, sharing, versions with compare and restore, activity), Transcribe on an audio or video file (a
+    job on the server, its transcript saved to Knowledge or Files) and the Files key scope; its subscreens
     Drives, DriveSettings and Shares show in its place. The view is in the URL (drive, path, view, tag, q, file), so a view is
     a link. The data and every change go through the JSON transitions below, each a service of org.moqui.resource.FileServices
     (which checks the drive's members and shares, R21, and on the records drive the records: only those the user may see,
@@ -106,16 +107,44 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
-    <!-- what a preview shows: the kind (image, pdf, spreadsheet, text, none); a text file's first characters; a PDF's page
-        count and whether its first page is drawn at size (hasImage: the thumb transition sends it); a spreadsheet's first
-        rows of sheetName, else the first sheet, with the sheet names. The open is recent. -->
+    <!-- what a preview shows: the kind (image, pdf, spreadsheet, text, video, audio, none); a text file's first characters; a
+        PDF's page count and whether its first page is drawn at size (hasImage: the thumb transition sends it); a
+        spreadsheet's first rows of sheetName, else the first sheet, with the sheet names; a video's poster (hasImage), its
+        duration and size; an audio file's duration and waveform peaks (video and audio by the media helper, none without
+        it). The open is recent. -->
     <transition name="preview" method="get" read-only="true">
         <actions><script><![CDATA[
             const out = ec.service.sync().name('org.moqui.resource.FileServices.get#Preview').parameters({driveId: driveId || '',
                 path: path || '', size: Math.max(16, Math.min(Number(size) || 64, 2048)), sheetName: sheetName || null}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {kind: out.kind, text: out.text, contentType: out.contentType,
-                hasImage: out.kind === 'pdf' && !!out.previewLocation, pages: out.pages, rows: out.rows, sheetNames: out.sheetNames,
-                sheetName: out.sheetName, truncated: out.truncated})
+                hasImage: ['pdf', 'video'].includes(out.kind) && !!out.previewLocation, pages: out.pages, rows: out.rows, sheetNames: out.sheetNames,
+                sheetName: out.sheetName, truncated: out.truncated, durationMs: out.durationMs, width: out.width, height: out.height,
+                peaks: out.peaks})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- a video or audio file a browser cannot play, as its web-video or web-audio variant once it is kept (FileServices
+        get#PlaybackVariant), sent inline, else 404; with check=true its state (ready, preparing, notReady, unavailable
+        with the reason). It never makes one: playPrepare starts it. The download stays the original. -->
+    <transition name="play" method="get" read-only="true">
+        <actions><script><![CDATA[
+            const out = ec.service.sync().name('org.moqui.resource.FileServices.get#PlaybackVariant').parameters({driveId: driveId || '',
+                path: path || ''}).call()
+            if (String(check) === 'true') ec.web.sendJsonResponse(ec.message.hasError() ? {} : {state: out.state, contentType: out.contentType || null,
+                reasonCode: out.reasonCode || null, message: out.message || null})
+            else if (!ec.message.hasError() && out.state === 'ready' && out.variantLocation) ec.web.sendResourceResponse(out.variantLocation, true)
+            else { ec.message.clearErrors(); ec.web.sendJsonError(404, ec.l10n.localize('No playable copy of this file is ready')) }
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- starts the web variant of a video or audio file on a service worker (a POST with the session token, so no
+        cross-site link starts one): its state as play's check answers it -->
+    <transition name="playPrepare" method="post">
+        <actions><script><![CDATA[
+            const out = ec.service.sync().name('org.moqui.resource.FileServices.get#PlaybackVariant').parameters({driveId: driveId || '',
+                path: path || '', start: true}).call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {state: out.state, contentType: out.contentType || null,
+                reasonCode: out.reasonCode || null, message: out.message || null})
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
@@ -333,6 +362,52 @@ along with this software (see the LICENSE.md file). If not, see
                 path: path || '', versionName: versionName || '', versionNote: versionNote || null}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {newVersionName: out.newVersionName, messageInfos: [{type: 'success',
                 message: ec.l10n.localize('Restored as the newest version')}]})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- Transcribe an audio or video file (mr-moqui plans/Machine-Learning.md §2.9, "Made from a file"): a job of the user's
+        own on the server (CallTranscriptServices transcribe#File, run by the files' transcripts' drain), so no request
+        waits on the model and leaving the page loses nothing. transcribeFile starts it, transcriptStatus answers it (by
+        fileTranscriptId, or the user's latest not yet saved) with its progress, and once it is done the save dialog
+        (m-transcript-save, WebrootCall.js) asks transcriptOptions and posts saveTranscript, which saves the job's document
+        (it never comes to the browser) to the user's own notes space or personal drive; discardTranscript drops it, or
+        stops one running. Each is service/ironstone/commons/FileTranscripts.js: a refusal or a failed job is a plain
+        message by its reasonCode, the services' own text logged. -->
+    <transition name="transcribeFile" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            ec.web.sendJsonResponse(ec.resource.script('component://mr-boss/service/ironstone/commons/FileTranscripts.js')
+                .start({driveId, path}))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="transcriptStatus" method="get" read-only="true">
+        <actions><script><![CDATA[
+            ec.web.sendJsonResponse(ec.resource.script('component://mr-boss/service/ironstone/commons/FileTranscripts.js')
+                .status({fileTranscriptId}))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="discardTranscript" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            ec.web.sendJsonResponse(ec.resource.script('component://mr-boss/service/ironstone/commons/FileTranscripts.js')
+                .discard({fileTranscriptId}))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- the save dialog's defaults (page name, file path, the notes space) and the summary's provider: a read -->
+    <transition name="transcriptOptions" method="get" read-only="true">
+        <actions><script><![CDATA[
+            ec.web.sendJsonResponse(ec.resource.script('component://mr-boss/service/ironstone/commons/FileTranscripts.js')
+                .options({fileTranscriptId, driveId, path}))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- the job's transcript saved where the user picks: a page in their own Knowledge notes space or a Markdown file in
+        their own personal drive, private to them -->
+    <transition name="saveTranscript" method="post" begin-transaction="false">
+        <actions><script><![CDATA[
+            ec.web.sendJsonResponse(ec.resource.script('component://mr-boss/service/ironstone/commons/FileTranscripts.js')
+                .save({fileTranscriptId, target, pageName, filePath, summary, summaryNoticeSeen}))
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
