@@ -62,7 +62,8 @@ feature("the demo's requests: by email through IRON's rule, from IRON's form, an
         const form = byName("Add a dark theme to the request form")
         return { email, form, emailLink: email ? all("mantle.request.RequestEmailMessage", { requestId: email.requestId }) : [],
             formNote: form ? all("mantle.request.RequestNote", { requestId: form.requestId }) : [],
-            rule: one("moqui.basic.email.EmailRule", { emailRuleId: "BOSS_DEMO_MAIL_R_INTAKE_IRON" }) }
+            // the rule's count is kept apart from it (EmailRuleUse; plans/Data-Model-Review.md, fault T7)
+            rule: one("moqui.basic.email.EmailRuleUse", { emailRuleId: "BOSS_DEMO_MAIL_R_INTAKE_IRON" }) }
     },
     then({ email, form, emailLink, formNote, rule }) {
         email.rootWorkEffortId == "IRON"
@@ -335,7 +336,7 @@ feature("IntakeSettings: the types, the addresses and the public form; a plus ta
         const taken = post("Settings/Intake/saveAddress", { addressProjectId: "ACME", emailAccountId: "BOSS_DEMO_MAIL_SUPPORT", plusTag: "iron" })
         const teamPage = as("joe.developer", () => render("apps/Projects/Settings/Intake", {}))
         return { page, types, form, taken, teamPage,
-            setting: one("mantle.party.PartySetting", { partyId: "ORG_ZIZI_SERVICES", partySettingTypeId: "ProjIntake" }) }
+            setting: sys(() => call("mantle.work.ProjectPolicyServices.get#ProjectSetting", { organizationPartyId: "ORG_ZIZI_SERVICES", settingTypeId: "ProjIntake" }).setting) }
     },
     then({ page, types, form, taken, teamPage, setting }) {
         page.errors == ""
@@ -344,7 +345,7 @@ feature("IntakeSettings: the types, the addresses and the public form; a plus ta
         page.output.includes("support+iron@ziziwork.example")
         page.output.includes("Public form")
         types.errors == ""
-        JSON.parse(setting.settingValue).triaged == "RqtBugFix,RqtNewFeature,RqtProposal"
+        setting.triaged == "RqtBugFix,RqtNewFeature,RqtProposal"
         form.errors == ""
         taken.errors.includes("The plus tag iron is project IRON")
         // the team is denied the managers' settings
