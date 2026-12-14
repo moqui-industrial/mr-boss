@@ -8,6 +8,14 @@ function run(op, parameters) {
     const S = "mantle.product.BomServices.",
         R = "mantle.work.RoutingServices."
     const call = (name, p = {}) => policy.call(name, p)
+    // The internal organization that owns the product, when the user may work in it: its methods are the product's. Null for a
+    // shared product, which is read in the user's active organization, else their first (MethodPolicy.scope).
+    function ownerOrganization(product, access) {
+        const ownerPartyId = product.ownerPartyId
+        if (!ownerPartyId || !lib.one("mantle.party.PartyRole", {partyId: ownerPartyId, roleTypeId: "OrgInternal"})) return null
+        if (access.systemAdmin) return ownerPartyId
+        return call("mantle.product.ProductServices.get#CatalogOwnerScope").ownerPartyIds.includes(ownerPartyId) ? ownerPartyId : null
+    }
     // The product, its method organization and BOM, and the user's method access: what a write needs to be authorized.
     function method(p) {
         if (!local.access().capabilities.read) throw new Error("Catalog read access is required")
@@ -26,7 +34,9 @@ function run(op, parameters) {
             found = {product, productId, access, detail, bomRows: [], kit: product.productTypeEnumId === "PtPickAssembly"}
         if (!access.read) return found
         found.organizationPartyId = policy.scope(
-            Object.assign({}, p, {organizationPartyId: detail?.productBom.organizationPartyId || p.organizationPartyId})
+            Object.assign({}, p, {
+                organizationPartyId: detail?.productBom.organizationPartyId || p.organizationPartyId || ownerOrganization(product, access)
+            })
         ).organizationPartyId
         if (!found.kit) {
             found.bomRows = call(S + "find#Boms", {

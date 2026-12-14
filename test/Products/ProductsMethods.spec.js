@@ -56,6 +56,31 @@ feature("Products method contexts fix the product and omit money from engineer r
         foreign.error.includes("not available")
     }
 })
+feature("A product's methods are read in the organization that owns it, not the user's first", {
+    when() {
+        ec.artifactExecution.disableAuthz()
+        const scope = call("mantle.product.ProductServices.get#CatalogOwnerScope"),
+            first = scope.organizationPartyIds[0],
+            owner = scope.organizationPartyIds.find((id) => id !== first && scope.ownerPartyIds.includes(id))
+        call("create#mantle.product.Product", {
+            productId: "BOSS_PRD_OWNER",
+            productTypeEnumId: "PtAsset",
+            productName: "Owned by another organization",
+            ownerPartyId: owner
+        })
+        return {
+            first,
+            owner,
+            owned: call(M + "get#MethodContext", {productId: "BOSS_PRD_OWNER"}),
+            asked: call(M + "get#MethodContext", {productId: "BOSS_PRD_OWNER", organizationPartyId: first})
+        }
+    },
+    then({first, owner, owned, asked}) {
+        !!owner
+        owned.organizationPartyId == owner
+        asked.organizationPartyId == first
+    }
+})
 feature("Products administrators retain all Products grants without method, resource or stock writes", {
     when() {
         return as("catalog.admin", () => ({
