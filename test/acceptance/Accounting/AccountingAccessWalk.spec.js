@@ -191,11 +191,14 @@ spec({
             description: "P21 secret invoice"})
         store("mantle.account.invoice.InvoiceItem", {invoiceId: other.invoice, invoiceItemSeqId: "01",
             itemTypeEnumId: "ItemProduct", quantity: 1, amount: 77.77, description: "P21 secret invoice line"})
-        store("mantle.account.invoice.InvoiceContent", {invoiceContentId: "BOSS_P21_INVOICE_FILE", invoiceId: other.invoice,
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_INVOICE_FILE", recordEntityName: "mantle.account.invoice.Invoice", recordId: other.invoice,
             contentLocation: "dbresource://p21/secret-invoice.txt", description: "P21 secret invoice file"})
         store("mantle.account.invoice.Invoice", {invoiceId: other.bill, invoiceTypeEnumId: "InvoiceSales",
-            statusId: "InvoiceReceived", fromPartyId: SUPPLIER, toPartyId: OTHER, currencyUomId: "USD", invoiceDate: now,
+            statusId: "InvoiceFinalized", fromPartyId: SUPPLIER, toPartyId: OTHER, currencyUomId: "USD", invoiceDate: now,
             referenceNumber: "P21 secret bill ref", description: "P21 secret bill"})
+        ec.resource.script("component://mr-mantle/service/mantle/account/InvoiceOrganizations.js").restore({
+            invoiceId: other.bill, organizationPartyId: OTHER, statusId: "InvoiceReceived"
+        })
         store("mantle.account.payment.Payment", {paymentId: other.payment, paymentTypeEnumId: "PtInvoicePayment",
             paymentInstrumentEnumId: "PiCompanyCheck", statusId: "PmntDelivered", fromPartyId: CUSTOMER, toPartyId: OTHER,
             amount: 77.77, amountUomId: "USD", effectiveDate: now, paymentRefNum: "P21SECRET", comments: "P21 secret payment"})
@@ -240,11 +243,11 @@ spec({
         // a customer's bank account of the other organization's customer, and one of the demo organization's customer
         store("mantle.account.method.PaymentMethod", {paymentMethodId: other.customerMethod, paymentMethodTypeEnumId: "PmtBankAccount",
             ownerPartyId: CUSTOMER, description: "P21 secret customer bank"})
-        store("mantle.account.method.PaymentMethodContent", {paymentMethodContentId: "BOSS_P21_CUSTOMER_BANK_FILE",
-            paymentMethodId: other.customerMethod, contentLocation: "dbresource://p21/customer-bank.txt",
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_CUSTOMER_BANK_FILE",recordEntityName:"mantle.account.method.PaymentMethod",
+            recordId: other.customerMethod, contentLocation: "dbresource://p21/customer-bank.txt",
             description: "P21 secret customer bank file"})
-        store("mantle.account.method.PaymentMethodContent", {paymentMethodContentId: "BOSS_P21_OWN_CUSTOMER_BANK_FILE",
-            paymentMethodId: "BOSS_ACCT_GW_CUSTOMER_BANK", contentLocation: "dbresource://p21/own-customer-bank.txt",
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_CUSTOMER_BANK_FILE",recordEntityName:"mantle.account.method.PaymentMethod",
+            recordId: "BOSS_ACCT_GW_CUSTOMER_BANK", contentLocation: "dbresource://p21/own-customer-bank.txt",
             description: "P21 group file customer bank"})
         for (const [document, key] of [
             ["MantleInvoice", {invoiceId: other.invoice}],
@@ -257,16 +260,16 @@ spec({
         ])
             ec.search.indexDocuments(ec.entity.getDataDocuments(document, key))
         // a file on each own-organization record kind, for the record mounts of the groups that may not read it
-        store("mantle.account.invoice.InvoiceContent", {invoiceContentId: "BOSS_P21_OWN_BILL_FILE", invoiceId: "BOSS_ACCT_BILL",
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_BILL_FILE", recordEntityName: "mantle.account.invoice.Invoice", recordId: "BOSS_ACCT_BILL",
             contentLocation: "dbresource://p21/own-bill.txt", description: "P21 group file bill"})
-        store("mantle.account.invoice.InvoiceContent", {invoiceContentId: "BOSS_P21_OWN_INVOICE_FILE",
-            invoiceId: "BOSS_ACCT_INVOICE", contentLocation: "dbresource://p21/own-invoice.txt", description: "P21 group file invoice"})
-        store("mantle.account.payment.PaymentContent", {paymentContentId: "BOSS_P21_OWN_PAY_FILE", paymentId: "BOSS_ACCT_PAY_DRAFT",
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_INVOICE_FILE",
+            recordEntityName: "mantle.account.invoice.Invoice", recordId: "BOSS_ACCT_INVOICE", contentLocation: "dbresource://p21/own-invoice.txt", description: "P21 group file invoice"})
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_PAY_FILE",recordEntityName:"mantle.account.payment.Payment", recordId: "BOSS_ACCT_PAY_DRAFT",
             contentLocation: "dbresource://p21/own-payment.txt", description: "P21 group file payment"})
-        store("mantle.account.method.PaymentMethodContent", {paymentMethodContentId: "BOSS_P21_OWN_BANK_FILE",
-            paymentMethodId: "BOSS_ACCT_BANK", contentLocation: "dbresource://p21/own-bank.txt", description: "P21 group file bank"})
-        store("mantle.ledger.transaction.AcctgTransContent", {acctgTransContentId: "BOSS_P21_OWN_ENTRY_FILE",
-            acctgTransId: "BOSS_ACCT_ENTRY", contentLocation: "dbresource://p21/own-entry.txt", description: "P21 group file entry"})
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_BANK_FILE",recordEntityName:"mantle.account.method.PaymentMethod",
+            recordId: "BOSS_ACCT_BANK", contentLocation: "dbresource://p21/own-bank.txt", description: "P21 group file bank"})
+        store("mantle.record.RecordContent", {recordContentId: "BOSS_P21_OWN_ENTRY_FILE",recordEntityName:"mantle.ledger.transaction.AcctgTrans",
+            recordId: "BOSS_ACCT_ENTRY", contentLocation: "dbresource://p21/own-entry.txt", description: "P21 group file entry"})
     },
     cleanupSpec() {
         ec.message.clearErrors()

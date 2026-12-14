@@ -82,7 +82,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="postUpdate">
         <actions>
             <service-call name="ironstone.projects.ProjectServices.post#ProjectUpdate" out-map="updateOut" in-map="{workEffortId:workEffortId, healthEnumId:healthEnumId,
-                    percentComplete:percentComplete, body:body, clientVisible:clientVisible}"/>
+                    percentComplete:percentComplete, body:body, audienceEnumId:audienceEnumId}"/>
             <if condition="!ec.message.hasError()"><script>ec.message.addMessage(updateOut.message, 'success')</script></if>
         </actions>
         <default-response url="."><parameter name="workEffortId"/></default-response>
@@ -138,7 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
             primaryAction = canManage ? header.primaryAction : null
             // the other moves of the flow, in the More menu
             moveIds = canManage ? Array.from(header.otherMoves || []).map((move) => move.statusId) : []
-            isFollower = ec.entity.find('mantle.party.communication.RecordFollower').condition('recordEntityName', 'mantle.work.effort.WorkEffort')
+            isFollower = ec.entity.find('mantle.record.RecordFollower').condition('recordEntityName', 'mantle.work.effort.WorkEffort')
                     .condition('recordId', workEffortId).condition('userId', ec.user.userId).count() > 0
             // the chips of the title row: health with the date of its update, the client, the manager
             const chip = (text, cls, icon) => '<q-chip dense square class="q-my-none q-ml-none q-mr-sm ' + cls + '"' + (icon ? ' icon="' + icon + '"' : '') + '>' + enc(text) + '</q-chip>'
@@ -210,10 +210,10 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="percentComplete"><default-field title="Progress (%)"><text-line size="5" input-type="number"/></default-field></field>
                                 <field name="body"><default-field title="Summary (markdown): what was done, what comes next, what is in the way">
                                     <text-area rows="7" cols="70" editor-type="md"/></default-field></field>
-                                <field name="clientVisible"><default-field title=" "><check><option key="Y" text="Shown to the client"/></check></default-field></field>
+                                <field name="audienceEnumId"><default-field title=" "><check><option key="RecExternal" text="Shown to the client"/></check></default-field></field>
                                 <field name="submitButton"><default-field title="Post update"><submit/></default-field></field>
                                 <field-layout><field-row><field-ref name="healthEnumId"/><field-ref name="percentComplete"/></field-row>
-                                    <field-ref name="body"/><field-ref name="clientVisible"/><field-ref name="submitButton"/></field-layout>
+                                    <field-ref name="body"/><field-ref name="audienceEnumId"/><field-ref name="submitButton"/></field-layout>
                             </form-single>
                         </container-dialog>
                         <button-menu text="More" icon="more_horiz" style="q-ml-xs" condition="!clientView">

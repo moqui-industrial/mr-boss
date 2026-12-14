@@ -28,10 +28,10 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.party.contact.ContactMech contactMechId="BOSS_DEMO_BW_PA" contactMechTypeEnumId="CmtPostalAddress"/>
     <mantle.party.contact.PostalAddress contactMechId="BOSS_DEMO_BW_PA" toName="Brightwater Dental Group" attnName="Accounts Payable"
             address1="410 Harbor Way" city="Portland" stateProvinceGeoId="USA_OR" countryGeoId="USA" postalCode="97204"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_DEMO_BRIGHTWATER" contactMechId="BOSS_DEMO_BW_PA" contactMechPurposeId="PostalBilling" fromDate="2026-01-01 00:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_8f162a33c5d84d62d5b429f1" partyId="BOSS_DEMO_BRIGHTWATER" contactMechId="BOSS_DEMO_BW_PA" contactMechPurposeId="PostalBilling" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_DEMO_BW_BE" contactMechTypeEnumId="CmtEmailAddress" infoString="accounts@brightwater.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_DEMO_BRIGHTWATER" contactMechId="BOSS_DEMO_BW_BE" contactMechPurposeId="EmailBilling" fromDate="2026-01-01 00:00:00"/>
-    <mantle.work.effort.WorkEffortParty workEffortId="SUPP" partyId="BOSS_DEMO_BRIGHTWATER" roleTypeId="Customer" fromDate="2026-09-01 09:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_f51e47c82f55ff5875b159c4" partyId="BOSS_DEMO_BRIGHTWATER" contactMechId="BOSS_DEMO_BW_BE" contactMechPurposeId="EmailBilling" fromDate="2026-01-01 00:00:00"/>
+    <mantle.work.effort.WorkEffortParty workEffortPartyId="BOSS_WEP_34_001" workEffortId="SUPP" partyId="BOSS_DEMO_BRIGHTWATER" roleTypeId="Customer" fromDate="2026-09-01 09:00:00"/>
 
     <mantle.humanres.rate.RateAmount rateAmountId="BOSS_DEMO_RATE_SUPP" rateTypeEnumId="RatpStandard" ratePurposeEnumId="RaprClient" timePeriodUomId="TF_hr"
             workEffortId="SUPP" fromDate="2026-09-01 00:00:00" rateAmount="140.00" rateCurrencyUomId="USD"/>
@@ -50,11 +50,11 @@ along with this software (see the LICENSE.md file). If not, see
         the project's; two milestones share it: Design sign-off (ACME-MS-2) 20%, reached Oct 9 and approved by Acme's manager (John Doe
         recorded it), so 4,800 is due on Unbilled's Milestones due; Go live (ACME-MS-1) 80%, whose approval John Doe asked of Acme's
         manager (the roadmap's Awaiting approval). Their deliverables, the designs accepted. ACME is billed by milestones. -->
-    <mantle.order.OrderHeader orderId="BOSS_DEMO_ACME_SO" orderName="Acme customer portal" statusId="OrderApproved" currencyUomId="USD"
+    <mantle.order.OrderHeader orderId="BOSS_DEMO_ACME_SO" organizationPartyId="ORG_ZIZI_SERVICES" orderName="Acme customer portal" statusId="OrderApproved" currencyUomId="USD"
             entryDate="2026-09-10 10:00:00" placedDate="2026-09-11 10:00:00" approvedDate="2026-09-11 10:00:00" grandTotal="24000.00" orderRevision="1"/>
-    <mantle.order.OrderPart orderId="BOSS_DEMO_ACME_SO" orderPartSeqId="01" statusId="OrderApproved" customerPartyId="ORG_ACME" vendorPartyId="ORG_ZIZI_SERVICES"
+    <mantle.order.OrderPart orderId="BOSS_DEMO_ACME_SO" organizationPartyId="ORG_ZIZI_SERVICES" orderPartSeqId="01" statusId="OrderApproved" customerPartyId="ORG_ACME" vendorPartyId="ORG_ZIZI_SERVICES"
             partTotal="24000.00"/>
-    <mantle.order.OrderItem orderId="BOSS_DEMO_ACME_SO" orderItemSeqId="01" orderPartSeqId="01" itemTypeEnumId="ItemServiceProduct"
+    <mantle.order.OrderItem orderId="BOSS_DEMO_ACME_SO" organizationPartyId="ORG_ZIZI_SERVICES" orderItemSeqId="01" orderPartSeqId="01" itemTypeEnumId="ItemServiceProduct"
             itemDescription="Customer portal, fixed fee" quantity="1" unitAmount="24000.00"/>
     <mantle.order.OrderItemWorkEffort orderId="BOSS_DEMO_ACME_SO" orderItemSeqId="01" workEffortId="ACME"/>
     <mantle.work.effort.WorkEffort workEffortId="ACME-MS-2" workEffortTypeEnumId="WetMilestone" statusId="WeComplete" rootWorkEffortId="ACME"

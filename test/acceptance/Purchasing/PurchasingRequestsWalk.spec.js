@@ -57,26 +57,18 @@ const keysOf = requestId =>
 spec({
     stepwise: true,
     setupSpec() {
-        // an approved budget of Retail's on DEMO_1_1's account, so the request's maximum is reserved at its approval: entered
-        // and approved by john.doe with the walk's budget group
+        // John enters Retail's budget on DEMO_1_1's account. The purchasing administrator approves it.
         login("john.doe")
         system(() => {
-            if (!one("moqui.security.UserGroup", {userGroupId: "BOSS_PUR_WALK_BUDGET"})) {
-                invoke("create#moqui.security.UserGroup", {
-                    userGroupId: "BOSS_PUR_WALK_BUDGET",
-                    description: "Request walk budget"
-                })
-                for (const userPermissionId of ["BUDGET_EDIT", "BUDGET_APPROVE", "ACCOUNTING_VIEW"])
-                    invoke("create#moqui.security.UserGroupPermission", {
-                        userGroupId: "BOSS_PUR_WALK_BUDGET",
-                        userPermissionId,
-                        fromDate: "2000-01-01 00:00:00"
-                    })
-                invoke("create#moqui.security.UserGroupMember", {
-                    userGroupId: "BOSS_PUR_WALK_BUDGET",
-                    userId: "EX_JOHN_DOE",
-                    fromDate: "2000-01-01 00:00:00"
-                })
+            for (const [userGroupId, userId, permissions] of [
+                ["BOSS_PUR_WALK_BUDGET", "EX_JOHN_DOE", ["BUDGET_EDIT", "ACCOUNTING_VIEW"]],
+                ["BOSS_PUR_WALK_APPROVE", "BOSS_PUR_ADMIN", ["BUDGET_APPROVE", "ACCOUNTING_VIEW"]]
+            ]) {
+                if (one("moqui.security.UserGroup", {userGroupId})) continue
+                invoke("create#moqui.security.UserGroup", {userGroupId, description: "Walk budget"})
+                for (const userPermissionId of permissions)
+                    invoke("create#moqui.security.UserGroupPermission", {userGroupId, userPermissionId, fromDate: 0})
+                invoke("create#moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
             }
         })
         login("john.doe")
@@ -107,11 +99,12 @@ spec({
             }).timePeriodList[0].timePeriodId
             state.budgetId = invoke(B + "create#Budget", {timePeriodId: yearId, description: "Request walk budget"}).budgetId
             invoke(B + "store#BudgetItem", {budgetId: state.budgetId, glAccountId: state.account, amount: 1000000})
-            // entered by the purchasing administrator, so john.doe approves it as another finance approver
-            invoke("update#mantle.other.budget.Budget", {budgetId: state.budgetId, createdByUserId: "BOSS_PUR_ADMIN"})
-            invoke(B + "change#BudgetState", {budgetId: state.budgetId, action: "approve"})
             if (ec.message.hasError()) throw new Error("The walk's budget: " + ec.message.getErrorsString())
         })
+        asUser(users.admin, () => {
+            invoke(B + "change#BudgetState", {budgetId: state.budgetId, action: "approve"})
+            if (ec.message.hasError()) throw new Error("Budget approval: " + ec.message.getErrorsString())
+        }, false)
     },
     cleanupSpec() {
         ec.message.clearErrors()
@@ -160,19 +153,17 @@ feature("the approval makes three requirements with the organization's role and 
             decision: "approve"
         })
         const links = rows("mantle.request.requirement.RequirementRequestItem", {requestId: state.requestId})
-        const roles = links.map(link =>
-            rows("mantle.request.requirement.RequirementParty", {requirementId: link.requirementId}).some(
-                row => row.partyId == ids.organizationId && row.roleTypeId == "OrgInternal"
-            )
+        const owners = links.map(link =>
+            rows("mantle.request.requirement.Requirement", {requirementId: link.requirementId})[0]?.organizationPartyId == ids.organizationId
         )
-        const reserved = rows("mantle.other.budget.BudgetCommitment", {sourceId: state.requestId, stageEnumId: "BcsRequest"})
-        return {requester, approved, links, roles, reserved, status: statusOf(state.requestId)}
+        const reserved = rows("mantle.other.budget.BudgetCommitment", {recordId: state.requestId, stageEnumId: "BcsRequest"})
+        return {requester, approved, links, owners, reserved, status: statusOf(state.requestId)}
     },
     then(r) {
         r.requester.errors.includes("not authorized") || r.requester.errors.includes("PERMISSION_DENIED")
         r.approved.errors == ""
         r.links.length == 3
-        r.roles.every(Boolean)
+        r.owners.every(Boolean)
         r.reserved.length == 3
         r.reserved.every(row => row.statusId == "BcReserved")
         r.status == "ReqInProgress"
@@ -260,11 +251,11 @@ feature("approving a sourced order converts the request's reservation, so the am
             false
         )
         const parent = rows("mantle.other.budget.BudgetCommitment", {
-            sourceId: state.requestId,
-            sourceItemId: "01",
+            recordId: state.requestId,
+            recordItemId: "01",
             stageEnumId: "BcsRequest"
         })[0]
-        const child = rows("mantle.other.budget.BudgetCommitment", {sourceId: orderId, stageEnumId: "BcsOrder"})
+        const child = rows("mantle.other.budget.BudgetCommitment", {recordId: orderId, stageEnumId: "BcsOrder"})
         return {decided, parent, child, status: one("mantle.order.OrderHeader", {orderId}).statusId}
     },
     then(r) {
@@ -277,7 +268,10 @@ feature("approving a sourced order converts the request's reservation, so the am
 feature("a Projects work item linked to the request completes and the request stays In Progress", {
     when() {
         const task = system(() => {
-            invoke("update#mantle.request.Request", {requestId: state.requestId, rootWorkEffortId: "IRON"})
+            const project = invoke("mantle.work.ProjectServices.create#Project", {
+                workEffortId: "BUYFIT", workEffortName: "Workshop supplies", ownerPartyId: ids.organizationId
+            })
+            invoke("update#mantle.request.Request", {requestId: state.requestId, rootWorkEffortId: project.workEffortId})
             const workEffortId = invoke(R + "make#RequestWorkItem", {
                 requestId: state.requestId,
                 workEffortName: "Fit the walk's supplies"

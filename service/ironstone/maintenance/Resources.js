@@ -125,6 +125,7 @@ function assignmentRows(assetId) {
         .map(row => {
             const current = (ms(row.fromDate) ?? 0) <= now && (row.thruDate == null || ms(row.thruDate) > now)
             return {
+                assetPartyAssignmentId: row.assetPartyAssignmentId,
                 partyId: row.partyId,
                 partyName: names[row.partyId] || row.partyId,
                 roleTypeId: row.roleTypeId,
@@ -167,8 +168,9 @@ function meterRows(asset) {
 // the recent readings, the newest first
 function readingRows(assetId) {
     return Array.from(
-        find("mantle.product.maintenance.AssetMeter", {assetId}).orderBy("-readingDate").limit(historyLimit).list()
+        find("mantle.product.maintenance.AssetMeter", {assetId}).orderBy("-readingDate,assetMeterId").limit(historyLimit).list()
     ).map(row => ({
+        assetMeterId: row.assetMeterId,
         readingDate: row.readingDate,
         readingDateText: dateText(row.readingDate),
         meterText:
@@ -230,24 +232,24 @@ function maintenanceRecordRows(assetId) {
         }
     })
 }
-// the files of its old maintenance records (AssetMaintenanceContent), listed where they are kept, never copied
+// the files of its old maintenance records, listed where they are kept, never copied
 function maintenanceFileRows(assetId) {
     const records = Array.from(
         find("mantle.product.maintenance.AssetMaintenance", {assetId}).selectField(["assetMaintenanceId"]).limit(200).list()
     ).map(row => row.assetMaintenanceId)
     if (!records.length) return []
     return Array.from(
-        find("mantle.product.maintenance.AssetMaintenanceContent")
-            .condition("assetMaintenanceId", "in", records)
+        ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+            .findMany("mantle.product.maintenance.AssetMaintenance", records)
             .orderBy("-contentDate")
             .limit(historyLimit)
             .list()
     ).map(row => ({
-        assetMaintenanceId: row.assetMaintenanceId,
+        assetMaintenanceId: row.recordId,
         fileName:
             String(row.contentLocation || "")
                 .split("/")
-                .pop() || row.assetMaintenanceContentId,
+                .pop() || row.recordContentId,
         contentDateText: dateText(row.contentDate),
         description: row.description || ""
     }))
@@ -353,6 +355,7 @@ function facilityDetail(p) {
     const features = Array.from(
         find("mantle.facility.FacilityFeature", {facilityId: facility.facilityId}).orderBy("-fromDate").list()
     ).map(row => ({
+        facilityFeatureId: row.facilityFeatureId,
         featureEnumId: row.featureEnumId,
         featureText: enumText(row.featureEnumId),
         fromDateText: dateText(row.fromDate),

@@ -39,48 +39,59 @@ along with this software (see the LICENSE.md file). If not, see
             salesChannelEnumId="ScPhone" requestDate="2026-11-02 09:30:00" requestResolutionEnumId="RrUnresolved"
             filedByPartyId="BOSS_CS_AGENT"
             description="Joe says the thermostat he received reads three degrees high since it was installed."/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_THERMO" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-02 09:30:00"/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_THERMO" partyId="BOSS_CS_AGENT" roleTypeId="Assignee" fromDate="2026-11-02 09:30:00"/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_THERMO" partyId="BOSS_CS_AGENT" roleTypeId="Reporter" fromDate="2026-11-02 09:30:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_01" requestId="BOSS_CS_CASE_THERMO" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-02 09:30:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_02" requestId="BOSS_CS_CASE_THERMO" partyId="BOSS_CS_AGENT" roleTypeId="Assignee" fromDate="2026-11-02 09:30:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_03" requestId="BOSS_CS_CASE_THERMO" partyId="BOSS_CS_AGENT" roleTypeId="Reporter" fromDate="2026-11-02 09:30:00"/>
     <mantle.request.RequestRecord requestId="BOSS_CS_CASE_THERMO" recordEntityName="mantle.order.OrderHeader" recordId="BOSS_CS_SO_DELIVERED"
             linkedByUserId="BOSS_CS_AGENT" linkedDate="2026-11-02 09:31:00"/>
-    <mantle.request.RequestTag requestId="BOSS_CS_CASE_THERMO" tagEnumId="RtgProduct" fromDate="2026-11-02 09:31:00"/>
+    <mantle.record.RecordTagDefinition recordTagDefinitionId="RtgBilling" organizationPartyId="ORG_ZIZI_RETAIL" tagCode="RtgBilling"
+            description="Billing" sequenceNum="1"/>
+    <mantle.record.RecordTagDefinition recordTagDefinitionId="RtgShipping" organizationPartyId="ORG_ZIZI_RETAIL" tagCode="RtgShipping"
+            description="Shipping" sequenceNum="2"/>
+    <mantle.record.RecordTagDefinition recordTagDefinitionId="RtgProduct" organizationPartyId="ORG_ZIZI_RETAIL" tagCode="RtgProduct"
+            description="Product issue" sequenceNum="3"/>
+    <mantle.record.RecordTagDefinition recordTagDefinitionId="RtgVip" organizationPartyId="ORG_ZIZI_RETAIL" tagCode="RtgVip"
+            description="Key customer" sequenceNum="4"/>
+    <mantle.record.RecordTagDefinition recordTagDefinitionId="RtgFollowUp" organizationPartyId="ORG_ZIZI_RETAIL" tagCode="RtgFollowUp"
+            description="Follow up" sequenceNum="5"/>
+    <mantle.record.RecordTag recordTagId="BOSS_CS_THERMO_PRODUCT" recordEntityName="mantle.request.Request"
+            organizationPartyId="ORG_ZIZI_RETAIL" recordId="BOSS_CS_CASE_THERMO" recordTagDefinitionId="RtgProduct" fromDate="2026-11-02 09:31:00"/>
     <mantle.request.Request requestId="BOSS_CS_CASE_FILTERS" requestName="When do the replacement filters ship?"
             requestTypeEnumId="RqtSupport" requestCategoryId="BOSS_CS_Q_SUPPORT" statusId="ReqSubmitted" priority="5"
             salesChannelEnumId="ScEmail" requestDate="2026-11-04 14:10:00" requestResolutionEnumId="RrUnresolved"
             filedByPartyId="CustJqp" description="Joe asks when the filters he wants to order will be in stock."/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_FILTERS" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-04 14:10:00"/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_FILTERS" partyId="CustJqp" roleTypeId="Reporter" fromDate="2026-11-04 14:10:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_04" requestId="BOSS_CS_CASE_FILTERS" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-04 14:10:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_05" requestId="BOSS_CS_CASE_FILTERS" partyId="CustJqp" roleTypeId="Reporter" fromDate="2026-11-04 14:10:00"/>
     <mantle.request.Request requestId="BOSS_CS_CASE_PICK" requestName="Status of order awaiting pick"
             requestTypeEnumId="RqtSupport" requestCategoryId="BOSS_CS_Q_SUPPORT" statusId="ReqWaitingCustomer" priority="6"
             salesChannelEnumId="ScPhone" requestDate="2026-11-03 11:00:00" requestResolutionEnumId="RrUnresolved"
             filedByPartyId="BOSS_CS_AGENT_WH" description="Joe's Distributing asked whether the four filters can ship sooner; we asked for their dock hours."/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_PICK" partyId="JoeDist" roleTypeId="Customer" fromDate="2026-11-03 11:00:00"/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_PICK" partyId="BOSS_CS_AGENT_WH" roleTypeId="Assignee" fromDate="2026-11-03 11:00:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_06" requestId="BOSS_CS_CASE_PICK" partyId="JoeDist" roleTypeId="Customer" fromDate="2026-11-03 11:00:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_07" requestId="BOSS_CS_CASE_PICK" partyId="BOSS_CS_AGENT_WH" roleTypeId="Assignee" fromDate="2026-11-03 11:00:00"/>
     <mantle.request.RequestRecord requestId="BOSS_CS_CASE_PICK" recordEntityName="mantle.order.OrderHeader" recordId="BOSS_CS_SO_PICK"
             linkedByUserId="BOSS_CS_AGENT_WH" linkedDate="2026-11-03 11:01:00"/>
     <mantle.request.Request requestId="BOSS_CS_CASE_PRIVACY" requestName="Please delete my account data"
             requestTypeEnumId="RqtPrivacy" requestCategoryId="BOSS_CS_Q_PRIVACY" statusId="ReqSubmitted" priority="3"
             salesChannelEnumId="ScEmail" requestDate="2026-11-04 08:00:00" requestResolutionEnumId="RrUnresolved"
             filedByPartyId="CustJqp" description="Joe asks that the data we hold on him be deleted."/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_PRIVACY" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-04 08:00:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_08" requestId="BOSS_CS_CASE_PRIVACY" partyId="CustJqp" roleTypeId="Customer" fromDate="2026-11-04 08:00:00"/>
     <mantle.request.Request requestId="BOSS_CS_CASE_OTHER" requestName="Office supplies invoice question"
             requestTypeEnumId="RqtSupport" requestCategoryId="BOSS_CS_Q_SERVICES" statusId="ReqSubmitted" priority="5"
             salesChannelEnumId="ScPhone" requestDate="2026-11-04 10:00:00" requestResolutionEnumId="RrUnresolved"
             filedByPartyId="BOSS_CS_SERVICES" description="The Services customer asks about its invoice."/>
-    <mantle.request.RequestParty requestId="BOSS_CS_CASE_OTHER" partyId="BOSS_CS_CUST_OTHER" roleTypeId="Customer" fromDate="2026-11-04 10:00:00"/>
+    <mantle.request.RequestParty requestPartyId="BOSS_RQP_52_09" requestId="BOSS_CS_CASE_OTHER" partyId="BOSS_CS_CUST_OTHER" roleTypeId="Customer" fromDate="2026-11-04 10:00:00"/>
     <!-- P12: the knowledge author works in the Support team (so sees its cases, for CaseToArticle), and Joe's thermostat case
         has the agent's reply (an outward email, with his name, address and order to take out of an article) and an internal
         note (never put in an article) -->
     <mantle.party.PartyRole partyId="BOSS_CS_KNOWLEDGE" roleTypeId="Agent"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_CS_TM_KNOWLEDGE" relationshipTypeEnumId="PrtServiceTeam"
             fromPartyId="BOSS_CS_KNOWLEDGE" fromRoleTypeId="Agent" toPartyId="BOSS_CS_TEAM_SUPPORT" toRoleTypeId="OrgTeam" fromDate="2026-01-01 00:00:00"/>
-    <mantle.party.communication.CommunicationEvent communicationEventId="BOSS_CS_CE_THERMO_REPLY" communicationEventTypeId="Email"
+    <mantle.party.communication.CommunicationEvent communicationEventId="BOSS_CS_CE_THERMO_REPLY" communicationEventTypeId="Email" audienceEnumId="RecExternal"
             contactMechTypeEnumId="CmtEmailAddress" statusId="CeSent" fromPartyId="BOSS_CS_AGENT" toPartyId="CustJqp"
             entryDate="2026-11-02 10:15:00" subject="Your thermostat reading" contentType="text/html"
             body="&lt;p&gt;Hello Joe Public,&lt;/p&gt;&lt;p&gt;A new thermostat can read up to three degrees high on its first day. If it still does, open Settings, choose Calibrate and enter the temperature of a room thermometer.&lt;/p&gt;&lt;p&gt;We can also replace it under order BOSS_CS_SO_DELIVERED.&lt;/p&gt;"/>
     <mantle.request.RequestCommEvent requestId="BOSS_CS_CASE_THERMO" communicationEventId="BOSS_CS_CE_THERMO_REPLY"/>
-    <mantle.party.communication.CommunicationEvent communicationEventId="BOSS_CS_CE_THERMO_NOTE" communicationEventTypeId="Comment"
+    <mantle.party.communication.CommunicationEvent communicationEventId="BOSS_CS_CE_THERMO_NOTE" communicationEventTypeId="Comment" audienceEnumId="RecInternal" isRecordNote="Y"
             fromPartyId="BOSS_CS_AGENT" entryDate="2026-11-02 10:20:00" contentType="text/html"
             body="&lt;p&gt;Internal: this is the October batch; if calibrating does not help, replace it.&lt;/p&gt;"/>
     <mantle.request.RequestCommEvent requestId="BOSS_CS_CASE_THERMO" communicationEventId="BOSS_CS_CE_THERMO_NOTE"/>
@@ -97,7 +108,7 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.request.support.SavedReply emailTextBlockId="BOSS_CS_REPLY_DETAILS" organizationPartyId="ORG_ZIZI_RETAIL" localeId="en"
             variableNames="contactName,organizationName,caseId,agentName" disabled="N"/>
     <mantle.request.support.SavedReplyAction savedReplyActionId="BOSS_CS_RA_DETAILS_1" emailTextBlockId="BOSS_CS_REPLY_DETAILS" sequenceNum="1"
-            actionEnumId="SraAddTag" tagEnumId="RtgFollowUp"/>
+            actionEnumId="SraAddTag" recordTagDefinitionId="RtgFollowUp"/>
     <mantle.request.support.SavedReplyAction savedReplyActionId="BOSS_CS_RA_DETAILS_2" emailTextBlockId="BOSS_CS_REPLY_DETAILS" sequenceNum="2"
             actionEnumId="SraSetStatus" statusId="ReqWaitingCustomer"/>
     <moqui.basic.email.EmailTextBlock emailTextBlockId="BOSS_CS_REPLY_FILTERS" ownerUserId="BOSS_CS_MANAGER" userGroupId="SVO_ORG_ZIZI_RETAIL"

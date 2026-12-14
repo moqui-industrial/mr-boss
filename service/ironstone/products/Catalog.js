@@ -70,11 +70,13 @@ function run(op, parameters) {
     const kinds = {
         category: {
             entity: P + "category.ProductCategoryMember",
-            names: "productCategoryId,fromDate,thruDate,sequenceNum,comments,quantity"
+            names: "productCategoryMemberId,productCategoryId,fromDate,thruDate,sequenceNum,comments,quantity",
+            id: "productCategoryMemberId"
         },
         feature: {
             entity: P + "feature.ProductFeatureAppl",
-            names: "productFeatureId,fromDate,thruDate,applTypeEnumId,amount,recurringAmount,sequenceNum"
+            names: "productFeatureApplId,productFeatureId,fromDate,thruDate,applTypeEnumId,amount,recurringAmount,sequenceNum",
+            id: "productFeatureApplId"
         },
         dimension: {
             entity: P + "ProductUomDimension",
@@ -83,11 +85,13 @@ function run(op, parameters) {
         },
         party: {
             entity: P + "ProductParty",
-            names: "partyId,roleTypeId,fromDate,thruDate,otherPartyItemId,otherPartyItemName,comments,sequenceNum"
+            names: "productPartyId,partyId,roleTypeId,fromDate,thruDate,otherPartyItemId,otherPartyItemName,comments,sequenceNum",
+            id: "productPartyId"
         },
         association: {
             entity: P + "ProductAssoc",
-            names: "toProductId,productAssocTypeEnumId,fromDate,thruDate,quantity,reason,sequenceNum"
+            names: "productAssocId,toProductId,productAssocTypeEnumId,fromDate,thruDate,quantity,reason,sequenceNum",
+            id: "productAssocId"
         },
         meter: {
             entity: P + "maintenance.ProductMeter",

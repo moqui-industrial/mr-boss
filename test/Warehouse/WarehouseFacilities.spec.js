@@ -64,6 +64,35 @@ spec({
     }
 })
 
+feature("reloading shipping addresses keeps one period for the warehouse and one for the receiving party", {
+    when() {
+        const {address} = ec.resource.script("component://mr-boss/test/Warehouse/WarehouseStandaloneLib.js")
+        const contactMechId = "BOSS_WH_P2_ORIGIN"
+        const owner = {facilityId: "BOSS_WH_P2_CHILD"}
+        const wasDisabled = ec.artifactExecution.disableAuthz()
+        try {
+            address(contactMechId, "84101", owner)
+            address(contactMechId, "84101", owner)
+            const recipient = {partyId: "ORG_ZIZI_RETAIL"}
+            address(contactMechId, "84101", recipient)
+            address(contactMechId, "84101", recipient)
+            const rows = ec.entity.find("mantle.facility.FacilityContactMech").condition({...owner, contactMechId}).list()
+            const recipients = ec.entity.find("mantle.party.contact.PartyContactMech").condition({...recipient, contactMechId}).list()
+            return {links: Array.from(rows, row => [row.facilityContactMechId, row.contactMechPurposeId]),
+                dest: Array.from(recipients, row => [row.partyContactMechId, row.contactMechPurposeId])}
+        } finally {
+            for (const entity of ["mantle.facility.FacilityContactMech", "mantle.party.contact.PartyContactMech",
+                "mantle.party.contact.PostalAddress", "mantle.party.contact.ContactMech"])
+                ec.entity.find(entity).condition({contactMechId}).deleteAll()
+            if (!wasDisabled) ec.artifactExecution.enableAuthz()
+        }
+    },
+    then({links, dest}) {
+        links == [["BOSS_WH_P2_ORIGIN", "PostalShippingOrigin"]]
+        dest == [["BOSS_WH_P2_ORIGIN", "PostalShippingDest"]]
+    }
+})
+
 feature("a reader lists their organization's facilities as a tree by parent, searched ignoring case", {
     when() {
         return asUser("warehouse.read", () => ({

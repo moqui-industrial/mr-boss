@@ -471,6 +471,7 @@ along with this software (see the LICENSE.md file). If not, see
             let infoFind = ec.entity.find('mantle.party.contact.PartyContactMechInfo').condition('partyId', partyId)
                     .condition(cf.makeCondition('contactMechTypeEnumId', 'not-equals', 'CmtPostalAddress')).orderBy('contactMechTypeEnumId,fromDate')
             if (!showExpired) infoFind = infoFind.condition(current)
+            else infoFind.condition('fromDate', '<=', new Date(now))
             const infos = Array.from(infoFind.list()).map((row) => row.getMap())
             expiredCount = ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId', partyId)
                     .condition(cf.makeCondition('thruDate', 'less-equals', new Date(now))).count()
@@ -503,11 +504,19 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 const expired = isExpired(row)
                 if (!expired) entry.expired = false
-                entry.purposeList.push({contactMechPurposeId: row.contactMechPurposeId ?? null, description: purposeText(row.contactMechPurposeId),
+                entry.purposeList.push({partyContactMechId: row.partyContactMechId, contactMechPurposeId: row.contactMechPurposeId ?? null,
+                    description: purposeText(row.contactMechPurposeId),
                     fromDate: millis(row.fromDate), expired: expired})
             }
-            for (const entry of contactMechList) entry.purposeText = entry.purposeList.filter((p) => entry.expired || !p.expired)
-                    .map((p) => p.description).filter((text) => text).join(', ')
+            // A past purpose may sort ahead of its return when history is shown. Bind each edit and
+            // whole-address removal to the current periods actually displayed.
+            const setPurposes = entry => {
+                const active = entry.purposeList.filter(p => !p.expired)
+                entry.currentPurpose = active[0] || null
+                entry.currentPeriodIds = JSON.stringify(active.map(p => p.partyContactMechId))
+                entry.purposeText = (entry.expired ? entry.purposeList : active).map(p => p.description).filter(Boolean).join(', ')
+            }
+            contactMechList.forEach(setPurposes)
             // the primary of each kind first; one the party has only through its primary address is a row of its own, read only
             for (const kind of ['email', 'phone', 'web']) {
                 const main = primary[kind]
@@ -534,6 +543,7 @@ along with this software (see the LICENSE.md file). If not, see
             // addresses
             let addressFind = ec.entity.find('mantle.party.contact.PartyContactMechPostalAddress').condition('partyId', partyId).orderBy('fromDate')
             if (!showExpired) addressFind = addressFind.condition(current)
+            else addressFind.condition('fromDate', '<=', new Date(now))
             const byAddress = new Map()
             addressList = []
             for (const row of addressFind.list()) {
@@ -552,11 +562,11 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 const expired = isExpired(row)
                 if (!expired) entry.expired = false
-                entry.purposeList.push({contactMechPurposeId: row.contactMechPurposeId ?? null, description: purposeText(row.contactMechPurposeId),
+                entry.purposeList.push({partyContactMechId: row.partyContactMechId, contactMechPurposeId: row.contactMechPurposeId ?? null,
+                    description: purposeText(row.contactMechPurposeId),
                     fromDate: millis(row.fromDate), expired: expired})
             }
-            for (const entry of addressList) entry.purposeText = entry.purposeList.filter((p) => entry.expired || !p.expired)
-                    .map((p) => p.description).filter((text) => text).join(', ')
+            addressList.forEach(setPurposes)
             for (const entry of addressList) entry.isPrimary = !!primary.postal && entry.contactMechId === primary.postal
             addressList = addressList.map((entry, index) => ({entry, index})).sort((a, b) => ((b.entry.isPrimary ? 1 : 0) - (a.entry.isPrimary ? 1 : 0))
                     || (a.index - b.index)).map((item) => item.entry)
@@ -605,17 +615,18 @@ along with this software (see the LICENSE.md file). If not, see
                 const groupIds = (book.groupList || []).map((group) => group.contactBookGroupId)
                 const inGroups = new Set(groupIds.length ? Array.from(ec.entity.find('mantle.party.contact.ContactBookGroupParty')
                         .condition(cf.makeCondition('contactBookGroupId', 'in', groupIds)).condition('partyId', partyId).list()).map((row) => row.contactBookGroupId) : [])
-                bookList.push({contactBookId: book.contactBookId, contactBookName: book.contactBookName, isOwner: book.isOwner, isDefault: book.isDefault,
-                    canEdit: canEditBook, isFavorite: member[0].isFavorite === 'Y',
+                bookList.push({contactBookPartyId: member[0].contactBookPartyId, contactBookId: book.contactBookId,
+                    contactBookName: book.contactBookName, isOwner: book.isOwner, isDefault: book.isDefault, canEdit: canEditBook, isFavorite: member[0].isFavorite === 'Y',
                     groupList: (book.groupList || []).map((group) => ({contactBookGroupId: group.contactBookGroupId, groupName: group.groupName,
                         member: inGroups.has(group.contactBookGroupId)})),
                     memberGroupText: (book.groupList || []).filter((group) => inGroups.has(group.contactBookGroupId)).map((group) => group.groupName).join(', ')})
             }
 
-            noteList = Array.from(ec.entity.find('mantle.party.PartyNote').condition('partyId', partyId).orderBy('-noteDate').limit(50).list()).map((note) => {
-                const user = note.userId ? ec.entity.find('moqui.security.UserAccount').condition('userId', note.userId).useCache(true).disableAuthz().one() : null
-                return {noteDate: millis(note.noteDate), noteDateText: ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm'), noteText: note.noteText ?? '',
-                    userName: user ? (user.userFullName || user.username) : '', mine: !!userId && note.userId === userId}
+            const notes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordNotes.js')
+            noteList = notes.list('mantle.party.Party', partyId, {limit:50}).map((event) => {
+                const user = event.noteUserId ? ec.entity.find('moqui.security.UserAccount').condition('userId', event.noteUserId).useCache(true).disableAuthz().one() : null
+                return {communicationEventId:event.communicationEventId, noteDateText:ec.l10n.format(event.entryDate, 'yyyy-MM-dd HH:mm'),
+                    noteText:event.body ?? '', userName:user ? (user.userFullName || user.username) : '', mine:notes.author(event)}
             })
 
             // the employee directory card, read only (the Employee 360 is People's)
@@ -903,28 +914,26 @@ along with this software (see the LICENSE.md file). If not, see
     </service>
 
     <service verb="store" noun="ContactNote">
-        <description>A note on a contact the user may change (mantle.party.PartyNote); with noteDate the user's own note of
-            that date is changed, or removed when noteText is empty.</description>
+        <description>Add a note or change the author's own note by event ID. Empty text removes an existing note.</description>
         <in-parameters>
             <parameter name="partyId" required="true"/>
-            <parameter name="noteDate"/>
+            <parameter name="communicationEventId"/>
             <parameter name="noteText"/>
         </in-parameters>
         <actions><script><![CDATA[
             ec.service.sync().name('ironstone.commons.ContactServices.check#ContactAccess').parameters({partyId: partyId, need: 'edit'}).call()
             if (ec.message.hasError()) return
             const textValue = noteText ? String(noteText).trim() : ''
-            if (noteDate) {
-                const note = ec.entity.find('mantle.party.PartyNote').condition('partyId', partyId).condition('noteDate', new Date(Number(String(noteDate)))).one()
-                if (note == null || note.userId !== ec.user.userId) { ec.message.addError(ec.l10n.localize('Note not found')); return }
-                if (!textValue) { note.delete(); return }
-                note.set('noteText', textValue)
-                note.update()
+            const notes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordNotes.js')
+            const party = 'mantle.party.Party'
+            if (communicationEventId) {
+                if (!notes.author(notes.one(party, partyId, communicationEventId, true))) { ec.message.addError(ec.l10n.localize('Note not found')); return }
+                if (textValue) notes.update(party, partyId, communicationEventId, {body:textValue})
+                else notes.remove(party, partyId, communicationEventId)
                 return
             }
             if (!textValue) { ec.message.addError(ec.l10n.localize('Write the note')); return }
-            ec.service.sync().name('create#mantle.party.PartyNote').parameters({partyId: partyId, noteDate: ec.user.nowTimestamp, noteText: textValue,
-                userId: ec.user.userId}).call()
+            notes.create(party, partyId, {body:textValue})
         ]]></script></actions>
     </service>
 
@@ -939,6 +948,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="kind" required="true"/>
             <parameter name="contactMechId"/>
             <parameter name="contactMechPurposeId"/>
+            <parameter name="partyContactMechId"/>
             <parameter name="emailAddress"><text-email/></parameter>
             <parameter name="webAddress"/>
             <parameter name="phone"/>
@@ -946,15 +956,20 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="address1"/><parameter name="address2"/><parameter name="unitNumber"/><parameter name="city"/>
             <parameter name="stateProvinceGeoId"/><parameter name="postalCode"/><parameter name="countryGeoId"/>
         </in-parameters>
-        <out-parameters><parameter name="contactMechId"/></out-parameters>
+        <out-parameters><parameter name="contactMechId"/><parameter name="partyContactMechId"/></out-parameters>
         <actions><script><![CDATA[
             ec.service.sync().name('ironstone.commons.ContactServices.check#ContactAccess').parameters({partyId: partyId, need: 'identity'}).call()
             if (ec.message.hasError()) return
             const L = (text) => ec.l10n.localize(text)
             const cf = ec.entity.conditionFactory
-            if (contactMechId && ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId', partyId).condition('contactMechId', contactMechId)
-                    .condition(cf.makeConditionDate('fromDate', 'thruDate', null)).count() === 0) { ec.message.addError(L('Contact information not found')); return }
-            const params = {partyId: partyId}
+            if (contactMechId || partyContactMechId) {
+                const links = ec.entity.find('mantle.party.contact.PartyContactMech').condition({partyId, contactMechId})
+                    .condition(cf.makeConditionDate('fromDate', 'thruDate', null))
+                if (partyContactMechId) links.condition('partyContactMechId', partyContactMechId)
+                if (!contactMechId || !links.count()) { ec.message.addError(L('Contact information not found')); return }
+            }
+            const periodField = (kind === 'phone' ? 'telecom' : kind) + 'PartyContactMechId'
+            const params = {partyId: partyId, [periodField]: partyContactMechId || null}
             if (kind === 'email') {
                 if (!emailAddress) { ec.message.addValidationError(null, 'emailAddress', null, L('Enter the email address'), null); return }
                 Object.assign(params, {emailAddress: String(emailAddress).trim(), emailContactMechId: contactMechId || null,
@@ -985,6 +1000,7 @@ along with this software (see the LICENSE.md file). If not, see
             } else { ec.message.addError(ec.resource.expand('Unknown kind of contact information ${kind}', '', {kind: kind})); return }
             const out = ec.service.sync().name('mantle.party.ContactServices.store#PartyContactInfo').parameters(params).call()
             if (ec.message.hasError()) return
+            partyContactMechId = out?.[periodField] || null
             contactMechId = out?.emailContactMechId || out?.webContactMechId || out?.telecomContactMechId || out?.postalContactMechId || null
         ]]></script></actions>
     </service>
@@ -996,18 +1012,38 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="partyId" required="true"/>
             <parameter name="contactMechId" required="true"/>
             <parameter name="contactMechPurposeId"/>
+            <parameter name="partyContactMechId"/>
+            <parameter name="currentPeriodIds"/>
             <parameter name="remove" type="Boolean" default="false"/>
         </in-parameters>
         <actions><script><![CDATA[
             ec.service.sync().name('ironstone.commons.ContactServices.check#ContactAccess').parameters({partyId: partyId, need: 'identity'}).call()
             if (ec.message.hasError()) return
             const cf = ec.entity.conditionFactory
+            // Keep the selection stable until every purpose has been ended, including concurrent additions.
+            ec.resource.script('component://mr-mantle/service/mantle/party/PartyContacts.js').lock(partyId)
             const rows = Array.from(ec.entity.find('mantle.party.contact.PartyContactMech').condition('partyId', partyId).condition('contactMechId', contactMechId)
                     .condition(cf.makeConditionDate('fromDate', 'thruDate', null)).list())
             if (!rows.length) { ec.message.addError(ec.l10n.localize('Contact information not found')); return }
             if (remove) {
-                ec.service.sync().name('mantle.party.ContactServices.delete#PartyContactMech').parameters({partyId: partyId, contactMechId: contactMechId,
-                    contactMechPurposeId: contactMechPurposeId || null}).call()
+                let selected = [partyContactMechId || null]
+                if (currentPeriodIds) {
+                    try { selected = JSON.parse(currentPeriodIds) } catch { selected = null }
+                }
+                const changed = currentPeriodIds
+                    ? partyContactMechId || contactMechPurposeId || !Array.isArray(selected) || selected.length !== rows.length ||
+                            !rows.every(row => selected.includes(row.partyContactMechId))
+                    : partyContactMechId && !rows.some(row => row.partyContactMechId === partyContactMechId &&
+                            (!contactMechPurposeId || row.contactMechPurposeId === contactMechPurposeId))
+                if (changed) {
+                    ec.message.addError(ec.l10n.localize('Contact information changed. Refresh before removing.'))
+                    return
+                }
+                for (const id of selected) {
+                    ec.service.sync().name('mantle.party.ContactServices.delete#PartyContactMech').parameters({
+                        partyId, contactMechId, partyContactMechId: id, contactMechPurposeId: contactMechPurposeId || null}).call()
+                    if (ec.message.hasError()) return
+                }
                 return
             }
             if (!contactMechPurposeId) { ec.message.addError(ec.l10n.localize('Choose the purpose')); return }
@@ -1084,6 +1120,7 @@ along with this software (see the LICENSE.md file). If not, see
         <in-parameters>
             <parameter name="partyId" required="true"/>
             <parameter name="contactBookId" required="true"/>
+            <parameter name="contactBookPartyId"/>
             <parameter name="contactBookGroupIdList" type="List"/>
             <parameter name="remove" type="Boolean" default="false"/>
         </in-parameters>
@@ -1091,13 +1128,14 @@ along with this software (see the LICENSE.md file). If not, see
             ec.service.sync().name('ironstone.commons.ContactServices.check#ContactAccess').parameters({partyId: partyId, need: 'view'}).call()
             if (ec.message.hasError()) return
             if (remove) {
-                ec.service.sync().name('mantle.party.ContactBookServices.remove#ContactBookParties').parameters({contactBookId: contactBookId, partyId: partyId}).call()
+                ec.service.sync().name('mantle.party.ContactBookServices.remove#ContactBookParties').parameters({contactBookId: contactBookId,
+                        partyId: partyId, contactBookPartyId: contactBookPartyId}).call()
                 return
             }
             const textList = (value) => value == null ? [] : (typeof value === 'string' ? value.split(',') : Array.from(value)).map((item) => String(item).trim()).filter((item) => item)
             const wanted = textList(contactBookGroupIdList)
             const out = ec.service.sync().name('mantle.party.ContactBookServices.add#ContactBookParties').parameters({contactBookId: contactBookId,
-                partyId: partyId, contactBookGroupIdList: wanted}).call()
+                partyId: partyId, contactBookPartyId: contactBookPartyId, contactBookGroupIdList: wanted}).call()
             if (ec.message.hasError()) return
             if (out?.failedPartyIdList?.length) { ec.message.addError(ec.l10n.localize('The contact could not be added to that book')); return }
             // out of the book's groups not chosen

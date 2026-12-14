@@ -75,6 +75,8 @@ function authorities(p) {
         return Object.assign(lib.plain(row), {
             geoName: geos[row.taxAuthGeoId] || "",
             partyName: parties[row.taxAuthPartyId] || "",
+            taxAuthorityPartyId: registration?.taxAuthorityPartyId || null,
+            registrationRevision: String(registration?.lastUpdatedStamp ?? 0),
             isNexus: registration?.isNexus === "Y" ? "Y" : "N",
             partyTaxId: registration?.partyTaxId || "",
             glAccountId: glAccount?.glAccountId || "",
@@ -187,7 +189,7 @@ function statements(p) {
     const organizations = scope.organizationPartyId ? [scope.organizationPartyId] : scope.allowedOrganizationPartyIds
     const query = () => {
         let query = find("mantle.other.tax.TaxStatementPeriodAuthority")
-            .condition("periodPartyId", "in", organizations.length ? organizations : ["_DENIED_"])
+            .condition("organizationPartyId", "in", organizations.length ? organizations : ["_DENIED_"])
             .condition("formId", "in", [salesTaxForm, vendorForm])
         if (p.formId) query = query.condition("formId", p.formId)
         if (p.timePeriodId) query = query.condition("timePeriodId", p.timePeriodId)
@@ -207,7 +209,7 @@ function statementDetail(p) {
     const timePeriod = statement?.timePeriodId
         ? one("mantle.party.time.TimePeriod", {timePeriodId: statement.timePeriodId})
         : null
-    if (!statement || !timePeriod || !scope.allowedOrganizationPartyIds.includes(timePeriod.partyId)) return empty
+    if (!statement?.organizationPartyId || statement.organizationPartyId !== timePeriod?.partyId || !scope.allowedOrganizationPartyIds.includes(statement.organizationPartyId)) return empty
     const header = statementRows([statement])[0]
     const currencyUomId = policy.preference(timePeriod.partyId).baseCurrencyUomId
     header.currencyUomId = currencyUomId

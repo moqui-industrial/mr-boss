@@ -26,15 +26,15 @@ feature("the demo requests are cases: their profiles, the Privacy request in the
             ),
             privacy: ec.entity.find("mantle.request.Request").condition("requestId", ids.privacyCaseId).one().requestCategoryId,
             org: ec.entity
-                .find("mantle.request.RequestParty")
-                .condition({requestId: ids.thermostatCaseId, roleTypeId: "OrgInternal"})
+                .find("mantle.request.Request")
+                .condition({requestId: ids.thermostatCaseId})
                 .one()
         }))
     },
     then({profiles, privacy, org}) {
         profiles.length == 5
         privacy == ids.privacyQueueId
-        org.partyId == ids.organizationId
+        org.organizationPartyId == ids.organizationId
     }
 })
 
@@ -75,6 +75,35 @@ feature(
         }
     }
 )
+
+feature("case tag filters include current bounded tags and exclude scheduled returns", {
+    when() {
+        const requestId = ids.thermostatCaseId
+        system(() => {
+            const now = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").ms(ec.user.nowTimestamp)
+            call("create#mantle.record.RecordTag", {
+                recordEntityName: "mantle.request.Request",
+                recordId: requestId,
+                recordTagDefinitionId: "RtgBilling",
+                fromDate: now - 60000,
+                thruDate: now + 60000
+            })
+            call("create#mantle.record.RecordTag", {
+                recordEntityName: "mantle.request.Request",
+                recordId: requestId,
+                recordTagDefinitionId: "RtgVip",
+                fromDate: now + 60000
+            })
+        })
+        const tagged = recordTagDefinitionId =>
+            asUser(users.agent, () => caseIds(invoke(cases + "find#Cases", {view: "all", recordTagDefinitionId})))
+        return {requestId, current: tagged("RtgBilling"), future: tagged("RtgVip")}
+    },
+    then(r) {
+        r.current.includes(r.requestId)
+        !r.future.includes(r.requestId)
+    }
+})
 
 feature(
     "apply#CaseBatch assigns the manager's selected cases and names another organization's Forbidden; a retry answers the first",

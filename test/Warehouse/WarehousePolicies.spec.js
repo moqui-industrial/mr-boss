@@ -55,6 +55,9 @@ spec({
     cleanupSpec() {
         asUser("john.doe", () => {
             ec.artifactExecution.disableAuthz()
+            if (firstPeriodId)
+                ec.service.sync().name("update#mantle.facility.WarehousePolicy")
+                    .parameters({warehousePolicyId: firstPeriodId, thruDate: ec.user.nowTimestamp}).call()
             ec.entity.find("mantle.product.asset.AssetPool").condition({assetPoolId: otherPoolId}).deleteAll()
         })
     }
@@ -98,7 +101,8 @@ feature("a reader reads the effective policy at their facility with its sources 
     }
 })
 
-let firstFromDate
+let firstPeriodId
+const editPolicy = ({warehousePolicyId, expectedRevision, scheduleRevision}) => ({warehousePolicyId, expectedRevision, scheduleRevision})
 feature("a manager sets a facility to two-step receipt and a facility reservation default; each change keeps history", {
     when() {
         return asUser("warehouse.manager", () => {
@@ -110,7 +114,7 @@ feature("a manager sets a facility to two-step receipt and a facility reservatio
             })
             const operation = post("Settings/StockPolicies/OperationPolicy/storeOperationPolicy", {
                 facilityId: ids.eastFacilityId,
-                expectedFromDate: before.operationSettings.expectedFromDate,
+                ...editPolicy(before.operationSettings),
                 receiptSteps: "2",
                 receivingLocationSeqId: "E0801",
                 changeReason: "Two-step receipt at the east warehouse"
@@ -121,7 +125,7 @@ feature("a manager sets a facility to two-step receipt and a facility reservatio
                 changeReason: "Expiring stock first"
             })
             const after = invoke(policies + "get#PolicyContext", {appRoot: "Warehouse", facilityId: ids.eastFacilityId}).policy
-            firstFromDate = after.operationSettings.expectedFromDate
+            firstPeriodId = after.operationSettings.warehousePolicyId
             return {before, check, operation, reservation, after}
         })
     },
@@ -134,9 +138,9 @@ feature("a manager sets a facility to two-step receipt and a facility reservatio
         after.traceRows.find(row => row.field === "receiptSteps").sourceText == "Facility: Ziziwork Retail East Warehouse"
         after.traceRows.find(row => row.field === "receivingLocationSeqId").valueText == "E0801"
         after.traceRows.find(row => row.field === "reservationOrderEnumId").valueText == "FIFO Expire"
-        after.operationHistory.length == 1
+        after.operationHistory.length == before.operationHistory.length + 1
         after.operationHistory[0].changeReason == "Two-step receipt at the east warehouse"
-        firstFromDate != ""
+        !!firstPeriodId
     }
 })
 
@@ -164,7 +168,7 @@ feature("a store that leaves its timing unset takes the facility default, named 
             const before = invoke(policies + "get#PolicyContext", {appRoot: "Warehouse", facilityId: ids.facilityId}).policy
             const stored = post("Settings/ReservationPolicies/FacilityReservation/storeReservationPolicy", {
                 facilityId: ids.facilityId,
-                expectedFromDate: before.reservationSettings.expectedFromDate,
+                ...editPolicy(before.reservationSettings),
                 reservationAutoEnumId: "AsResAutoPlaced",
                 changeReason: "Reserve at placement"
             })
@@ -217,6 +221,8 @@ feature("pools and tracking exceptions stay in the user's organizations", {
     then({pools, own, other, exceptions, create}) {
         pools.includes("BOSS_WH_POOL")
         !pools.includes(otherPoolId)
+        own.partyRows[0].assetPoolPartyId == "BOSS_POOL_CUST"
+        own.storeRows[0].assetPoolStoreId == "BOSS_POOL_STORE"
         own.partyRows[0].partyName == "Joe Q Public"
         own.storeRows[0].storeName == "Ziziwork Retail Store"
         other.includes("POOL_UNAVAILABLE")

@@ -86,7 +86,11 @@ feature("DeliveryAnalysis links the administrator's send to its SendDetail insid
                 .makeTest()
                 .rootScreen("component://webroot/screen/webroot.xml")
                 .renderMode("html")
-                .render("apps/Marketing/Reports/DeliveryAnalysis", {campaignSendId: ids.approvedSendId, lastStandalone: "-2"}, null)
+                .render("apps/Marketing/Reports/DeliveryAnalysis", {
+                    organizationPartyId: ids.organizationId,
+                    campaignSendId: ids.approvedSendId,
+                    lastStandalone: "-2"
+                }, null)
             const output = String(result.output || "")
             const errors = Array.from(result.errorMessages || [])
             ec.message.clearErrors()
@@ -192,7 +196,7 @@ feature(
                 })
                 ec.search.indexDocuments(retail.concat([services]))
             })
-            // the totals by list (an aggregate), and the records themselves, which name the member in their key (P20 review)
+            // the totals by list (an aggregate), and the restricted records themselves (P20 review)
             const attempt = action => {
                 ec.message.pushErrors()
                 try {
@@ -257,7 +261,7 @@ feature(
             problems == []
             // no person, address or token in a shipped document
             registered.fields.filter(
-                name => /party|address|email|token|name$/i.test(name) && !/organizationPartyId|contactListName/.test(name)
+                name => /party|address|email|token|name$/i.test(name) && !/^(organizationPartyId|contactListName|contactListPartyId)$/.test(name)
             ) == []
             loaded ==
                 [
@@ -272,8 +276,8 @@ feature(
             // the Retail analyst reads Retail's memberships, never Services' copy, whatever they ask
             !own.startsWith("ERROR") && own.includes(ids.gardenListId) && !own.includes(otherDocId)
             !forged.includes(otherDocId)
-            // a membership record's key carries its member: the records are no reader's, only the totals
-            String(memberKey).split("::").length == 3
+            // membership IDs omit person and date. The records remain restricted to totals.
+            !!memberKey && !String(memberKey).includes("::")
             String(records.error).includes("ROWS_RESTRICTED")
         }
     }

@@ -94,12 +94,10 @@ function totals(budgets) {
 
 function budgets(p) {
     const scope = access(p)
-    const periods = Array.from(
-        find("mantle.party.time.TimePeriod").condition("partyId", "in", organizations(scope)).selectField("timePeriodId").list()
-    ).map(row => row.timePeriodId)
+    const owners = organizations(scope)
     const query = () => {
         let query = searched(
-            find("mantle.other.budget.Budget").condition("timePeriodId", "in", periods.length ? periods : ["_DENIED_"]),
+            find("mantle.other.budget.Budget").condition("organizationPartyId", "in", owners.length ? owners : ["_DENIED_"]),
             ["budgetId", "description"],
             p.text
         )
@@ -129,15 +127,15 @@ function budgets(p) {
             )
             .list())
             revisionCounts[row.budgetId] = Math.max(revisionCounts[row.budgetId] ?? -1, Number(row.revisionSeqId))
-    const names = policy.lib.partyNames(Object.values(periodRows).map(row => row.partyId))
+    const names = policy.lib.partyNames(page.rows.map(row => row.organizationPartyId))
     const records = page.rows.map(row => {
         const period = periodRows[row.timePeriodId]
         const revision = revisionCounts[row.budgetId]
         return Object.assign(lib.plain(row), statusOf(row.statusId), {
             title: row.description || row.budgetId,
             periodName: period?.periodName || row.timePeriodId,
-            organizationPartyId: period?.partyId,
-            organizationName: names[period?.partyId] || period?.partyId || "",
+            organizationPartyId: row.organizationPartyId,
+            organizationName: names[row.organizationPartyId] || row.organizationPartyId || "",
             typeText: types[row.budgetTypeEnumId] || "",
             totalAmount: sums[row.budgetId] ?? toDecimal(0),
             revisionText: revision == null ? "" : revision === 0 ? "Approved" : "Revision " + revision
@@ -154,7 +152,7 @@ function budgetDetail(p) {
     const empty = {recordFound: false, budget: {}, accountRows: [], revisionRows: [], partyRows: [], commitmentRows: []}
     const budget = p.budgetId ? one("mantle.other.budget.Budget", {budgetId: p.budgetId}) : null
     const period = budget?.timePeriodId ? one("mantle.party.time.TimePeriod", {timePeriodId: budget.timePeriodId}) : null
-    if (!budget || !period || !scope.allowedOrganizationPartyIds.includes(period.partyId)) return empty
+    if (!budget?.organizationPartyId || budget.organizationPartyId !== period?.partyId || !scope.allowedOrganizationPartyIds.includes(budget.organizationPartyId)) return empty
     const amounts = policy.call("mantle.other.BudgetServices.get#BudgetAmounts", {
         budgetId: p.budgetId,
         revisionSeqId: p.revisionSeqId || null
@@ -191,7 +189,9 @@ function budgetDetail(p) {
             )
     }
     const total = Object.values(accountRows).reduce((sum, row) => sum.add(toDecimal(row.amountMain ?? 0)), toDecimal(0))
-    const contents = policy.rows("mantle.other.budget.BudgetContent", {budgetId: p.budgetId})
+    const contents = Array.from(ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+        .find("mantle.other.budget.Budget", p.budgetId).condition("contentTypeEnumId","BctApprovedDocument")
+        .condition("isImmutable","Y").list())
     const revisers = descriptions(
         "moqui.security.UserAccount",
         "userId",
@@ -200,14 +200,14 @@ function budgetDetail(p) {
     )
     const revisionRows = Array.from(amounts.revisionList || [])
         .map(row => {
-            const content = contents.find(file => file.revisionSeqId === row.revisionSeqId)
+            const content = contents.find(file => file.recordRevision === row.revisionSeqId)
             return {
                 revisionSeqId: row.revisionSeqId,
                 revisionText: Number(row.revisionSeqId) === 0 ? "Approved" : "Revision " + Number(row.revisionSeqId),
                 dateRevisedText: row.dateRevisedText || "",
                 description: row.description || "",
                 revisedByName: revisers[row.revisedByUserId] || row.revisedByUserId || "",
-                budgetContentId: content?.budgetContentId || null,
+                budgetContentId: content?.recordContentId || null,
                 isShown: amounts.revisionSeqId === row.revisionSeqId
             }
         })
@@ -296,19 +296,19 @@ function commitmentShapes(found) {
     )
     return found.map(row => {
         const out = lib.plain(row)
-        const isBill = row.sourceEntityName === "mantle.account.invoice.Invoice"
+        const isBill = row.recordEntityName === "mantle.account.invoice.Invoice"
         return Object.assign(out, statusOf(row.statusId), {
             sourceText:
-                (sourceLabels[row.sourceEntityName] || "Document") +
+                (sourceLabels[row.recordEntityName] || "Document") +
                 " " +
-                row.sourceId +
-                (row.sourceItemId ? " · " + row.sourceItemId : ""),
+                row.recordId +
+                (row.recordItemId ? " · " + row.recordItemId : ""),
             sourceUrl: isBill
                 ? "//Accounting/Payables/BillDetail"
-                : row.sourceEntityName === "mantle.order.OrderHeader"
+                : row.recordEntityName === "mantle.order.OrderHeader"
                   ? "//Accounting/Records/OrderDetail"
                   : "",
-            sourceParameters: isBill ? {recordId: row.sourceId} : {orderId: row.sourceId},
+            sourceParameters: isBill ? {recordId: row.recordId} : {orderId: row.recordId},
             budgetText: budgetsById[row.budgetId]?.description || row.budgetId || "",
             accountText: texts[row.glAccountId] || row.glAccountId || "",
             stageText: enums[row.stageEnumId] || "",
@@ -324,7 +324,7 @@ function commitmentQuery(scope, p) {
     if (p.statusId) query = query.condition("statusId", p.statusId)
     if (p.budgetId) query = query.condition("budgetId", p.budgetId)
     if (p.budgetCommitmentId) query = query.condition("budgetCommitmentId", p.budgetCommitmentId)
-    return searched(query, ["sourceId", "budgetCommitmentId"], p.text)
+    return searched(query, ["recordId", "budgetCommitmentId"], p.text)
 }
 function commitments(p) {
     const scope = access(p)
@@ -356,10 +356,10 @@ function exceptions(p) {
         found.length
             ? Array.from(
                   find(COMMITMENT)
-                      .condition("sourceId", "in", [...new Set(found.map(row => row.sourceId))])
+                      .condition("recordId", "in", [...new Set(found.map(row => row.recordId))])
                       .condition("statusId", "not-in", ["BcBlocked", "BcReversed"])
                       .list()
-              ).map(row => row.sourceEntityName + ":" + row.sourceId)
+              ).map(row => row.recordEntityName + ":" + row.recordId)
             : []
     )
     const exceptionRows = commitmentShapes(found).map(row =>
@@ -367,7 +367,7 @@ function exceptions(p) {
             resolvedText:
                 row.statusId !== "BcBlocked"
                     ? "Overridden"
-                    : passed.has(row.sourceEntityName + ":" + row.sourceId)
+                    : passed.has(row.recordEntityName + ":" + row.recordId)
                       ? "Resolved"
                       : "Waiting"
         })

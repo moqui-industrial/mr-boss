@@ -47,7 +47,7 @@ function payrollInvoice(id, amount) {
         amount,
         description: "Salary"
     })
-    call("update#mantle.account.invoice.Invoice", {invoiceId: id, statusId: "InvoiceReceived"})
+    ec.resource.script("component://mr-mantle/service/mantle/account/InvoiceOrganizations.js").set({invoiceId: id, direction: "payable", statusId: "InvoiceReceived"})
     call("create#mantle.humanres.payroll.PayrollObligation", {
         obligationKey: "NET:" + id,
         obligationKindEnumId: "PokNetPay",
@@ -78,7 +78,7 @@ spec({
             })
             payrollInvoice(invoiceId, "1000")
             // approved, so it is open in the payables aging
-            call("update#mantle.account.invoice.Invoice", {invoiceId, statusId: "InvoiceApproved"})
+            ec.resource.script("component://mr-mantle/service/mantle/account/InvoiceOrganizations.js").set({invoiceId, direction: "payable", statusId: "InvoiceApproved"})
             payrollInvoice(secondInvoiceId, "800")
         })
     },

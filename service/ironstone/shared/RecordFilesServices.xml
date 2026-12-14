@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
                 'mantle.ledger.transaction.AcctgTrans': ['mantle.ledger.JournalContentServices.create#Content','acctgTransContentId','AcctgTransContentType'],
                 'mantle.product.bom.ProductBom': ['mantle.product.BomServices.create#ProductBomContent', 'productBomContentId', 'ProductBomContentType'],
                 'mantle.party.agreement.Agreement': ['mantle.party.AgreementServices.create#AgreementContent', 'agreementContentId', 'AgreementContentType'],
-                'mantle.product.maintenance.AssetMaintenance': ['mantle.product.EquipmentServices.create#AssetMaintenanceContent', null, 'AssetMaintContentType'],
+                'mantle.product.maintenance.AssetMaintenance': ['mantle.product.EquipmentServices.create#AssetMaintenanceContent', 'recordContentId', null],
                 'mantle.party.communication.CommunicationEvent': ['mantle.party.CommunicationServices.create#CommunicationEventContent',
                     'communicationEventContentId', 'CommunicationContentType'],
                 'mantle.account.invoice.Invoice': ['mantle.account.InvoiceServices.create#InvoiceContent', 'invoiceContentId', 'InvoiceContentType'],
@@ -60,7 +60,9 @@ along with this software (see the LICENSE.md file). If not, see
                 'mantle.request.Request': ['mantle.request.RequestServices.create#RequestContent', 'requestContentId', 'RequestContentType'],
                 'mantle.shipment.Shipment': ['mantle.shipment.ShipmentServices.create#ShipmentContent', 'shipmentContentId', 'ShipmentContentType'],
                 'mantle.work.effort.WorkEffort': ['mantle.work.WorkEffortServices.create#WorkEffortContent', 'workEffortContentId', 'WorkEffortContentType'],
-                'mantle.facility.Facility': [null, 'facilityContentId', 'FacilityContentType'],
+                'mantle.facility.Facility': [null, 'recordContentId', 'FacilityContentType'],
+                'mantle.product.quality.QualityInspection': ['mantle.product.QualityServices.create#InspectionContent',
+                    'qualityInspectionContentId', 'QualityInspectionContentType'],
                 'mantle.product.asset.Asset': ['mantle.product.AssetRecordServices.create#AssetContent', 'assetContentId',
                     'AssetContentType'],
                 'mantle.order.return.ReturnHeader': ['mantle.order.ReturnServices.create#ReturnContent', 'returnContentId',
@@ -95,7 +97,13 @@ along with this software (see the LICENSE.md file). If not, see
             const found = services[info.recordEntityName] || [null, null, null]
             const pkFields = Object.keys(ec.entity.makeValue(content.entityName).getPrimaryKeys())
             contentType = {entityName: content.entityName, keyField: content.keyField, typeField: content.typeField, dateField: content.dateField,
-                pkFields: pkFields, createService: found[0], idField: found[1], enumTypeId: found[2], catalogCanChange: true, recordRule: false}
+                recordEntityName: content.recordEntityName, pkFields, createService: found[0], serviceIdField: found[1],
+                parentKeyField: content.parentKeyField || content.keyField,
+                serviceTypeField: ({'mantle.party.Party':'partyContentTypeEnumId', 'mantle.product.bom.ProductBom':'productBomContentTypeEnumId'})[info.recordEntityName] || content.typeField,
+                idField: content.recordEntityName ? 'recordContentId' : found[1], enumTypeId: content.recordEntityName ? content.contentEnumTypeId : found[2], catalogCanChange: true, recordRule: false}
+            // These types are issued by their owning service only. Generic uploads and drive copies cannot claim them.
+            contentType.reservedIds = ['AcntApprovedVersion', 'BctApprovedDocument', 'RtcntAuthorization', 'RtcntReturnLabel',
+                'RqCntRfqPublished', 'RqCntCaseSummary', 'PctCheckImage', 'IctInvoiceDocument']
             // recordRule: an owning app's rule decided catalogCanChange (SEC-BAP-95); with none, only a grant the user holds on the
             // record's entity themselves (mayChangeRecord) lets them change or remove another user's file
             const ruled = (allowed) => { contentType.recordRule = true; return allowed }
@@ -123,6 +131,9 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 contentType.paymentContentLocked = !!finance?.contentLocked
                 contentType.paymentCanReadCheck = !!finance?.canReadCheck
+                // Only an expense claim requires the extra receipt permission. An AP bill can also carry an IctReceipt.
+                contentType.isExpenseClaim = info.recordEntityName === 'mantle.account.invoice.Invoice' &&
+                    !!ec.entity.find('mantle.humanres.expense.ExpenseClaim').condition('invoiceId', info.recordId).disableAuthz().one()
             }
             // Catalog content is master data. The same capability holds under Commons, Products and internal callbacks;
             // inherited entity permission or having uploaded the file earlier never substitutes for it.
@@ -166,6 +177,19 @@ along with this software (see the LICENSE.md file). If not, see
                 const access = ec.service.sync().name('mantle.humanres.RecruitingServices.check#ApplicationAccess')
                     .parameters({employmentApplicationId:info.recordId}).disableAuthz().call()
                 contentType.catalogCanChange = ruled(!!access?.canEdit)
+            }
+            if (info.recordEntityName === 'mantle.product.quality.QualityInspection') {
+                try {
+                    contentType.catalogCanChange = ruled(!!ec.resource.script('component://mr-mantle/service/mantle/product/Quality.js')
+                            .execute('contentAccess', {qualityInspectionId: info.recordId}))
+                } catch (error) { contentType.catalogCanChange = ruled(false) }
+            }
+            // Budget attachments are generated by the approval service.
+            if (info.recordEntityName === 'mantle.other.budget.Budget') contentType.catalogCanChange = ruled(false)
+            // Approved purchasing agreements contain prices withheld from readers without amount access.
+            if (info.recordEntityName === 'mantle.party.agreement.Agreement') {
+                const can = ec.resource.script('component://mr-boss/service/ironstone/purchasing/Purchasing.js').scope().capabilities
+                contentType.canReadPrices = !!(can.buy || can.approve || can.orderApprove || can.supplierPriceRead || can.financialRead)
             }
             // P18: a qualification's files: the person while it waits or was rejected, and an HR editor of an employer of theirs, change
             // them (Mantle's check#QualificationAccess)
@@ -305,12 +329,14 @@ along with this software (see the LICENSE.md file). If not, see
 
                 // the type options: the content type enumeration of the record type
                 let enumQuery = content.enumTypeId ? ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', content.enumTypeId) : null
+                if (enumQuery && content.recordEntityName === 'mantle.party.Party')
+                    enumQuery = enumQuery.condition('enumId', 'in', ['PcntUserDefined', 'PcntInternal'])
                 if (enumQuery && content.clientRequest) enumQuery = enumQuery.condition('enumId', 'in', content.clientContentTypeIds)
                 const enums = enumQuery ? Array.from(enumQuery.orderBy('sequenceNum,description').useCache(true).list()) : []
                 const typeLabels = {}
                 for (const item of enums) {
                     typeLabels[item.enumId] = item.description || item.enumId
-                    if (!content.clientRequest) typeOptions.push({value: item.enumId, label: item.description || item.enumId})
+                    if (!content.clientRequest && !content.reservedIds.includes(item.enumId)) typeOptions.push({value: item.enumId, label: item.description || item.enumId})
                 }
                 // an internal or general type first when the enumeration has one
                 const preferred = enums.find((item) => /Internal$/.test(item.enumId)) || enums.find((item) => /(Other|General|Attachment|SupportingMedia)$/.test(item.enumId))
@@ -319,7 +345,7 @@ along with this software (see the LICENSE.md file). If not, see
                 // a payment's check images only for treasury (content.paymentCanReadCheck, from get#RecordContentPolicy)
                 const isPayment = entityName === 'mantle.account.payment.Payment'
                 const fileQuery = () => {
-                    let query = ec.entity.find(content.entityName).condition(content.keyField, recordId)
+                    let query = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').query(content, recordId)
                     if (content.clientRequest) query = query.condition(content.typeField, 'in', content.clientContentTypeIds)
                     if (isPayment && !content.paymentCanReadCheck) {
                         const cf = ec.entity.conditionFactory
@@ -344,7 +370,8 @@ along with this software (see the LICENSE.md file). If not, see
                 for (const value of rows.slice(0, limit || 200)) {
                     const row = value.getMap()
                     const immutable = keptFiles.kept(content, row, entityName)
-                    const location = row.contentLocation ? String(row.contentLocation) : ''
+                    const readable = !content.recordEntityName || immutable || keptFiles.working(row)
+                    const location = row.contentLocation && readable ? String(row.contentLocation) : ''
                     const fileName = location ? baseName(location) : null
                     const key = {}
                     for (const field of content.pkFields) {
@@ -354,7 +381,7 @@ along with this software (see the LICENSE.md file). If not, see
                     // the size and media type from the resource; a file that is gone is still listed, without a size
                     let size = null
                     let mimeType = null
-                    if (location) {
+                    if (location && !(content.recordEntityName && immutable)) {
                         try {
                             const ref = ec.resource.getLocationReference(location)
                             if (ref && ref.getExists()) {
@@ -385,7 +412,8 @@ along with this software (see the LICENSE.md file). If not, see
                         isImage: isImage, isPdf: isPdf, icon: isImage ? 'sym_o_image' : isPdf ? 'sym_o_picture_as_pdf'
                             : /\.(txt|md|csv|html?|xml|json)$/.test(lower) ? 'sym_o_description' : 'sym_o_draft',
                         isImmutable: immutable,
-                        canRemove: !immutable && content.catalogCanChange !== false && ((!!row.userId && row.userId === ec.user.userId) || mayUpdate), location: location || null})
+                        canRemove: !immutable && content.catalogCanChange !== false && ((!!row.userId && row.userId === ec.user.userId) || mayUpdate),
+                        location: content.recordEntityName && immutable ? null : location || null})
                 }
 
                 // the record's folder in the records drive (Files, M8): each file's path there for its versions, and the folder's
@@ -404,13 +432,14 @@ along with this software (see the LICENSE.md file). If not, see
                             file.drivePath = !file.isImmutable && path && folder.folderPath &&
                                 (path === folder.folderPath || path.startsWith(folder.folderPath + '/')) ? path : null
                         }
-                        if (folder.folderPath) {
+                        if (folder.folderPath && (!content.recordEntityName || entityName === 'mantle.request.Request')) {
                             filesUrl = `/qapps/Commons/Files?drive=${encodeURIComponent(folder.driveId)}&path=${encodeURIComponent(folder.folderPath)}`
                             const rowPaths = fileList.map((file) => file.drivePath).filter((path) => path)
                             const listing = ec.service.sync().name('ironstone.commons.DriveServices.list#FolderView').parameters({driveId: folder.driveId,
                                 path: folder.folderPath}).requireNewTransaction(true).call()
                             if (!ec.message.hasError()) for (const child of Array.from(listing.fileList || [])) {
                                 if (rowPaths.includes(child.path)) continue
+                                if (content.recordEntityName && (child.isDirectory || !keptFiles.extra(content, folder.folderPath, child.path))) continue
                                 if (child.isDirectory && rowPaths.some((path) => path.startsWith(child.path + '/'))) continue
                                 extraList.push({name: child.name, drivePath: child.path, isDirectory: child.isDirectory === true, size: child.size ?? null,
                                     sizeText: sizeText(child.size), byName: child.modifiedByName || null, dateText: whenText(child.modified), icon: child.icon || 'sym_o_draft',
@@ -446,6 +475,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="contentRow" type="Map"/>
             <parameter name="contentType" type="Map"/>
             <parameter name="contentLocation"/>
+            <parameter name="contentBytes" type="Object"/>
             <parameter name="fileName"/>
             <parameter name="inlineAllowed" type="Boolean"/>
         </out-parameters>
@@ -464,12 +494,15 @@ along with this software (see the LICENSE.md file). If not, see
                 const fields = contentType.pkFields
                 if (key == null || typeof key !== 'object' || fields.some((field) => key[field] == null || key[field] === '')) {
                     ec.message.addError(ec.l10n.localize('Not a file of this record')); return }
-                let find = ec.entity.find(contentType.entityName)
+                let find = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').query(contentType, recordId)
                 for (const field of fields) find = find.condition(field, /Date$/.test(field) ? new Date(Number(key[field])) : String(key[field]))
-                const row = lockContent ? find.forUpdate(true).one() : find.one()
-                if (row == null || String(row[contentType.keyField]) !== String(recordId)) {
+                if (lockContent) find.forUpdate(true)
+                // A complete key alone must not bypass a typed attachment's period or import state.
+                const row = contentType.recordEntityName ? find.list()[0] : find.one()
+                if (!row || String(row[contentType.keyField]) !== String(recordId) ||
+                        (contentType.recordEntityName && row.recordEntityName !== contentType.recordEntityName)) {
                     ec.message.addError(ec.l10n.localize('Not a file of this record')); return }
-                if (contentType.clientRequest && !contentType.clientContentTypeIds.includes(row[contentType.typeField])) {
+                if (contentType.clientRequest && (row.audienceEnumId !== 'RecExternal' || !contentType.clientContentTypeIds.includes(row[contentType.typeField]))) {
                     ec.message.addError(ec.l10n.localize('File is not available')); return }
                 contentRow = row.getMap()
                 if (recordOut.info.recordEntityName === 'mantle.account.payment.Payment') {
@@ -477,10 +510,25 @@ along with this software (see the LICENSE.md file). If not, see
                         throw new Error('PERMISSION_DENIED: Treasury authority is required to read an issued check')
                     if (contentType.paymentContentLocked) contentType = Object.assign({}, contentType, {catalogCanChange: false})
                 }
+                if (contentRow.contentTypeEnumId === 'AcntApprovedVersion' && !contentType.canReadPrices && !lockContent)
+                    throw new Error('PERMISSION_DENIED: The approved agreement shows its prices, which are withheld from you')
                 if (contentRow.isImmutable === 'Y') contentType = Object.assign({}, contentType, {catalogCanChange: false})
                 // a check's evidence (impl-maintenance P7): never removed
                 if ((contentType.protectedContentIds || []).includes(String(contentRow.workEffortContentId)))
                     contentType = Object.assign({}, contentType, {catalogCanChange: false})
+                if (lockContent && ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').kept(contentType, contentRow, contentType.recordEntityName)) {
+                    contentRow.contentLocation = null
+                    contentLocation = null
+                    return
+                }
+                if (contentType.recordEntityName && row.contentLocation && !row.contentUseId && row.isImmutable !== 'Y' &&
+                        !ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').working(row)) {
+                    // A stale pointer may be unlinked by its editor. Do not open, move or expose its bytes.
+                    contentRow.contentLocation = null
+                    contentLocation = null
+                    if (!lockContent) ec.message.addError(ec.l10n.localize('File is not available'))
+                    return
+                }
                 contentLocation = row.contentLocation ? String(row.contentLocation) : null
                 // a product's or category's file only from its record's own content folder, or an image of a component or the
                 // content store (Mantle's Content.js served, SEC-BAP-138): a row written with another location before is not read
@@ -493,6 +541,23 @@ along with this software (see the LICENSE.md file). If not, see
                 const last = contentLocation ? contentLocation.substring(contentLocation.lastIndexOf('/') + 1) : null
                 try { fileName = last ? decodeURIComponent(last) : null } catch (err) { fileName = last }
                 inlineAllowed = !!fileName && /\.(png|jpe?g|gif|webp|pdf)$/i.test(fileName)
+                if (contentType.recordEntityName === 'mantle.account.invoice.Invoice') {
+                    const receipt = contentType.isExpenseClaim && row.contentTypeEnumId === 'IctReceipt' &&
+                        (!row.contentUseId || row.importedEvidenceStatus)
+                    if (receipt || row.isImmutable === 'Y' || row.contentUseId || row.importedEvidenceStatus) {
+                        const service = receipt ? 'mantle.humanres.ExpenseServices.get#ClaimReceipt' : 'mantle.account.InvoiceServices.get#IssuedInvoiceFile'
+                        const file = ec.service.sync().name(service).parameters({invoiceId:recordId, invoiceContentId:row.recordContentId}).call()
+                        contentLocation = null
+                        if (ec.message.hasError()) return
+                        contentBytes = file.contentBytes
+                        fileName = file.fileName
+                        if (receipt) inlineAllowed = !!file.inline
+                    }
+                } else if (contentType.recordEntityName && (row.contentUseId || row.isImmutable === 'Y' || row.importedEvidenceStatus)) {
+                    contentLocation = null
+                    contentBytes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                            .bytes(contentType.recordEntityName, recordId, row.recordContentId)
+                }
             ]]></script>
         </actions>
     </service>
@@ -533,6 +598,10 @@ along with this software (see the LICENSE.md file). If not, see
                             {typeName: recordOut.typeLabel || recordOut.info.recordTypeName}))
                     return
                 }
+                if (content.reservedIds.includes(contentTypeEnumId)) { ec.message.addError(L('Use the issuing service for this file type')); return }
+                if (content.recordEntityName === 'mantle.party.Party' && contentTypeEnumId &&
+                        !['PcntUserDefined','PcntInternal'].includes(contentTypeEnumId)) {
+                    ec.message.addError(L('Choose a party attachment type')); return }
                 if (content.catalogCanChange === false || !ec.artifactExecution.isPermitted(content.entityName, 'AT_ENTITY', 'create')) {
                     ec.message.addError(ec.resource.expand('You may not add files to ${recordName}', '', {recordName: recordName})); return }
                 if (contentTypeEnumId && content.enumTypeId) {
@@ -551,24 +620,18 @@ along with this software (see the LICENSE.md file). If not, see
                     try {
                         let out
                         if (content.createService) {
-                            const parameters = {[content.keyField]: recordId, [content.typeField]: contentTypeEnumId || null,
+                            const parameters = {[content.parentKeyField]: recordId, [content.serviceTypeField]: contentTypeEnumId || null,
                                 description: description || null, contentFile: file}
                             out = ec.service.sync().name(content.createService).parameters(parameters).call()
-                        } else {
-                            // Facility: no create and save pair; the row, then the file at the place the others use, then its location
-                            out = ec.service.sync().name('create#' + content.entityName).parameters({[content.keyField]: recordId,
-                                [content.typeField]: contentTypeEnumId || null}).call()
-                            if (!ec.message.hasError()) {
-                                const rowId = out[content.idField]
-                                const root = ec.factory.getConfValue('mantle@content-large-root') || 'dbresource://mantle/content'
-                                const location = `${root}/facility/${recordId}/content_${rowId}/${fileName}`
-                                const stream = file.getInputStream()
-                                try { ec.resource.getLocationReference(location).putStream(stream) } finally { if (stream && stream.close) stream.close() }
-                                ec.service.sync().name('update#' + content.entityName).parameters({[content.idField]: rowId, contentLocation: location}).call()
-                            }
-                        }
+                        } else if (content.recordEntityName === 'mantle.facility.Facility') {
+                            const recordContentId = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                                    .create(content.recordEntityName, recordId, {contentTypeEnumId, description, contentFile:file})
+                            out = {recordContentId}
+                        } else throw new Error(L('No file service is registered for this record'))
                         if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
-                        createdList.push({fileName: fileName, contentId: content.idField ? (out?.[content.idField] ?? null) : null})
+                        const contentId = out?.[content.serviceIdField] || out?.recordContentId || null
+                        if (content.recordEntityName && !contentId) throw new Error(L('The attachment could not be identified'))
+                        createdList.push({fileName, contentId, ...(content.recordEntityName ? {recordContentId:contentId} : {})})
                     } catch (err) {
                         ec.message.clearErrors()
                         const why = err && err.message ? err.message : String(err)
@@ -623,18 +686,25 @@ along with this software (see the LICENSE.md file). If not, see
                 // Some historical rows name a database file that no longer exists. Its permitted removal is only an
                 // unlink. A database lookup error or any failure moving an existing file must still abort the removal.
                 const missing = managed && location.startsWith('dbresource:') && ec.resource.getLastChange(location) == null
+                let removedAt = ec.user.nowTimestamp
                 if (managed && !missing) {
                     const result = ec.service.sync().name('org.moqui.resource.TrashServices.trash#Location')
                         .parameters({location, requiredDriveKindEnumId: 'RdkRecords'}).call()
                     if (ec.message.hasError()) return
                     const trash = ec.entity.find('moqui.resource.ResourceTrash').condition('trashId', result.trashId).one()
                     trash.restoreServiceName = 'ironstone.shared.RecordFilesServices.restore#RecordFile'
-                    trash.attachmentRecordEntity = entityName
-                    trash.attachmentRecordId = recordId
-                    trash.attachmentRowJson = JSON.stringify(row)
+                    trash.recordEntityName = entityName
+                    trash.recordId = recordId
+                    if (content.recordEntityName) {
+                        trash.recordContentId = row.recordContentId
+                        trash.originalThruDate = row.thruDate || null
+                        removedAt = trash.trashedDate
+                    } else trash.attachmentRowJson = JSON.stringify(row)
                     trash.update()
                 }
-                ec.service.sync().name('delete#' + content.entityName).parameters(keys).call()
+                if (content.recordEntityName)
+                    ec.service.sync().name('update#' + content.entityName).parameters({...keys, thruDate:removedAt}).call()
+                else ec.service.sync().name('delete#' + content.entityName).parameters(keys).call()
                 if (ec.message.hasError()) return
                 message = ec.resource.expand('Removed ${fileName}', '', {fileName: fileName})
             ]]></script>
@@ -651,12 +721,17 @@ along with this software (see the LICENSE.md file). If not, see
             const files = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js')
             const attachment = files.recoverable(trash)
             if (!attachment) { ec.message.addError(ec.l10n.localize('File is not available to restore')); return }
-            const content = ec.entity.makeValue(attachment.content.entityName).setAll(attachment.row)
-            // Keep the attachment key and classification. A collision refuses the restore and leaves its trash copy intact.
-            content.create()
+            // Specialized attachments still need their typed key and classification from the snapshot.
+            if (!trash.recordContentId) ec.entity.makeValue(attachment.content.entityName).setAll(attachment.row).create()
             const restored = ec.service.sync().name('org.moqui.resource.TrashServices.restore#DriveItem').parameter('trashId', trashId)
                     .disableAuthz().call()
-            if (!ec.message.hasError()) { driveId = restored?.driveId ?? null; path = restored?.path ?? null }
+            if (ec.message.hasError()) return
+            if (trash.recordContentId) {
+                const row = attachment.row
+                row.set('thruDate', trash.originalThruDate || null).set('contentHash', ec.resource.digest(row.contentLocation)).update()
+            }
+            driveId = restored?.driveId ?? null
+            path = restored?.path ?? null
         ]]></script></actions>
     </service>
 
@@ -698,7 +773,10 @@ along with this software (see the LICENSE.md file). If not, see
                 recordName = `${recordOut.typeLabel || recordOut.info.recordTypeName} ${recordOut.title || recordId}`
                 const entityName = recordOut.info.recordEntityName
                 const content = typeOut.contentType
-                const rows = content ? Array.from(ec.entity.find(content.entityName).condition(content.keyField, recordId).list()) : []
+                const keptFiles = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js')
+                const rows = content ? Array.from(keptFiles.query(content, recordId).forUpdate(!!requireChange).list())
+                    .filter(item => !content.recordEntityName || (keptFiles.working(item) && !keptFiles.kept(content, item, entityName) &&
+                            (item.contentTypeEnumId !== 'PctCheckImage' || content.paymentCanReadCheck))) : []
                 const folder = ec.service.sync().name('ironstone.commons.DriveServices.get#RecordFolder').parameters({recordEntityName: entityName, recordId: recordId,
                     locationList: rows.map((row) => row.contentLocation).filter((location) => location)}).call()
                 const path = clean(drivePath)
@@ -711,7 +789,10 @@ along with this software (see the LICENSE.md file). If not, see
                 const row = rows.find((item) => String(item.contentLocation || '') === `${folder.rootLocation}/${path}`)
                 contentRow = row ? row.getMap() : null
                 const location = `${folder.rootLocation}/${path}`
-                const keptFiles = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js')
+                if (content?.recordEntityName && !row && !keptFiles.extra(content, folder.folderPath, path)) {
+                    if (requireChange) { ec.message.addError(ec.resource.expand('You may not change the files of ${recordName}', '', {recordName})); return }
+                    ec.message.addError(L('Not a file of this record')); return
+                }
                 const immutablePath = rows.some((item) => keptFiles.kept(content, item.getMap(), entityName) &&
                     (item.contentLocation === location || String(item.contentLocation || '').startsWith(location + '/')))
                 // SEC-BAP-95: check#MayChangeRecord (the owning app's rule, the record's owners and managers, else the user's own grant)
@@ -813,6 +894,7 @@ along with this software (see the LICENSE.md file). If not, see
                 if (ec.message.hasError()) return
                 const row = Array.from(out.uploadedList || [])[0]
                 if (!row || row.outcome === 'failed') { ec.message.addError(ec.resource.expand('${name} was not saved: ${why}', '', {name: name, why: row ? row.error : '?'})); return }
+                ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').rehash(pathOut.contentRow)
                 versionName = out.versionName ?? null
                 message = ec.resource.expand('A new version of ${name}', '', {name: name})
             ]]></script>
@@ -853,6 +935,7 @@ along with this software (see the LICENSE.md file). If not, see
                 if (ec.message.hasError()) return
                 const row = Array.from(out.uploadedList || [])[0]
                 if (!row || row.outcome === 'failed') { ec.message.addError(ec.resource.expand('${name} was not restored: ${why}', '', {name: name, why: row ? row.error : '?'})); return }
+                ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js').rehash(pathOut.contentRow)
                 message = ec.resource.expand('Version ${version} of ${name} restored', '', {version: short, name: name})
             ]]></script>
         </actions>
@@ -890,9 +973,14 @@ along with this software (see the LICENSE.md file). If not, see
                 const entityName = recordOut.info.recordEntityName
                 const recordName = `${recordOut.typeLabel || recordOut.info.recordTypeName} ${recordOut.title || recordId}`
                 if (!content || !content.idField) { ec.message.addError(ec.resource.expand('${recordName} takes no files from Files', '', {recordName: recordName})); return }
+                if (content.reservedIds.includes(contentTypeEnumId)) { ec.message.addError(L('Use the issuing service for this file type')); return }
+                if (content.recordEntityName === 'mantle.party.Party' && contentTypeEnumId &&
+                        !['PcntUserDefined','PcntInternal'].includes(contentTypeEnumId)) {
+                    ec.message.addError(L('Choose a party attachment type')); return }
                 if (content.catalogCanChange === false || !ec.artifactExecution.isPermitted(content.entityName, 'AT_ENTITY', 'create')) {
                     ec.message.addError(ec.resource.expand('You may not add files to ${recordName}', '', {recordName: recordName})); return }
-                const rows = Array.from(ec.entity.find(content.entityName).condition(content.keyField, recordId).list())
+                const managed = ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js')
+                const rows = Array.from(managed.query(content, recordId).list()).filter(row => !content.recordEntityName || managed.working(row))
                 const folder = ec.service.sync().name('ironstone.commons.DriveServices.get#RecordFolder').parameters({recordEntityName: entityName, recordId: recordId,
                     locationList: rows.map((row) => row.contentLocation).filter((location) => location)}).call()
                 const root = folder.rootLocation || String(ec.factory.getConfValue('mantle@content-root') || 'dbresource://mantle/content').replace(/\/+$/, '')
@@ -916,6 +1004,15 @@ along with this software (see the LICENSE.md file). If not, see
                         if (!found.resource) throw new Error(found.why || L('File not found'))
                         const info = {resource: found.resource}
                         if (info.resource.isDirectory) throw new Error(L('A folder is not added; choose its files'))
+                        if (content.recordEntityName) {
+                            const rowId = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                                    .create(entityName, recordId, {contentTypeEnumId, description, contentFile:{
+                                        name:safe(info.resource.name),
+                                        getInputStream:() => ec.resource.getLocationReference(info.resource.location).openStream()}})
+                            if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
+                            createdList.push({fileName: info.resource.name, contentId: rowId, recordContentId: rowId})
+                            continue
+                        }
                         const created = ec.service.sync().name('create#' + content.entityName).parameters({[content.keyField]: recordId,
                             [content.typeField]: contentTypeEnumId || null, description: description || null, contentDate: ec.user.nowTimestamp,
                             userId: ec.user.userId}).call()

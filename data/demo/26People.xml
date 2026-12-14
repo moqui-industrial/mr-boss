@@ -32,11 +32,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2019-02-04 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_GRETA_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_GRETA_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="greta.haugen@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_GRETA" contactMechId="BOSS_PPL_GRETA_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_fc8609055fee0180be77e45b" partyId="BOSS_PPL_GRETA" contactMechId="BOSS_PPL_GRETA_EM" contactMechPurposeId="EmailWork"
             fromDate="2019-02-04 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_GRETA_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_GRETA_PW" countryCode="1" areaCode="801" contactNumber="555-0141"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_GRETA" contactMechId="BOSS_PPL_GRETA_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_33a572d765ebb7f0b7a9b71d" partyId="BOSS_PPL_GRETA" contactMechId="BOSS_PPL_GRETA_PW" contactMechPurposeId="PhoneWork"
             fromDate="2019-02-04 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_HANNAH" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_HANNAH" firstName="Hannah" lastName="Okafor"/>
@@ -47,11 +47,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2021-03-01 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_HANNAH_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_HANNAH_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="hannah.okafor@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_HANNAH" contactMechId="BOSS_PPL_HANNAH_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_0f621441a25ad8ac7f7e8747" partyId="BOSS_PPL_HANNAH" contactMechId="BOSS_PPL_HANNAH_EM" contactMechPurposeId="EmailWork"
             fromDate="2021-03-01 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_HANNAH_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_HANNAH_PW" countryCode="1" areaCode="801" contactNumber="555-0142"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_HANNAH" contactMechId="BOSS_PPL_HANNAH_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_350690de5f9a873b1ff71e11" partyId="BOSS_PPL_HANNAH" contactMechId="BOSS_PPL_HANNAH_PW" contactMechPurposeId="PhoneWork"
             fromDate="2021-03-01 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_TOMAS" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_TOMAS" firstName="Tomas" lastName="Lindqvist"/>
@@ -61,11 +61,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2023-06-12 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_TOMAS_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_TOMAS_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="tomas.lindqvist@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_TOMAS" contactMechId="BOSS_PPL_TOMAS_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_82758c5b626e27888fb03fc5" partyId="BOSS_PPL_TOMAS" contactMechId="BOSS_PPL_TOMAS_EM" contactMechPurposeId="EmailWork"
             fromDate="2023-06-12 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_TOMAS_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_TOMAS_PW" countryCode="1" areaCode="801" contactNumber="555-0143"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_TOMAS" contactMechId="BOSS_PPL_TOMAS_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_8a2f81248b1cc86e287e7901" partyId="BOSS_PPL_TOMAS" contactMechId="BOSS_PPL_TOMAS_PW" contactMechPurposeId="PhoneWork"
             fromDate="2023-06-12 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_INES" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_INES" firstName="Ines" lastName="Varga"/>
@@ -75,11 +75,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2022-09-05 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_INES_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_INES_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="ines.varga@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_INES" contactMechId="BOSS_PPL_INES_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_2d82844d0c258b127a87f8ef" partyId="BOSS_PPL_INES" contactMechId="BOSS_PPL_INES_EM" contactMechPurposeId="EmailWork"
             fromDate="2022-09-05 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_INES_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_INES_PW" countryCode="1" areaCode="801" contactNumber="555-0144"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_INES" contactMechId="BOSS_PPL_INES_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_52eb6509e3a189d2f89a74b3" partyId="BOSS_PPL_INES" contactMechId="BOSS_PPL_INES_PW" contactMechPurposeId="PhoneWork"
             fromDate="2022-09-05 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_RAFAEL" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_RAFAEL" firstName="Rafael" lastName="Mbeki"/>
@@ -89,11 +89,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2026-10-26 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_RAFAEL_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_RAFAEL_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="rafael.mbeki@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_RAFAEL" contactMechId="BOSS_PPL_RAFAEL_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_539162271eb4f471d2bac79e" partyId="BOSS_PPL_RAFAEL" contactMechId="BOSS_PPL_RAFAEL_EM" contactMechPurposeId="EmailWork"
             fromDate="2026-10-26 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_RAFAEL_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_RAFAEL_PW" countryCode="1" areaCode="801" contactNumber="555-0145"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_RAFAEL" contactMechId="BOSS_PPL_RAFAEL_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_a073d5c8fb6d78fb69fbaa3f" partyId="BOSS_PPL_RAFAEL" contactMechId="BOSS_PPL_RAFAEL_PW" contactMechPurposeId="PhoneWork"
             fromDate="2026-10-26 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_LEON" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_LEON" firstName="Leon" lastName="Ferreira"/>
@@ -103,11 +103,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2024-01-15 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_LEON_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_LEON_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="leon.ferreira@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_LEON" contactMechId="BOSS_PPL_LEON_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_7621f3cbd5e7dd65bfdc0b0b" partyId="BOSS_PPL_LEON" contactMechId="BOSS_PPL_LEON_EM" contactMechPurposeId="EmailWork"
             fromDate="2024-01-15 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_LEON_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_LEON_PW" countryCode="1" areaCode="801" contactNumber="555-0146"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_LEON" contactMechId="BOSS_PPL_LEON_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_40a8fe5847024b4ba9fe74c7" partyId="BOSS_PPL_LEON" contactMechId="BOSS_PPL_LEON_PW" contactMechPurposeId="PhoneWork"
             fromDate="2024-01-15 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_WALTER" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_WALTER" firstName="Walter" lastName="Pruitt"/>
@@ -117,11 +117,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2018-05-01 09:00:00" thruDate="2026-06-30 17:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_WALTER_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_WALTER_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="walter.pruitt@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_WALTER" contactMechId="BOSS_PPL_WALTER_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_aebb8a73e829c66f4f498d0f" partyId="BOSS_PPL_WALTER" contactMechId="BOSS_PPL_WALTER_EM" contactMechPurposeId="EmailWork"
             fromDate="2018-05-01 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_WALTER_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_WALTER_PW" countryCode="1" areaCode="801" contactNumber="555-0147"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_WALTER" contactMechId="BOSS_PPL_WALTER_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_9c4bdb940d34849e180f608c" partyId="BOSS_PPL_WALTER" contactMechId="BOSS_PPL_WALTER_PW" contactMechPurposeId="PhoneWork"
             fromDate="2018-05-01 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_PRIYA" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_PRIYA" firstName="Priya" lastName="Natarajan"/>
@@ -135,11 +135,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2025-02-03 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_PRIYA_EMP2"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_PRIYA_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="priya.natarajan@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_PRIYA" contactMechId="BOSS_PPL_PRIYA_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_44b46891fe07848976e5c84d" partyId="BOSS_PPL_PRIYA" contactMechId="BOSS_PPL_PRIYA_EM" contactMechPurposeId="EmailWork"
             fromDate="2020-08-17 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_PRIYA_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_PRIYA_PW" countryCode="1" areaCode="801" contactNumber="555-0148"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_PRIYA" contactMechId="BOSS_PPL_PRIYA_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_8c7f76e954e52840c9cced94" partyId="BOSS_PPL_PRIYA" contactMechId="BOSS_PPL_PRIYA_PW" contactMechPurposeId="PhoneWork"
             fromDate="2020-08-17 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_AMARA" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_AMARA" firstName="Amara" lastName="Diallo"/>
@@ -150,11 +150,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2020-01-06 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_AMARA_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_AMARA_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="amara.diallo@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_AMARA" contactMechId="BOSS_PPL_AMARA_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_0afd486b566687206df7cabb" partyId="BOSS_PPL_AMARA" contactMechId="BOSS_PPL_AMARA_EM" contactMechPurposeId="EmailWork"
             fromDate="2020-01-06 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_AMARA_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_AMARA_PW" countryCode="1" areaCode="801" contactNumber="555-0151"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_AMARA" contactMechId="BOSS_PPL_AMARA_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_cbab7758422eb3afd1956a6e" partyId="BOSS_PPL_AMARA" contactMechId="BOSS_PPL_AMARA_PW" contactMechPurposeId="PhoneWork"
             fromDate="2020-01-06 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_KENJI" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_KENJI" firstName="Kenji" lastName="Arakawa"/>
@@ -164,11 +164,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2022-04-11 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_KENJI_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_KENJI_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="kenji.arakawa@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_KENJI" contactMechId="BOSS_PPL_KENJI_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_cd94daecf3e826f577c7e3c1" partyId="BOSS_PPL_KENJI" contactMechId="BOSS_PPL_KENJI_EM" contactMechPurposeId="EmailWork"
             fromDate="2022-04-11 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_KENJI_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_KENJI_PW" countryCode="1" areaCode="801" contactNumber="555-0152"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_KENJI" contactMechId="BOSS_PPL_KENJI_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_0b446d0b524729930934d106" partyId="BOSS_PPL_KENJI" contactMechId="BOSS_PPL_KENJI_PW" contactMechPurposeId="PhoneWork"
             fromDate="2022-04-11 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_SOFIA" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_SOFIA" firstName="Sofia" lastName="Brandt"/>
@@ -178,11 +178,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2023-11-20 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_SOFIA_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_SOFIA_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="sofia.brandt@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_SOFIA" contactMechId="BOSS_PPL_SOFIA_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_5ece2a70930c66ef54668bf7" partyId="BOSS_PPL_SOFIA" contactMechId="BOSS_PPL_SOFIA_EM" contactMechPurposeId="EmailWork"
             fromDate="2023-11-20 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_SOFIA_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_SOFIA_PW" countryCode="1" areaCode="801" contactNumber="555-0153"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_SOFIA" contactMechId="BOSS_PPL_SOFIA_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_a0dda427e045aacd942fd577" partyId="BOSS_PPL_SOFIA" contactMechId="BOSS_PPL_SOFIA_PW" contactMechPurposeId="PhoneWork"
             fromDate="2023-11-20 09:00:00"/>
     <mantle.party.Party partyId="BOSS_PPL_OWEN" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_PPL_OWEN" firstName="Owen" lastName="Castillo"/>
@@ -192,11 +192,11 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2021-07-19 09:00:00"/>
     <mantle.humanres.employment.Employment partyRelationshipId="BOSS_PPL_OWEN_EMP"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_OWEN_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="owen.castillo@ziziwork.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_OWEN" contactMechId="BOSS_PPL_OWEN_EM" contactMechPurposeId="EmailWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_f74a05c1fc0ba9f5891993e7" partyId="BOSS_PPL_OWEN" contactMechId="BOSS_PPL_OWEN_EM" contactMechPurposeId="EmailWork"
             fromDate="2021-07-19 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_OWEN_PW" contactMechTypeEnumId="CmtTelecomNumber"/>
     <mantle.party.contact.TelecomNumber contactMechId="BOSS_PPL_OWEN_PW" countryCode="1" areaCode="801" contactNumber="555-0154"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_OWEN" contactMechId="BOSS_PPL_OWEN_PW" contactMechPurposeId="PhoneWork"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_235380512ab921b46d47488e" partyId="BOSS_PPL_OWEN" contactMechId="BOSS_PPL_OWEN_PW" contactMechPurposeId="PhoneWork"
             fromDate="2021-07-19 09:00:00"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_PPL_HANNAH_MGR" relationshipTypeEnumId="PrtManager"
             fromPartyId="BOSS_PPL_GRETA" fromRoleTypeId="Manager" toPartyId="BOSS_PPL_HANNAH" toRoleTypeId="Employee"
@@ -229,7 +229,7 @@ along with this software (see the LICENSE.md file). If not, see
             fromPartyId="BOSS_PPL_NADIA" toPartyId="ORG_ZIZI_RETAIL" toRoleTypeId="OrgInternal" fromDate="2025-05-05 09:00:00"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_PPL_NADIA_EM" contactMechTypeEnumId="CmtEmailAddress"
             infoString="nadia.kowal@kowalconsulting.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_PPL_NADIA" contactMechId="BOSS_PPL_NADIA_EM" contactMechPurposeId="EmailPrimary"
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_8aa5db331413caaaaa6fdae8" partyId="BOSS_PPL_NADIA" contactMechId="BOSS_PPL_NADIA_EM" contactMechPurposeId="EmailPrimary"
             fromDate="2025-05-05 09:00:00"/>
 
     <!-- People P3 (impl-people P3, F11, F12, F63, §5 Q6; design-people §4 OrgStructure and OrgChart): the departments and teams of
@@ -337,35 +337,25 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.humanres.position.EmplPositionClass emplPositionClassId="BOSS_PPL_JC_STOREMGR" title="Store manager"
             description="Runs a store: its team, opening hours, stock and takings, and the service customers get."/>
     <mantle.humanres.position.EmplPositionClassWorkType emplPositionClassId="BOSS_PPL_JC_STOREMGR" workTypeEnumId="WktpManagement"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_LEAD"
-            fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
-            fromDate="2024-01-01 00:00:00"/>
     <mantle.humanres.position.EmplPositionClass emplPositionClassId="BOSS_PPL_JC_ASSOC" title="Sales associate"
             description="Serves customers on the shop floor and at the till, and keeps the shelves stocked."/>
     <mantle.humanres.position.EmplPositionClassWorkType emplPositionClassId="BOSS_PPL_JC_ASSOC" workTypeEnumId="WktpGeneralLabor"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
-            fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_POS"
-            fromDate="2024-01-01 00:00:00"/>
     <mantle.humanres.position.EmplPositionClass emplPositionClassId="BOSS_PPL_JC_MERCH" title="Merchandiser"
             description="Plans the ranges and displays of the stores with the buyers."/>
     <mantle.humanres.position.EmplPositionClassWorkType emplPositionClassId="BOSS_PPL_JC_MERCH" workTypeEnumId="WktpGeneralOffice"/>
     <mantle.humanres.position.EmplPositionClass emplPositionClassId="BOSS_PPL_JC_TECH" title="Service technician"
             description="Installs and services equipment at customers' sites."/>
     <mantle.humanres.position.EmplPositionClassWorkType emplPositionClassId="BOSS_PPL_JC_TECH" workTypeEnumId="WktpSupport"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_TECH" skillTypeEnumId="BOSS_PPL_SK_FIELD"
-            fromDate="2024-01-01 00:00:00"/>
     <mantle.humanres.rate.PayGrade payGradeId="BOSS_PPL_PG_ASSOC" description="Associate" comments="Shop floor and office staff"
             organizationPartyId="ORG_ZIZI_RETAIL"/>
-    <mantle.humanres.rate.PayGradeSalary payGradeId="BOSS_PPL_PG_ASSOC" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
+    <mantle.humanres.rate.PayGradeSalary payGradeSalaryId="BOSS_PPL_BAND_ASSOC" payGradeId="BOSS_PPL_PG_ASSOC" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
             timePeriodTypeId="PayrollMonth" minAmount="2600" amount="3000" maxAmount="3500"/>
     <mantle.humanres.rate.PayGrade payGradeId="BOSS_PPL_PG_LEAD" description="Lead" comments="Skilled and lead roles"/>
-    <mantle.humanres.rate.PayGradeSalary payGradeId="BOSS_PPL_PG_LEAD" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
+    <mantle.humanres.rate.PayGradeSalary payGradeSalaryId="BOSS_PPL_BAND_LEAD" payGradeId="BOSS_PPL_PG_LEAD" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
             timePeriodTypeId="PayrollMonth" minAmount="3600" amount="4200" maxAmount="4900"/>
     <mantle.humanres.rate.PayGrade payGradeId="BOSS_PPL_PG_MGR" description="Manager" comments="Store and department managers"
             organizationPartyId="ORG_ZIZI_RETAIL"/>
-    <mantle.humanres.rate.PayGradeSalary payGradeId="BOSS_PPL_PG_MGR" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
+    <mantle.humanres.rate.PayGradeSalary payGradeSalaryId="BOSS_PPL_BAND_MGR" payGradeId="BOSS_PPL_PG_MGR" fromDate="2024-01-01 00:00:00" currencyUomId="USD"
             timePeriodTypeId="PayrollMonth" minAmount="5000" amount="6000" maxAmount="7200"/>
     <mantle.humanres.position.EmplPosition emplPositionId="BOSS_PPL_P_STOREMGR" organizationPartyId="ORG_ZIZI_RETAIL"
             departmentPartyId="BOSS_PPL_D_STORE" emplPositionClassId="BOSS_PPL_JC_STOREMGR" description="Store manager"
@@ -398,15 +388,20 @@ along with this software (see the LICENSE.md file). If not, see
             departmentPartyId="BOSS_PPL_D_DELIVERY" emplPositionClassId="BOSS_PPL_JC_TECH" description="Service technician 2"
             statusId="EmpsActive" payGradeId="BOSS_PPL_PG_LEAD" fromDate="2019-01-01 00:00:00" standardHoursPerWeek="40"
             fullTimeFlag="Y" overtimeFlag="Y"/>
-    <mantle.humanres.position.EmplPositionParty emplPositionId="BOSS_PPL_P_STOREMGR" partyId="BOSS_PPL_HANNAH" roleTypeId="Employee"
+    <mantle.humanres.position.EmplPositionParty emplPositionPartyId="BOSS_PPL_HOLD_01"
+            emplPositionId="BOSS_PPL_P_STOREMGR" partyId="BOSS_PPL_HANNAH" roleTypeId="Employee"
             fromDate="2021-03-01 09:00:00"/>
-    <mantle.humanres.position.EmplPositionParty emplPositionId="BOSS_PPL_P_ASSOC1" partyId="BOSS_PPL_TOMAS" roleTypeId="Employee"
+    <mantle.humanres.position.EmplPositionParty emplPositionPartyId="BOSS_PPL_HOLD_02"
+            emplPositionId="BOSS_PPL_P_ASSOC1" partyId="BOSS_PPL_TOMAS" roleTypeId="Employee"
             fromDate="2023-06-12 09:00:00"/>
-    <mantle.humanres.position.EmplPositionParty emplPositionId="BOSS_PPL_P_ASSOC2" partyId="BOSS_PPL_RAFAEL" roleTypeId="Employee"
+    <mantle.humanres.position.EmplPositionParty emplPositionPartyId="BOSS_PPL_HOLD_03"
+            emplPositionId="BOSS_PPL_P_ASSOC2" partyId="BOSS_PPL_RAFAEL" roleTypeId="Employee"
             fromDate="2026-10-26 09:00:00"/>
-    <mantle.humanres.position.EmplPositionParty emplPositionId="BOSS_PPL_P_MERCH" partyId="BOSS_PPL_LEON" roleTypeId="Employee"
+    <mantle.humanres.position.EmplPositionParty emplPositionPartyId="BOSS_PPL_HOLD_04"
+            emplPositionId="BOSS_PPL_P_MERCH" partyId="BOSS_PPL_LEON" roleTypeId="Employee"
             fromDate="2024-01-15 09:00:00"/>
-    <mantle.humanres.position.EmplPositionParty emplPositionId="BOSS_PPL_P_TECH1" partyId="BOSS_PPL_KENJI" roleTypeId="Employee"
+    <mantle.humanres.position.EmplPositionParty emplPositionPartyId="BOSS_PPL_HOLD_05"
+            emplPositionId="BOSS_PPL_P_TECH1" partyId="BOSS_PPL_KENJI" roleTypeId="Employee"
             fromDate="2022-04-11 09:00:00"/>
 
     <!-- People P6 (impl-people P6, the user's call of P3's review; design-people §4): an employment's department, position and
@@ -452,19 +447,19 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_START_1" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_START" rootWorkEffortId="BOSS_PPL_CHK_START"
             sequenceNum="1" workEffortName="Sign the staff handbook"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_START_1" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Employee"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_START_1_STEP" workEffortId="BOSS_PPL_CHK_START_1" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Employee"
             dueOffsetDays="1"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_START_1" visibilityEnumId="ChvEmployee" isProtected="N"/>
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_START_2" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_START" rootWorkEffortId="BOSS_PPL_CHK_START"
             sequenceNum="2" workEffortName="Request the account and laptop"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_START_2" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_START_2_STEP" workEffortId="BOSS_PPL_CHK_START_2" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
             dueOffsetDays="0"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_START_2" sourceLinkEnumId="ClsItAccess" visibilityEnumId="ChvStaff" isProtected="N"/>
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_START_3" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_START" rootWorkEffortId="BOSS_PPL_CHK_START"
             sequenceNum="3" workEffortName="Introduce the team"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_START_3" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Manager"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_START_3_STEP" workEffortId="BOSS_PPL_CHK_START_3" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Manager"
             dueOffsetDays="3"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_START_3" visibilityEnumId="ChvStaff" isProtected="N"/>
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_LEAVE" workEffortTypeEnumId="WetTask" purposeEnumId="WepPrOrgMgmt" isTemplate="Y"
@@ -476,24 +471,24 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_LEAVE_1" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_LEAVE" rootWorkEffortId="BOSS_PPL_CHK_LEAVE"
             sequenceNum="1" workEffortName="Hand back keys and badge"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_LEAVE_1" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Employee"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_LEAVE_1_STEP" workEffortId="BOSS_PPL_CHK_LEAVE_1" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="Employee"
             dueOffsetDays="0"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_LEAVE_1" visibilityEnumId="ChvEmployee" isProtected="Y"/>
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_LEAVE_2" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_LEAVE" rootWorkEffortId="BOSS_PPL_CHK_LEAVE"
             sequenceNum="2" workEffortName="Hold the exit interview"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_LEAVE_2" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_LEAVE_2_STEP" workEffortId="BOSS_PPL_CHK_LEAVE_2" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
             dueOffsetDays="-2"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_LEAVE_2" sourceLinkEnumId="ClsExitInterview" visibilityEnumId="ChvStaff" isProtected="Y"/>
     <mantle.work.effort.WorkEffort workEffortId="BOSS_PPL_CHK_LEAVE_3" workEffortTypeEnumId="WetTask" purposeEnumId="WepTask" isTemplate="Y"
             statusId="WeInPlanning" ownerPartyId="ORG_ZIZI_RETAIL" parentWorkEffortId="BOSS_PPL_CHK_LEAVE" rootWorkEffortId="BOSS_PPL_CHK_LEAVE"
             sequenceNum="3" workEffortName="Close the account"/>
-    <mantle.work.effort.WorkEffortStepPolicy workEffortId="BOSS_PPL_CHK_LEAVE_3" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
+    <mantle.work.effort.WorkEffortStepPolicy workEffortStepPolicyId="BOSS_PPL_CHK_LEAVE_3_STEP" workEffortId="BOSS_PPL_CHK_LEAVE_3" fromDate="2026-01-01 00:00:00" isRequired="Y" roleTypeId="HumanResourcesManager"
             dueOffsetDays="0"/>
     <mantle.humanres.checklist.ChecklistStep workEffortId="BOSS_PPL_CHK_LEAVE_3" sourceLinkEnumId="ClsItAccess" visibilityEnumId="ChvStaff" isProtected="Y"/>
     <mantle.product.asset.Asset assetId="BOSS_PPL_LAPTOP_INES" assetTypeEnumId="AstTpEquipment" assetName="Laptop LT-204" serialNumber="LT-204"
             ownerPartyId="ORG_ZIZI_RETAIL"/>
-    <mantle.product.asset.AssetPartyAssignment assetId="BOSS_PPL_LAPTOP_INES" partyId="BOSS_PPL_INES" roleTypeId="Custodian"
+    <mantle.product.asset.AssetPartyAssignment assetPartyAssignmentId="BOSS_APA_LAPTOP" assetId="BOSS_PPL_LAPTOP_INES" partyId="BOSS_PPL_INES" roleTypeId="Custodian"
             fromDate="2022-09-05 09:00:00"/>
 
     <!-- impl-people P9 (design-people §6, §7): Retail's store week in Chicago, Monday to Saturday with a short Saturday, and Retail's
@@ -553,23 +548,29 @@ along with this software (see the LICENSE.md file). If not, see
         certificate (his gaps; the acceptance PeopleSkillsUsable closes the first aid one); Rafael evaluated in both, with a verified
         first aid certificate and a verified work permit (its number HR's and his alone); Hannah evaluated in leadership and service;
         Kenji in field service, with his electrical safety certificate verified. The evaluations are their managers' (SksManagerEvaluated,
-        the user's call of Nov 12, 2026). Each requirement period is its own row keyed by its start (EmplPositionClassSkill.fromDate). -->
+        the user's call of Nov 12, 2026). Each requirement period has its own id. -->
     <moqui.basic.Enumeration enumId="BOSS_PPL_SK_FIRSTAID" enumTypeId="SkillType" description="First aid"/>
     <moqui.basic.Enumeration enumId="BOSS_PPL_QT_FIRSTAID" enumTypeId="QualificationType" parentEnumId="QualCertification"
             description="First aid certificate" sequenceNum="21"/>
     <moqui.basic.Enumeration enumId="BOSS_PPL_QT_ELECTRICAL" enumTypeId="QualificationType" parentEnumId="QualCertification"
             description="Electrical safety certificate" sequenceNum="22"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_01"
+            emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
             minimumLevel="2" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_POS"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_02"
+            emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_POS"
             minimumLevel="2" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_FIRSTAID"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_03"
+            emplPositionClassId="BOSS_PPL_JC_ASSOC" skillTypeEnumId="BOSS_PPL_SK_FIRSTAID"
             qualificationTypeEnumId="BOSS_PPL_QT_FIRSTAID" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_LEAD"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_04"
+            emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_LEAD"
             minimumLevel="3" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_05"
+            emplPositionClassId="BOSS_PPL_JC_STOREMGR" skillTypeEnumId="BOSS_PPL_SK_SERVICE"
             minimumLevel="3" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
-    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassId="BOSS_PPL_JC_TECH" skillTypeEnumId="BOSS_PPL_SK_FIELD"
+    <mantle.humanres.position.EmplPositionClassSkill emplPositionClassSkillId="BOSS_PPL_REQ_06"
+            emplPositionClassId="BOSS_PPL_JC_TECH" skillTypeEnumId="BOSS_PPL_SK_FIELD"
             minimumLevel="3" qualificationTypeEnumId="BOSS_PPL_QT_ELECTRICAL" requiredFlag="Y" fromDate="2024-01-01 00:00:00"/>
     <mantle.humanres.ability.PartySkillEvaluation partySkillEvaluationId="BOSS_PPL_SE_TOMAS_SVC" partyId="BOSS_PPL_TOMAS"
             skillTypeEnumId="BOSS_PPL_SK_SERVICE" sourceEnumId="SksManagerEvaluated" skillLevel="3" evaluationDate="2026-03-02 10:00:00"

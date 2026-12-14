@@ -145,7 +145,7 @@ feature("the Voicemail card shows for a user with a box, and the recipient-sourc
             store("mantle.party.Person", { partyId: DIALTEST, firstName: "Zed", lastName: "Dialtest" })
             store("mantle.party.contact.ContactMech", { contactMechId: DIALTEST, contactMechTypeEnumId: "CmtTelecomNumber" })
             store("mantle.party.contact.TelecomNumber", { contactMechId: DIALTEST, countryCode: "1", areaCode: "555", contactNumber: "0123456" })
-            store("mantle.party.contact.PartyContactMech", { partyId: DIALTEST, contactMechId: DIALTEST, contactMechPurposeId: "PhoneMobile",
+            store("mantle.party.contact.PartyContactMech", { partyContactMechId: DIALTEST, partyId: DIALTEST, contactMechId: DIALTEST, contactMechPurposeId: "PhoneMobile",
                 fromDate: new Date(Date.now() - 60000) })
             // another organization's person with a number: kept out by the Comms app's organization filter
             store("mantle.party.Party", { partyId: DIALORG, partyTypeEnumId: "PtyOrganization", ownerPartyId: DIALORG })
@@ -154,7 +154,7 @@ feature("the Voicemail card shows for a user with a box, and the recipient-sourc
             store("mantle.party.Person", { partyId: DIALOTHER, firstName: "Ann", lastName: "Dialtest" })
             store("mantle.party.contact.ContactMech", { contactMechId: DIALOTHER, contactMechTypeEnumId: "CmtTelecomNumber" })
             store("mantle.party.contact.TelecomNumber", { contactMechId: DIALOTHER, countryCode: "1", areaCode: "555", contactNumber: "0123499" })
-            store("mantle.party.contact.PartyContactMech", { partyId: DIALOTHER, contactMechId: DIALOTHER, contactMechPurposeId: "PhoneMobile",
+            store("mantle.party.contact.PartyContactMech", { partyContactMechId: DIALOTHER, partyId: DIALOTHER, contactMechId: DIALOTHER, contactMechPurposeId: "PhoneMobile",
                 fromDate: new Date(Date.now() - 60000) })
         })
         const ask = () => sys(() => call("org.moqui.ui.ShellServices.call#Providers", { hook: "recipient-source", parameters: { text: "Dialtest", kinds: "phone", limit: 10 } })) || {}
@@ -225,11 +225,11 @@ feature("the call-context provider pops the caller's party and open requests for
                 // as much of Mantle's data is
                 store("mantle.party.contact.TelecomNumber", { contactMechId: id, countryCode: "1", areaCode: "555",
                     contactNumber: id == CTXOWN ? "019-8877" : "0198877" })
-                store("mantle.party.contact.PartyContactMech", { partyId: id, contactMechId: id, contactMechPurposeId: "PhoneMobile",
+                store("mantle.party.contact.PartyContactMech", { partyContactMechId: id, partyId: id, contactMechId: id, contactMechPurposeId: "PhoneMobile",
                     fromDate: new Date(Date.now() - 60000) })
             }
             store("mantle.request.Request", { requestId: CTXREQ, requestName: "Ctxtest broken widget", statusId: "ReqSubmitted", requestDate: new Date() })
-            store("mantle.request.RequestParty", { requestId: CTXREQ, partyId: CTXOWN, roleTypeId: "Customer", fromDate: new Date(Date.now() - 60000) })
+            store("mantle.request.RequestParty", { requestPartyId: CTXREQ + "_C", requestId: CTXREQ, partyId: CTXOWN, roleTypeId: "Customer", fromDate: new Date(Date.now() - 60000) })
         })
         const ask = (number) => sys(() => call("org.moqui.ui.ShellServices.call#Providers", { hook: "call-context", parameters: { number } })) || {}
         const boss = (out) => (out.results || []).find((r) => r.sourceId == "boss.parties") || {}

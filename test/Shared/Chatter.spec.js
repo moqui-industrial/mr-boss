@@ -298,6 +298,27 @@ feature("Send message: an internal message to Joe Developer, filed on the reques
     },
 })
 
+feature("Send message: addressing or mentioning a client user of no project of this record keeps the message internal", {
+    when() {
+        sys(() => {
+            ec.entity.makeValue("moqui.security.UserGroup").setAll({ userGroupId: "BOSS_TEST_CHATTER_CLIENT", description: "Spec client" }).create()
+            call("create#moqui.security.UserGroupPermission", { userGroupId: "BOSS_TEST_CHATTER_CLIENT", userPermissionId: "PROJECT_CLIENT", fromDate: 0 })
+            call("create#moqui.security.UserGroupMember", { userGroupId: "BOSS_TEST_CHATTER_CLIENT", userId: "ORG_ZIZI_JD", fromDate: 0 })
+        })
+        const sent = post("sendMessage", { toUserIds: "ORG_ZIZI_JD", subject: "Client mention",
+            body: "<p>Ask <span data-mention-id=\"ORG_ZIZI_JD\">@Joe</span> about it.</p>", recordUrl: requestUrl })
+        // the grant ends with the feature, so later features see Joe as staff again
+        sys(() => {
+            for (const row of list("moqui.security.UserGroupMember", { userGroupId: "BOSS_TEST_CHATTER_CLIENT" }))
+                call("delete#moqui.security.UserGroupMember", { userGroupMemberId: row.userGroupMemberId })
+        })
+        return { sent, comm: one("mantle.party.communication.CommunicationEvent", { communicationEventId: sent.json.communicationEventId }) }
+    },
+    then({ sent, comm }) {
+        sent.errors == ""
+        comm.audienceEnumId == "RecInternal"
+    },
+})
 feature("Reply to a note in the timeline: a Comment in its thread, filed on the request", {
     when() {
         const replied = post("reply", { parentCommEventId: "BOSS_DEMO_CE_NOTE1", body: "<p>Confirmed, view only.</p>" })
@@ -404,7 +425,7 @@ feature("Unfollow, Follow and Add followers", {
         const afterUnfollow = get("chatterData").json
         const followed = post("follow")
         const kinds = post("follow", { kinds: "notes,changes" })
-        const mine = one("mantle.party.communication.RecordFollower", { recordEntityName: "mantle.request.Request", recordId: "BOSS_DEMO_REQUEST", userId: "EX_JOHN_DOE" })
+        const mine = one("mantle.record.RecordFollower", { recordEntityName: "mantle.request.Request", recordId: "BOSS_DEMO_REQUEST", userId: "EX_JOHN_DOE" })
         const added = post("addFollowers", { userIds: "ORG_ZIZI_BD" })
         const withBob = get("chatterData").json
         const removed = post("unfollow", { userId: "ORG_ZIZI_BD" })
@@ -568,9 +589,9 @@ feature("joe.developer, who sees the request, takes off no one else's message, f
             remove: files("remove", { contentKey: johnFile.contentKey }, "post")
         }))
         return { joe, johnFile, link: one("mantle.request.RequestCommEvent", { requestId: "BOSS_TEST_CHATTER_SHARED", communicationEventId: johnNote }),
-            follower: one("mantle.party.communication.RecordFollower", { recordEntityName: "mantle.request.Request", recordId: "BOSS_TEST_CHATTER_SHARED",
+            follower: one("mantle.record.RecordFollower", { recordEntityName: "mantle.request.Request", recordId: "BOSS_TEST_CHATTER_SHARED",
                 userId: "EX_JOHN_DOE" }),
-            fileRows: list("mantle.request.RequestContent", { requestId: "BOSS_TEST_CHATTER_SHARED" }).filter((row) =>
+            fileRows: list("mantle.record.RecordContent", { recordEntityName: "mantle.request.Request", recordId: "BOSS_TEST_CHATTER_SHARED" }).filter((row) =>
                 String(row.contentLocation || "").endsWith("/john-keeps.txt")).length }
     },
     then({ joe, johnFile, link, follower, fileRows }) {

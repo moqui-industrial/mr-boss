@@ -162,7 +162,7 @@ feature("a branch and a tag made, the tag linked to the release, then both delet
         const link = post("Code/RepositoryDetail/Tags/linkTag", { repositoryId: "iron", refName: "refs/tags/bt-tag", workEffortId: "IRON-REL-1" })
         settle()
         const linked = sys(() => ec.entity.find("mantle.work.effort.WorkEffortGitRef").condition({ workEffortId: "IRON-REL-1", repositoryId: "iron", refName: "refs/tags/bt-tag" }).one())
-        const unlink = post("Code/RepositoryDetail/Tags/unlinkTag", { repositoryId: "iron", refName: "refs/tags/bt-tag", workEffortId: "IRON-REL-1" })
+        const unlink = post("Code/RepositoryDetail/Tags/unlinkTag", { workEffortGitRefId: linked.workEffortGitRefId, repositoryId: "iron", refName: "refs/tags/bt-tag", workEffortId: "IRON-REL-1" })
         const tagGone = post("Code/RepositoryDetail/Tags/deleteTag", { repositoryId: "iron", refName: "bt-tag" })
         const branchGone = post("Code/RepositoryDetail/Branches/deleteBranch", { repositoryId: "iron", refName: "bt-branch" })
         const defaultGone = post("Code/RepositoryDetail/Branches/deleteBranch", { repositoryId: "iron", refName: "main" })
@@ -309,7 +309,14 @@ feature("Code settings: the repository defaults and conventions saved by a manag
                 .condition(ec.entity.conditionFactory.makeConditionDate("fromDate", "thruDate", null)).count())
         const revoked = post("Settings/Code/setSsh", { userGroupId: "BOSS_PROJECT_TEAM", grant: "N" })
         const revokedHolds = sshHolds("BOSS_PROJECT_TEAM")
+        // Regrant before a scheduled return. The new period ends exactly as its successor starts.
+        const next = ec.user.timestampMillis(ec.user.nowTimestamp) + 86400000
+        const team = { userGroupId: "BOSS_PROJECT_TEAM", userPermissionId: "SSH_GIT" }
+        sys(() => call("create#moqui.security.UserGroupPermission", { ...team, fromDate: next }))
         const granted = post("Settings/Code/setSsh", { userGroupId: "BOSS_PROJECT_TEAM", grant: "Y" })
+        const periods = sys(() => Array.from(ec.entity.find("moqui.security.UserGroupPermission").condition(team).list()))
+        const adjacent = periods.some(row => row.thruDate != null && ec.user.timestampMillis(row.thruDate) === next)
+                && periods.some(row => ec.user.timestampMillis(row.fromDate) === next && row.thruDate == null)
         const holds = sshHolds("BOSS_PROJECT_TEAM")
         const adminRefused = post("Settings/Code/setSsh", { userGroupId: "ADMIN", grant: "N" })
         // SEC-BOS-132: the client group and another app's group are not a Projects manager's to grant
@@ -317,11 +324,11 @@ feature("Code settings: the repository defaults and conventions saved by a manag
         const otherRefused = post("Settings/Code/setSsh", { userGroupId: "BOSS_ACCOUNTING_ADMIN", grant: "Y" })
         const otherHolds = sshHolds("BOSS_ACCOUNTING_ADMIN")
         const defaults = sys(() => call("mantle.work.GitServices.get#RepositoryDefaults", { organizationPartyId: "ORG_ZIZI_SERVICES" }).defaults)
-        return { page, saved, conventions, badPattern, teamRefused, granted, holds, revoked, revokedHolds, adminRefused, clientRefused, otherRefused, otherHolds, defaults,
+        return { page, saved, conventions, badPattern, teamRefused, granted, holds, adjacent, revoked, revokedHolds, adminRefused, clientRefused, otherRefused, otherHolds, defaults,
             after: sys(() => ec.entity.find("moqui.security.UserGroupPermission").condition({ userGroupId: "BOSS_PROJECT_CLIENT", userPermissionId: "SSH_GIT" })
                 .condition(ec.entity.conditionFactory.makeConditionDate("fromDate", "thruDate", null)).count()) }
     },
-    then({ page, saved, conventions, badPattern, teamRefused, granted, holds, revoked, revokedHolds, adminRefused, clientRefused, otherRefused, otherHolds, defaults, after }) {
+    then({ page, saved, conventions, badPattern, teamRefused, granted, holds, adjacent, revoked, revokedHolds, adminRefused, clientRefused, otherRefused, otherHolds, defaults, after }) {
         page.status == 200
         !page.broken
         page.output.includes("Repository defaults")
@@ -338,6 +345,7 @@ feature("Code settings: the repository defaults and conventions saved by a manag
         revoked.errors == ""
         revokedHolds == 0
         granted.errors == ""
+        adjacent == true
         holds == 1
         after == 0
         adminRefused.errors.includes("does not change here")

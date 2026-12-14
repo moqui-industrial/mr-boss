@@ -49,7 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
             // the add form names its purpose field by kind
             const purposeId = contactMechPurposeId || (kind === 'email' ? emailPurposeId : kind === 'phone' ? phonePurposeId : kind === 'web' ? webPurposeId : null) || null
             ec.service.sync().name('ironstone.commons.ContactServices.store#ContactInfo').parameters({partyId: partyId, kind: kind, contactMechId: contactMechId || null,
-                contactMechPurposeId: purposeId, emailAddress: emailAddress || null, webAddress: webAddress || null, phone: phone || null,
+                partyContactMechId: partyContactMechId || null, contactMechPurposeId: purposeId, emailAddress: emailAddress || null, webAddress: webAddress || null, phone: phone || null,
                 address1: address1 || null, address2: address2 || null, unitNumber: unitNumber || null, city: city || null,
                 stateProvinceGeoId: stateProvinceGeoId || null, postalCode: postalCode || null, countryGeoId: countryGeoId || null}).call()
         ]]></script></actions>
@@ -91,7 +91,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="contactBooks">
         <service-call name="ironstone.commons.ContactServices.set#ContactBooks" in-map="{partyId:partyId, contactBookId:contactBookId,
-                contactBookGroupIdList:contactBookGroupIdList, remove:(remove == 'Y')}"/>
+                contactBookPartyId:contactBookPartyId, contactBookGroupIdList:contactBookGroupIdList, remove:(remove == 'Y')}"/>
         <default-response url="."/>
     </transition>
     <transition name="contactLink">
@@ -514,7 +514,8 @@ along with this software (see the LICENSE.md file). If not, see
                                                                     <field name="partyId" from="recordPartyId"><default-field><hidden/></default-field></field>
                                                                     <field name="contactMechId"><default-field><hidden/></default-field></field>
                                                                     <field name="kind"><default-field><hidden/></default-field></field>
-                                                                    <field name="contactMechPurposeId" from="purposeList[0]?.contactMechPurposeId"><default-field><hidden/></default-field></field>
+                                                                    <field name="partyContactMechId" from="currentPurpose?.partyContactMechId"><default-field><hidden/></default-field></field>
+                                                                    <field name="contactMechPurposeId" from="currentPurpose?.contactMechPurposeId"><default-field><hidden/></default-field></field>
                                                                     <field name="emailAddress" from="value"><conditional-field condition="kind == 'email'" title="Email"><text-line size="30"/></conditional-field>
                                                                         <default-field><ignored/></default-field></field>
                                                                     <field name="phone" from="value"><conditional-field condition="kind == 'phone'" title="Phone"><text-line size="20"/></conditional-field>
@@ -529,7 +530,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                                         <label type="span" text="${purpose.description || 'No purpose'}" style="${purpose.expired ? 'text-strike m-muted' : ''}"/>
                                                                         <link url="contactInfoPurpose" link-type="hidden-form-link" text="Remove" btn-type="danger" condition="!purpose.expired"
                                                                                 confirmation="Remove the purpose ${purpose.description}?"
-                                                                                parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, contactMechPurposeId:purpose.contactMechPurposeId, remove:'true'}"/>
+                                                                                parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, partyContactMechId:purpose.partyContactMechId, contactMechPurposeId:purpose.contactMechPurposeId, remove:'true'}"/>
                                                                     </container>
                                                                 </widgets></section-iterate>
                                                                 <section name="NotOtherKind" condition="kind != 'other'"><widgets>
@@ -547,7 +548,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                                 </widgets></section>
                                                             </container-dialog>
                                                             <link url="contactInfoPurpose" link-type="hidden-form-link" icon="sym_o_delete" text="" tooltip="Remove" style="m-btn-flat"
-                                                                    confirmation="Remove ${value}?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, remove:'true'}"/>
+                                                                    confirmation="Remove ${value}?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, currentPeriodIds:currentPeriodIds, remove:'true'}"/>
                                                         </container>
                                                     </conditional-field><default-field title=""><display text=""/></default-field></field>
                                                     <form-list-column><field-ref name="value"/><field-ref name="detailText"/></form-list-column>
@@ -611,7 +612,8 @@ along with this software (see the LICENSE.md file). If not, see
                                                                     <field name="partyId" from="recordPartyId"><default-field><hidden/></default-field></field>
                                                                     <field name="contactMechId"><default-field><hidden/></default-field></field>
                                                                     <field name="kind" from="'postal'"><default-field><hidden/></default-field></field>
-                                                                    <field name="contactMechPurposeId" from="purposeList[0]?.contactMechPurposeId"><default-field><hidden/></default-field></field>
+                                                                    <field name="partyContactMechId" from="currentPurpose?.partyContactMechId"><default-field><hidden/></default-field></field>
+                                                                    <field name="contactMechPurposeId" from="currentPurpose?.contactMechPurposeId"><default-field><hidden/></default-field></field>
                                                                     <field name="address1"><default-field title="Street"><text-line size="40"/></default-field></field>
                                                                     <field name="address2"><default-field title="Street line 2"><text-line size="40"/></default-field></field>
                                                                     <field name="city"><default-field title="City"><text-line size="20"/></default-field></field>
@@ -634,7 +636,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                                 </form-single>
                                                             </container-dialog>
                                                             <link url="contactInfoPurpose" link-type="hidden-form-link" icon="sym_o_delete" text="" tooltip="Remove" style="m-btn-flat"
-                                                                    confirmation="Remove this address?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, remove:'true'}"/>
+                                                                    confirmation="Remove this address?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, currentPeriodIds:currentPeriodIds, remove:'true'}"/>
                                                         </container>
                                                     </conditional-field><conditional-field condition="!expired" title="">
                                                         <container style="row no-wrap justify-end items-center">
@@ -781,13 +783,14 @@ along with this software (see the LICENSE.md file). If not, see
                                                                 <form-single name="ContactGroupsEdit" transition="contactBooks">
                                                                     <field name="partyId" from="recordPartyId"><default-field><hidden/></default-field></field>
                                                                     <field name="contactBookId"><default-field><hidden/></default-field></field>
+                                                                    <field name="contactBookPartyId"><default-field><hidden/></default-field></field>
                                                                     <field name="contactBookGroupIdList" from="groupList.filter((group) => group.member).map((group) => group.contactBookGroupId)">
                                                                         <default-field title="Groups"><check><list-options list="groupList" key="${contactBookGroupId}" text="${groupName}"/></check></default-field></field>
                                                                     <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
                                                                 </form-single>
                                                             </container-dialog>
                                                             <link url="contactBooks" link-type="hidden-form-link" icon="sym_o_bookmark_remove" text="" tooltip="Remove from the book" style="m-btn-flat"
-                                                                    confirmation="Remove ${record.name} from ${contactBookName}?" parameter-map="{partyId:recordPartyId, contactBookId:contactBookId, remove:'Y'}"/>
+                                                                    confirmation="Remove ${record.name} from ${contactBookName}?" parameter-map="{partyId:recordPartyId, contactBookId:contactBookId, contactBookPartyId:contactBookPartyId, remove:'Y'}"/>
                                                         </container>
                                                     </conditional-field><default-field title=""><display text=""/></default-field></field>
                                                     <form-list-column><field-ref name="contactBookName"/><field-ref name="memberGroupText"/></form-list-column>
@@ -799,7 +802,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             </box-body-nopad>
                                         </container-box>
 
-                                        <!-- notes (PartyNote) -->
+                                        <!-- notes filed on the contact -->
                                         <container-box><box-header title="Notes"/><box-body>
                                             <section name="NoteAdd" condition="canEdit"><widgets>
                                                 <form-single name="ContactNoteAdd" transition="contactNote">
@@ -814,7 +817,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                     <container style="row items-center q-gutter-x-sm">
                                                         <label type="span" text="${note.userName} · ${note.noteDateText}" style="text-caption m-muted"/>
                                                         <link url="contactNote" link-type="hidden-form-link" text="Remove" condition="note.mine &amp;&amp; canEdit" btn-type="danger"
-                                                                confirmation="Remove this note?" parameter-map="{partyId:recordPartyId, noteDate:note.noteDate, noteText:''}"/>
+                                                                confirmation="Remove this note?" parameter-map="{partyId:recordPartyId, communicationEventId:note.communicationEventId, noteText:''}"/>
                                                     </container>
                                                 </container>
                                             </widgets></section-iterate>

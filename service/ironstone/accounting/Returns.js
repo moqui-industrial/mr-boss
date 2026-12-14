@@ -82,7 +82,7 @@ function returnContext(parameters) {
     const invoiceIds = [...new Set(billings.flatMap(row => [row.invoiceId, row.originalInvoiceId]).filter(Boolean))]
     const invoices = invoiceIds.length
         ? Object.fromEntries(
-              array(policy.find("mantle.account.invoice.Invoice").condition("invoiceId", "in", invoiceIds).list()).map(row => [
+              array(policy.find("mantle.account.invoice.InvoiceAndOrganization", {organizationPartyId}).condition("invoiceId", "in", invoiceIds).list()).map(row => [
                   row.invoiceId,
                   row
               ])
@@ -91,9 +91,7 @@ function returnContext(parameters) {
     const invoiceRoute = invoiceId => {
         const invoice = invoices[invoiceId]
         if (!invoice) return null
-        const payable = invoice.financeDirection
-            ? invoice.financeDirection === "payable"
-            : invoice.toPartyId === organizationPartyId
+        const payable = invoice.direction === "payable"
         return payable ? "Payables/BillDetail" : "Receivables/InvoiceDetail"
     }
     const billingRows = billings.map(row =>
@@ -113,14 +111,18 @@ function returnContext(parameters) {
     )
     // every refund and credit of the return: those paying its credit memos, and those its items name
     const memoIds = [...new Set(billings.map(row => row.invoiceId).filter(Boolean))]
+    const findPayments = () => policy.find("mantle.account.payment.PaymentAndOrganization", {
+        organizationPartyId, direction: supplierReturn ? "payable" : "receivable"
+    })
     const memoPayments = memoIds.length
-        ? array(policy.find("mantle.account.payment.Payment").condition("forInvoiceId", "in", memoIds).list())
+        ? array(findPayments().condition("forInvoiceId", "in", memoIds).list())
         : []
     const paymentIds = [
         ...new Set(items.map(row => row.refundPaymentId).concat(memoPayments.map(row => row.paymentId)).filter(Boolean))
     ]
     const paymentRows = paymentIds.length
-        ? array(policy.find("mantle.account.payment.Payment").condition("paymentId", "in", paymentIds).list()).map(row =>
+        ? array(findPayments().condition("paymentId", "in", paymentIds)
+            .selectField("paymentId,paymentTypeEnumId,statusId,amount,amountUomId").list()).map(row =>
               Object.assign(policy.display(row), {
                   kindText: row.paymentTypeEnumId === "PtRefund" ? "Refund" : "Customer credit",
                   statusDescription: lib.statusText(row.statusId),

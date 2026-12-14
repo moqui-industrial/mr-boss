@@ -94,8 +94,7 @@ function caseKnowledge(p) {
     const userScope = cs.required()
     cs.recordOf(userScope, "case", p.requestId)
     const theCase = one("mantle.request.Request", {requestId: p.requestId})
-    const parties = rows("mantle.request.RequestParty", {requestId: p.requestId}).filter(row => lib.active(row))
-    const organizationPartyId = parties.find(row => row.roleTypeId === "OrgInternal")?.partyId || null
+    const organizationPartyId = theCase.organizationPartyId
     const sources = mantleKnowledge.currentSources(organizationPartyId ? [organizationPartyId] : [])
     // a linked page only when the wiki lets the user view it (a link never widens who reads a page)
     const scope = ec.service.sync().name("org.moqui.resource.WikiServices.get#WikiViewScope").call() || {}
@@ -148,7 +147,7 @@ function caseKnowledge(p) {
     }
 }
 function articleRow(page, source, extra = {}) {
-    const internal = !source || source.audienceEnumId === "SkaInternal"
+    const internal = !source || source.audienceEnumId === "RecInternal"
     return Object.assign(
         {
             wikiPageId: page.wikiPageId,
@@ -325,8 +324,7 @@ function prepareArticle(p) {
     if (!userScope.capabilities.knowledgeEdit) denied("PERMISSION_DENIED", "SUPPORT_KNOWLEDGE_EDIT is required")
     cs.recordOf(userScope, "case", p.requestId)
     const theCase = one("mantle.request.Request", {requestId: p.requestId})
-    const parties = rows("mantle.request.RequestParty", {requestId: p.requestId}).filter(row => lib.active(row))
-    const organizationPartyId = parties.find(row => row.roleTypeId === "OrgInternal")?.partyId || null
+    const organizationPartyId = theCase.organizationPartyId
     const messages = mantleKnowledge.caseMessages(p.requestId)
     const kindText = {outward: L("Our reply (customer-visible)"), customer: L("From the customer (customer-visible)")}
     const answers = messages
@@ -420,7 +418,7 @@ function findSources(p) {
             partText: row.pagePathPrefix ? row.pagePathPrefix : L("The whole space"),
             audienceEnumId: row.audienceEnumId,
             audienceText: enumText(row.audienceEnumId),
-            audienceColor: row.audienceEnumId === "SkaInternal" ? "warning" : "positive",
+            audienceColor: row.audienceEnumId === "RecInternal" ? "warning" : "positive",
             localeLanguage: row.localeLanguage || "",
             languageText: row.localeLanguage ? String(row.localeLanguage).toUpperCase() : "",
             requestCategoryId: row.requestCategoryId || "",

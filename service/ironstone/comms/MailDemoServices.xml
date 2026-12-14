@@ -186,7 +186,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 // internal messages: rows of each recipient's state
                 const event = (id, fields) => {
-                    store('mantle.party.communication.CommunicationEvent', Object.assign({communicationEventId: id, communicationEventTypeId: 'Message',
+                    store('mantle.party.communication.CommunicationEvent', Object.assign({communicationEventId: id, communicationEventTypeId: 'Message', audienceEnumId: 'RecInternal',
                         contactMechTypeEnumId: 'CmtWebForm', statusId: 'CeReceived', contentType: 'text/html'}, fields))
                     communicationEventIdList.push(id)
                     return id
@@ -208,7 +208,7 @@ along with this software (see the LICENSE.md file). If not, see
                 recipient('BOSS_DEMO_MAIL_IM4', 'EX_JOHN_DOE', 'MessageTo', true)
                 recipient('BOSS_DEMO_MAIL_IM4', 'ORG_ZIZI_JD', 'MessageCc', true)
                 // a Chatter note on the demo request that mentions john.doe
-                event('BOSS_DEMO_MAIL_NOTE', {communicationEventTypeId: 'Comment', fromPartyId: 'ORG_ZIZI_JD', entryDate: ago(8), subject: 'Set up the shared team calendar',
+                event('BOSS_DEMO_MAIL_NOTE', {communicationEventTypeId: 'Comment', audienceEnumId: 'RecInternal', fromPartyId: 'ORG_ZIZI_JD', entryDate: ago(8), subject: 'Set up the shared team calendar',
                     body: '<p><span data-mention-id="EX_JOHN_DOE">@John Doe</span> the meeting rooms are in the calendar now.</p>'})
                 recipient('BOSS_DEMO_MAIL_NOTE', 'EX_JOHN_DOE', 'MessageCc', false)
                 if (ec.entity.find('mantle.request.Request').condition('requestId', 'BOSS_DEMO_REQUEST').one() != null)
@@ -223,13 +223,15 @@ along with this software (see the LICENSE.md file). If not, see
                     description: 'Plans and budgets, for the leadership team.', isPublic: 'N', postingEnumId: 'ClpMembers', defaultDeliveryEnumId: 'CldMailboxOnly', archivedDate: null})
                 for (const listId of ['BOSS_DEMO_MBX_OFFICE', 'BOSS_DEMO_MBX_LEAD'])
                     ec.entity.find('mantle.marketing.contact.ContactListParty').condition('contactListId', listId).deleteAll()
-                const member = (listId, partyId, statusId, roleTypeId) => store('mantle.marketing.contact.ContactListParty', {contactListId: listId, partyId: partyId,
+                const member = (contactListPartyId, listId, partyId, statusId, roleTypeId) => store('mantle.marketing.contact.ContactListParty', {
+                    contactListPartyId, contactListId: listId, partyId: partyId,
                     fromDate: since, statusId: statusId, roleTypeId: roleTypeId || null, deliveryEnumId: null})
-                member('BOSS_DEMO_MBX_OFFICE', 'EX_JOHN_DOE', 'CLPT_ACCEPTED', 'ListOwner')
-                member('BOSS_DEMO_MBX_OFFICE', 'ORG_ZIZI_JD', 'CLPT_ACCEPTED', null)
-                member('BOSS_DEMO_MBX_OFFICE', 'ORG_ZIZI_BD', 'CLPT_ACCEPTED', null)
-                member('BOSS_DEMO_MBX_LEAD', 'EX_JOHN_DOE', 'CLPT_ACCEPTED', 'ListOwner')
-                store('mantle.marketing.contact.ContactListParty', {contactListId: 'BOSS_DEMO_MBX_LEAD', partyId: 'ORG_ZIZI_JD', fromDate: ago(20),
+                member('BOSS_DEMO_MBX_PARTY_01', 'BOSS_DEMO_MBX_OFFICE', 'EX_JOHN_DOE', 'CLPT_ACCEPTED', 'ListOwner')
+                member('BOSS_DEMO_MBX_PARTY_02', 'BOSS_DEMO_MBX_OFFICE', 'ORG_ZIZI_JD', 'CLPT_ACCEPTED', null)
+                member('BOSS_DEMO_MBX_PARTY_03', 'BOSS_DEMO_MBX_OFFICE', 'ORG_ZIZI_BD', 'CLPT_ACCEPTED', null)
+                member('BOSS_DEMO_MBX_PARTY_04', 'BOSS_DEMO_MBX_LEAD', 'EX_JOHN_DOE', 'CLPT_ACCEPTED', 'ListOwner')
+                store('mantle.marketing.contact.ContactListParty', {contactListPartyId: 'BOSS_DEMO_MBX_PARTY_05',
+                    contactListId: 'BOSS_DEMO_MBX_LEAD', partyId: 'ORG_ZIZI_JD', fromDate: ago(20),
                     statusId: 'CLPT_PENDING', roleTypeId: null, deliveryEnumId: null})
                 event('BOSS_DEMO_MAIL_POST1', {fromPartyId: 'ORG_ZIZI_BD', contactListId: 'BOSS_DEMO_MBX_OFFICE', entryDate: ago(46),
                     subject: 'The office is closed on Monday', body: '<p>The office is closed on Monday for the holiday. The building opens again on Tuesday at 8.</p>'})
@@ -280,8 +282,7 @@ along with this software (see the LICENSE.md file). If not, see
                 store('moqui.basic.email.EmailAccount', {emailAccountId: SHARED, ownerUserId: 'EX_JOHN_DOE', accountKindEnumId: 'EakShared',
                     emailServerId: 'BOSS_DEMO_MAIL_SRV', ownsEmailServer: 'Y', emailAddress: 'support@ziziwork.example', accountName: 'Support',
                     recordFilingEnumId: 'ErfAllMatches', syncWindowDays: 365, statusId: 'EasAuthFailed', sequenceNum: 2, lastSyncDate: ago(26),
-                    lastSyncError: 'IMAP imap.ziziwork.example:993: Authentication failed: [AUTHENTICATIONFAILED] Invalid credentials (Failure)',
-                    syncLockedUntil: null, syncLockedBy: null})
+                    lastSyncError: 'IMAP imap.ziziwork.example:993: Authentication failed: [AUTHENTICATIONFAILED] Invalid credentials (Failure)'})
                 const FOLDERS = [['INBOX', 'Inbox', 'EfkInbox', 'INBOX'], ['DRAFTS', 'Drafts', 'EfkDrafts', 'Drafts'], ['SENT', 'Sent', 'EfkSent', 'Sent'],
                     ['ARCHIVE', 'Archive', 'EfkArchive', 'Archive'], ['JUNK', 'Junk', 'EfkJunk', 'Junk'], ['TRASH', 'Trash', 'EfkTrash', 'Trash']]
                 FOLDERS.forEach(([key, name, kind, path], index) => store('moqui.basic.email.EmailFolder', {emailFolderId: 'BOSS_DEMO_MAIL_S_' + key,
@@ -290,8 +291,8 @@ along with this software (see the LICENSE.md file). If not, see
                     displayName: 'Ziziwork Support', signatureHtml: '<p>Ziziwork Support · (555) 010-0199<br>Monday to Friday, 8 to 6</p>',
                     signaturePlacementEnumId: 'EspAboveQuote', useForReplies: 'Y', isDefault: 'Y'})
                 ec.entity.find('moqui.basic.email.EmailAccountUser').condition('emailAccountId', SHARED).deleteAll()
-                store('moqui.basic.email.EmailAccountUser', {emailAccountId: SHARED, userId: 'ORG_ZIZI_JD', fromDate: since, permissionEnumId: 'EapSend'})
-                store('moqui.basic.email.EmailAccountUser', {emailAccountId: SHARED, userId: 'ORG_ZIZI_BD', fromDate: since, permissionEnumId: 'EapRead'})
+                store('moqui.basic.email.EmailAccountUser', {emailAccountUserId: 'DEMO_SHARED_JD', emailAccountId: SHARED, userId: 'ORG_ZIZI_JD', fromDate: since, permissionEnumId: 'EapSend'})
+                store('moqui.basic.email.EmailAccountUser', {emailAccountUserId: 'DEMO_SHARED_BD', emailAccountId: SHARED, userId: 'ORG_ZIZI_BD', fromDate: since, permissionEnumId: 'EapRead'})
 
                 // the rules of john.doe's own account
                 const rule = (id, sequenceNum, fields) => store('moqui.basic.email.EmailRule', Object.assign({emailRuleId: id, ownerUserId: 'EX_JOHN_DOE',

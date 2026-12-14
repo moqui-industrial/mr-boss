@@ -625,16 +625,20 @@ function spend(p, only = null) {
     // billed and paid: the supplier bills of the period
     if (!scope.billRead) omitted.push("Billed amounts are withheld.")
     const internal = rows("mantle.party.PartyRole", {roleTypeId: "OrgInternal"}).map(row => row.partyId)
-    let billQuery = find(INVOICE)
-        .condition("toPartyId", "in", scope.organizationPartyIds)
-        .condition("fromPartyId", "not-in", internal)
-        .condition("statusId", "not-in", ["InvoiceCancelled"])
-        .condition("invoiceDate", "greater-equals", new Date(period.from))
-        .condition("invoiceDate", "less-than", new Date(period.thru))
     // People P27 review (AC-23): a payroll-origin bill (a person's net pay, its payrollOrigin mark) is no supplier spend for a
     // user without PAYROLL_VIEW
     const payrollHidden = ec.resource.script("component://mr-mantle/service/mantle/account/PayrollOrigin.js").invoiceCondition()
-    if (payrollHidden) billQuery = billQuery.condition(payrollHidden)
+    const supplierBills = () => {
+        const query = find("mantle.account.invoice.InvoiceAndOrganization", {direction: "payable"})
+            .condition("organizationPartyId", "in", scope.organizationPartyIds)
+            .condition("toPartyId", "in", scope.organizationPartyIds)
+            .condition("fromPartyId", "not-in", internal)
+        return payrollHidden ? query.condition(payrollHidden) : query
+    }
+    let billQuery = supplierBills()
+        .condition("statusId", "not-in", ["InvoiceCancelled"])
+        .condition("invoiceDate", "greater-equals", new Date(period.from))
+        .condition("invoiceDate", "less-than", new Date(period.thru))
     if (!blank(p.supplierPartyId)) billQuery = billQuery.condition("fromPartyId", String(p.supplierPartyId))
     const bills = Array.from(billQuery.limit(readCap + 1).list())
     if (bills.length > readCap) omitted.push("Only " + readCap + " bills of the period are counted as billed.")
@@ -667,11 +671,7 @@ function spend(p, only = null) {
             const invoiceIds = unique(applications.map(row => row.invoiceId))
             const paidBills = {}
             for (const ids of chunks(invoiceIds))
-                for (const bill of (payrollHidden ? find(INVOICE).condition(payrollHidden) : find(INVOICE))
-                    .condition("invoiceId", "in", ids)
-                    .condition("toPartyId", "in", scope.organizationPartyIds)
-                    .condition("fromPartyId", "not-in", internal)
-                    .list())
+                for (const bill of supplierBills().condition("invoiceId", "in", ids).list())
                     paidBills[bill.invoiceId] = bill
             for (const application of applications.slice(0, readCap)) {
                 const bill = paidBills[application.invoiceId]
@@ -826,26 +826,26 @@ function commitments(p) {
             consumed[child.convertedFromId] = (consumed[child.convertedFromId] || zero()).add(dec(child.amount))
     // each source's supplier: an order's vendor, a bill's sender, a request line's supplier
     const orderVendors = {}
-    for (const ids of chunks(unique(list.filter(row => row.sourceEntityName === ORDER).map(row => row.sourceId))))
+    for (const ids of chunks(unique(list.filter(row => row.recordEntityName === ORDER).map(row => row.recordId))))
         for (const part of find("mantle.order.OrderPart").condition("orderId", "in", ids).list())
             orderVendors[part.orderId] = part.vendorPartyId
     const billSenders = namesOf(
         INVOICE,
         "invoiceId",
         "fromPartyId",
-        list.filter(row => row.sourceEntityName === INVOICE).map(row => row.sourceId)
+        list.filter(row => row.recordEntityName === INVOICE).map(row => row.recordId)
     )
     // a request line's supplier, read per 500 requests
     const requestSuppliers = {}
-    for (const ids of chunks(unique(list.filter(row => row.sourceEntityName === REQUEST).map(row => row.sourceId))))
+    for (const ids of chunks(unique(list.filter(row => row.recordEntityName === REQUEST).map(row => row.recordId))))
         for (const item of find("mantle.request.RequestItem").condition("requestId", "in", ids).list())
             requestSuppliers[item.requestId + ":" + item.requestItemSeqId] = item.supplierPartyId || null
-    const requestSupplierOf = row => (row.sourceItemId ? requestSuppliers[row.sourceId + ":" + row.sourceItemId] || null : null)
+    const requestSupplierOf = row => (row.recordItemId ? requestSuppliers[row.recordId + ":" + row.recordItemId] || null : null)
     const supplierOfRow = row =>
-        row.sourceEntityName === ORDER
-            ? orderVendors[row.sourceId] || null
-            : row.sourceEntityName === INVOICE
-              ? billSenders[row.sourceId] || null
+        row.recordEntityName === ORDER
+            ? orderVendors[row.recordId] || null
+            : row.recordEntityName === INVOICE
+              ? billSenders[row.recordId] || null
               : requestSupplierOf(row)
     const open = row => {
         if (row.statusId !== "BcReserved") return zero()
@@ -870,11 +870,11 @@ function commitments(p) {
         if (row.stageEnumId === "BcsOrder") totals[currencyUomId].ordered = totals[currencyUomId].ordered.add(openAmount)
         totals[currencyUomId].actual = totals[currencyUomId].actual.add(actualAmount)
         const kind =
-            row.sourceEntityName === ORDER
+            row.recordEntityName === ORDER
                 ? "order"
-                : row.sourceEntityName === REQUEST
+                : row.recordEntityName === REQUEST
                   ? "request"
-                  : row.sourceEntityName === INVOICE
+                  : row.recordEntityName === INVOICE
                     ? "bill"
                     : null
         return {
@@ -889,9 +889,9 @@ function commitments(p) {
                       : kind === "bill"
                         ? "Bill "
                         : "") +
-                row.sourceId +
-                (row.sourceItemId ? ":" + row.sourceItemId : ""),
-            sourceUrl: kind ? purchasing.recordUrl(kind, row.sourceId) : null,
+                row.recordId +
+                (row.recordItemId ? ":" + row.recordItemId : ""),
+            sourceUrl: kind ? purchasing.recordUrl(kind, row.recordId) : null,
             supplierName: supplierPartyId ? supplierNames[supplierPartyId] || supplierPartyId : "",
             glAccountId: row.glAccountId || "",
             budgetId: row.budgetId || "",
@@ -972,8 +972,8 @@ function tracker(p) {
     if (!requestIds.length && !orderIds.length) {
         period = periodOf(p, 90)
         requestIds = Array.from(
-            find("mantle.request.RequestAndParty", {requestTypeEnumId: "RqtPurchase", roleTypeId: "OrgInternal"})
-                .condition("partyId", "in", scope.organizationPartyIds)
+            find("mantle.request.Request", {requestTypeEnumId: "RqtPurchase"})
+                .condition("organizationPartyId", "in", scope.organizationPartyIds)
                 .condition("requestDate", "greater-equals", new Date(period.from))
                 .condition("requestDate", "less-than", new Date(period.thru))
                 .selectField("requestId")
@@ -1146,7 +1146,8 @@ function orderLineTrace(scope, orderId, orderItemSeqId) {
     )
     const billings = rows("mantle.order.OrderItemBilling", {orderId, orderItemSeqId})
     const bills = unique(billings.map(row => row.invoiceId))
-        .map(invoiceId => one(INVOICE, {invoiceId}))
+        .map(invoiceId => find("mantle.account.invoice.InvoiceAndOrganization", {invoiceId, direction: "payable"})
+            .condition("organizationPartyId", "in", scope.organizationPartyIds).one())
         .filter(Boolean)
     const matches = bills.length
         ? Array.from(
@@ -1229,8 +1230,8 @@ function orderLineTrace(scope, orderId, orderItemSeqId) {
 // The purchase requests a tracker may follow, by id or name, for its drop-down.
 function requestChoices(userScope, term, selected) {
     const factory = ec.entity.conditionFactory
-    let query = find("mantle.request.RequestAndParty", {requestTypeEnumId: "RqtPurchase", roleTypeId: "OrgInternal"})
-        .condition("partyId", "in", purchasing.buyerIds(userScope).length ? purchasing.buyerIds(userScope) : ["_NA_"])
+    let query = find("mantle.request.Request", {requestTypeEnumId: "RqtPurchase"})
+        .condition("organizationPartyId", "in", purchasing.buyerIds(userScope).length ? purchasing.buyerIds(userScope) : ["_NA_"])
         .orderBy("-requestDate")
         .limit(30)
     if (term)
@@ -1451,7 +1452,8 @@ function statement(p) {
     const period = periodOf(p, 90)
     const supplierPartyId = String(p.supplierPartyId)
     const omitted = []
-    let billQuery = find(INVOICE)
+    let billQuery = find("mantle.account.invoice.InvoiceAndOrganization", {direction: "payable"})
+        .condition("organizationPartyId", "in", scope.organizationPartyIds)
         .condition("toPartyId", "in", scope.organizationPartyIds)
         .condition("fromPartyId", supplierPartyId)
         .condition("statusId", "not-in", ["InvoiceCancelled", "InvoiceIncoming"])
@@ -1466,7 +1468,8 @@ function statement(p) {
             .limit(readCap + 1)
             .list()
     )
-    let paymentQuery = find("mantle.account.payment.Payment")
+    let paymentQuery = find("mantle.account.payment.PaymentAndOrganization", {direction: "payable"})
+        .condition("organizationPartyId", "in", scope.organizationPartyIds)
         .condition("fromPartyId", "in", scope.organizationPartyIds)
         .condition("toPartyId", supplierPartyId)
         .condition("statusId", "in", ["PmntDelivered", "PmntConfirmed"])

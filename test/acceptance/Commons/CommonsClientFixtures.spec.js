@@ -17,7 +17,7 @@ const one = (entityName, fields) => find(entityName, fields).one()
 const store = (entityName, fields) => {
     const row = ec.entity.makeValue(entityName)
     row.setFields(fields, true, null, null)
-    row.createOrUpdate()
+    ec.transaction.runUseOrBegin(null, "Storing " + entityName, () => row.createOrUpdate())
 }
 function sys(run) {
     const disabled = ec.artifactExecution.disableAuthz()
@@ -41,8 +41,10 @@ function account(userId, username, firstName, lastName, orgId, groups, zone) {
         currentPassword: demo.currentPassword, passwordSalt: demo.passwordSalt, passwordHashType: demo.passwordHashType,
         passwordBase64: demo.passwordBase64, passwordSetDate: ec.user.nowTimestamp, requirePasswordChange: "N",
         disabled: "N", disabledDateTime: null, terminateDate: null, successiveFailedLogins: 0})
+    // A rerun on an existing database keeps the open period an earlier run made: a second would overlap it.
     for (const userGroupId of groups)
-        store("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: new Date(0), thruDate: null})
+        if (!find("moqui.security.UserGroupMember", {userGroupId, userId, thruDate: null}).count())
+            store("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: new Date(0), thruDate: null})
 }
 function reviewTask(id, title, owner, parties, due) {
     store("mantle.work.effort.WorkEffort", {workEffortId: id, workEffortTypeEnumId: "WetTask", purposeEnumId: "WepTask",
@@ -50,7 +52,7 @@ function reviewTask(id, title, owner, parties, due) {
         visibilityEnumId: "WevWorkGroup", priority: 5, timeUomId: "TF_hr", estimatedCompletionDate: due,
         actualCompletionDate: null, description: "Disposable Commons review work; safe to edit and complete."})
     for (const partyId of parties)
-        store("mantle.work.effort.WorkEffortParty", {workEffortId: id, partyId, roleTypeId: "Assignee", fromDate: new Date(0),
+        store("mantle.work.effort.WorkEffortParty", {workEffortPartyId: id + "_" + partyId, workEffortId: id, partyId, roleTypeId: "Assignee", fromDate: new Date(0),
             thruDate: null, statusId: "WeptAssigned", snoozedThruDate: null})
 }
 
@@ -76,7 +78,7 @@ feature("least-privilege review actors and disposable shared work exist", {
                 priority: 5, filedByPartyId: joe, requestDate: ec.user.nowTimestamp,
                 description: "Disposable review request for two staff users and two addressed demo approvals."})
             for (const [partyId, roleTypeId] of [[joe, "Reporter"], [bob, "Assignee"]])
-                store("mantle.request.RequestParty", {requestId, partyId, roleTypeId, fromDate: new Date(0), thruDate: null})
+                store("mantle.request.RequestParty", {requestPartyId: requestId + "_" + roleTypeId, requestId, partyId, roleTypeId, fromDate: new Date(0), thruDate: null})
             store("mantle.request.RequestWorkEffort", {requestId, workEffortId: taskId})
             for (const [suffix, author] of [["JOE", joe], ["BOB", bob]]) {
                 const communicationEventId = "BOSS_UI_NOTE_" + suffix
@@ -117,7 +119,7 @@ feature("least-privilege review actors and disposable shared work exist", {
 feature("local attachments and two independently addressed demo approvals are ready", {
     when() {
         as("joe.developer", () => sys(() => {
-            if (!find("mantle.request.RequestContent", {requestId, description: "Commons review local attachment"}).one())
+            if (!find("mantle.record.RecordContent", {recordEntityName: "mantle.request.Request", recordId: requestId, description: "Commons review local attachment"}).one())
                 call("mantle.request.RequestServices.create#RequestContent", {requestId, contentTypeEnumId: "RqCntInternal",
                     description: "Commons review local attachment", userId: joe,
                     contentFile: uploadedFile("commons-review-request.txt", "Disposable request attachment for the Commons review.")})
@@ -136,7 +138,7 @@ feature("local attachments and two independently addressed demo approvals are re
                     sentDate: ec.user.nowTimestamp, viewedDate: null})
             }
         }))
-        const attachment = one("mantle.request.RequestContent", {requestId, description: "Commons review local attachment"})
+        const attachment = one("mantle.record.RecordContent", {recordEntityName: "mantle.request.Request", recordId: requestId, description: "Commons review local attachment"})
         const text = attachment ? sys(() => ec.resource.getLocationReference(attachment.contentLocation).getText()) : ""
         return {text, approvals: ["APPROVE", "REFUSE"].map(suffix => one("moqui.security.user.NotificationMessageUser",
             {notificationMessageId: "BOSS_UI_NM_" + suffix, userId: joe}))}
@@ -163,7 +165,7 @@ feature("shared calendar roles, a DST recurrence and existing resource fixtures 
                 estimatedStartDate: new Date("2027-03-13T15:00:00Z"), estimatedCompletionDate: new Date("2027-03-13T15:30:00Z")})
             store("mantle.work.effort.WorkEffortRecurrence", {workEffortId: "BOSS_UI_DST_EVENT", rrule: "FREQ=DAILY;COUNT=3", timeZone: "US/Central"})
             store("mantle.work.calendar.CalendarWorkEffort", {calendarId: "BOSS_UI_CAL", workEffortId: "BOSS_UI_DST_EVENT", addedDate: ec.user.nowTimestamp})
-            store("mantle.work.effort.WorkEffortParty", {workEffortId: "BOSS_UI_DST_EVENT", partyId: joe,
+            store("mantle.work.effort.WorkEffortParty", {workEffortPartyId: "BOSS_UI_DST_JOE", workEffortId: "BOSS_UI_DST_EVENT", partyId: joe,
                 roleTypeId: "Assignee", fromDate: new Date(0), thruDate: null, statusId: "WeptAssigned", mustRsvp: "N"})
         })
         return {recurrence: one("mantle.work.effort.WorkEffortRecurrence", {workEffortId: "BOSS_UI_DST_EVENT"}),
@@ -312,7 +314,7 @@ feature("Wave 7 moderation review fixtures", {
                     store("mantle.public.PublicSiteParty", {siteId, partyId: actor.id, state: "active", role: actor.role, joinedAt: at, revision: 1})
                     store("mantle.public.PublicSiteProfile", {siteId, partyId: actor.id, handle: "w7-" + actor.key.toLowerCase(), displayName: actor.name,
                         discoverability: "members", revision: 1})
-                    store("mantle.marketing.contact.ContactListParty", {contactListId: categoryId, partyId: actor.id,
+                    store("mantle.marketing.contact.ContactListParty", {contactListPartyId: actor.id + "_CLP", contactListId: categoryId, partyId: actor.id,
                         ...(actor.key === "moderator" ? {roleTypeId: "ListModerator"} : {}), statusId: "CLPT_ACCEPTED", fromDate: new Date(0)})
                 }
             } else {

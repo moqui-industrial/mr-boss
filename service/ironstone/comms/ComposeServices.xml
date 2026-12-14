@@ -1234,13 +1234,18 @@ along with this software (see the LICENSE.md file). If not, see
                     if (ec.message.hasError()) return
                     if (claim.duplicate) {
                         // the ref's row locked, and its answer read again under the lock, so an overlapping resend sees this one's
-                        const row = ec.entity.find('moqui.basic.client.ClientRequestRef').condition({userId: ec.user.userId, serviceName: SEND_REF, clientRef: ref})
-                                .forUpdate(true).disableAuthz().one()
+                        const receipts = ec.resource.script('component://framework/service/org/moqui/OperationReceipt.js')
+                        const row = receipts.previous(receipts.client(SEND_REF, ref), true)
                         let kept = claim.result || {}
                         try { kept = row?.resultJson ? JSON.parse(row.resultJson) : kept } catch (err) { kept = claim.result || {} }
-                        const keptIds = Array.from(kept.communicationEventIdList || []).map(String)
-                        const live = keptIds.length ? Array.from(ec.entity.find('mantle.party.communication.CommunicationEvent').condition('communicationEventId', 'in', keptIds)
-                                .condition('statusId', 'not-equals', 'CeCancelled').selectField('communicationEventId').selectField('statusId').disableAuthz().list()) : []
+                        // A capped or unreadable answer cannot show that every prior message was undone.
+                        const keptIds = kept?.communicationEventIdList
+                        if (!Array.isArray(keptIds) || !keptIds.length || keptIds.some(id => typeof id !== 'string' || !id)) {
+                            duplicate = true
+                            return
+                        }
+                        const live = Array.from(ec.entity.find('mantle.party.communication.CommunicationEvent').condition('communicationEventId', 'in', keptIds)
+                                .condition('statusId', 'not-equals', 'CeCancelled').selectField('communicationEventId').selectField('statusId').disableAuthz().list())
                         if (live.length) {
                             // the first send's messages, as they are now
                             communicationEventIdList = keptIds
@@ -1250,7 +1255,10 @@ along with this software (see the LICENSE.md file). If not, see
                             duplicate = true
                             return
                         }
-                        // every message of the first send was taken back (Undo) or is gone: this send goes, and its answer replaces the ref's
+                        // Every prior message was undone or removed. Reopen only this caller's locked
+                        // client receipt, in the send transaction. A failed resend restores the old answer.
+                        if (!row?.completedDate) throw new Error("The internal send is still pending")
+                        receipts.reopen(row)
                     }
                 }
                 // a reply keeps its thread's people when the user is one of them, as create#Message does (SEC-BOS-98)
@@ -1293,7 +1301,7 @@ along with this software (see the LICENSE.md file). If not, see
                 } else {
                     if (toIds.length === 0 && ccIds.length === 0 && mailboxes.length === 0) { ec.message.addError(L('Add a recipient in To')); return }
                     if (mailboxes.length === 0) {
-                        const out = ec.service.sync().name('mantle.party.CommunicationServices.create#Message').parameters({communicationEventTypeId: 'Message',
+                        const out = ec.service.sync().name('mantle.party.CommunicationServices.create#Message').parameters({communicationEventTypeId: 'Message', audienceEnumId: 'RecInternal',
                             fromPartyId: partyId, toPartyIdList: toIds, ccPartyIdList: ccIds, subject: subject || null, body: cleaned, contentType: 'text/html',
                             contactMechTypeEnumId: 'CmtWebForm', entryDate: ec.user.nowTimestamp}).call()
                         if (ec.message.hasError()) return
@@ -1302,7 +1310,7 @@ along with this software (see the LICENSE.md file). If not, see
                     // a post in each mailbox, the named recipients on the first
                     mailboxes.forEach((listId, index) => {
                         if (ec.message.hasError()) return
-                        const out = ec.service.sync().name('mantle.party.CommunicationServices.create#Message').parameters({communicationEventTypeId: 'Message',
+                        const out = ec.service.sync().name('mantle.party.CommunicationServices.create#Message').parameters({communicationEventTypeId: 'Message', audienceEnumId: 'RecInternal',
                             fromPartyId: partyId, contactListId: listId, toPartyIdList: index === 0 ? toIds : [], ccPartyIdList: index === 0 ? ccIds : [],
                             subject: subject || null, body: cleaned, contentType: 'text/html', contactMechTypeEnumId: 'CmtWebForm', entryDate: ec.user.nowTimestamp}).call()
                         if (!ec.message.hasError()) made.push(out.communicationEventId)
@@ -1311,9 +1319,12 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 for (const eventId of made) {
                     Array.from(uploads || []).forEach((upload, index) => {
-                        ec.service.sync().name('create#mantle.party.communication.CommunicationEventContent').parameters({communicationEventId: eventId,
-                            contentLocation: upload.location, description: upload.name || String(upload.location).split('/').pop(), sequenceNum: index + 1,
-                            contentDate: ec.user.nowTimestamp}).call()
+                        ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').create('mantle.party.communication.CommunicationEvent', eventId, {
+                            description: upload.name || String(upload.location).split('/').pop(), sequenceNum: index + 1,
+                            contentDate: ec.user.nowTimestamp, contentFile: {
+                                getName: () => upload.name || String(upload.location).split('/').pop(),
+                                getInputStream: () => ec.resource.getLocationReference(upload.location).openStream()
+                            }})
                     })
                     if (ec.message.hasError()) return
                     if (record) {

@@ -128,7 +128,7 @@ feature("the recipient search never offers another organization's party, by name
             store("mantle.party.Party", { partyId: RCPTOTHER, partyTypeEnumId: "PtyPerson", ownerPartyId: RCPTORG })
             store("mantle.party.Person", { partyId: RCPTOTHER, firstName: "Ann", lastName: "Rcpttest" })
             store("mantle.party.contact.ContactMech", { contactMechId: RCPTOTHER, contactMechTypeEnumId: "CmtEmailAddress", infoString: "ann.rcpttest@other.example" })
-            store("mantle.party.contact.PartyContactMech", { partyId: RCPTOTHER, contactMechId: RCPTOTHER, contactMechPurposeId: "EmailPrimary",
+            store("mantle.party.contact.PartyContactMech", { partyContactMechId: RCPTOTHER, partyId: RCPTOTHER, contactMechId: RCPTOTHER, contactMechPurposeId: "EmailPrimary",
                 fromDate: new Date(Date.now() - 60000) })
         })
         // as an ordinary user (BOSS_USERS' own-organization filter): john.doe is an ADMIN, whose ALWAYS row on the Comms root sees
@@ -482,7 +482,7 @@ feature("an internal send queued offline goes once by its clientRef: a retry ans
         const failedRef = ref + "-failed"
         const failedSubject = "Offline nobody " + ref
         const failed = post("send", { fromValue: "internal", toJson: "[]", subject: failedSubject, body: "<p>x</p>", clientRef: failedRef })
-        const keptAfterFailure = list("moqui.basic.client.ClientRequestRef", { clientRef: failedRef })
+        const keptAfterFailure = list("moqui.service.OperationReceipt", { callerKey: failedRef })
         const fixed = post("send", { fromValue: "internal", toJson: chips(["party:ORG_ZIZI_JD"]), subject: failedSubject, body: "<p>x</p>", clientRef: failedRef })
         // Undo, then the same message sent again by its clientRef: it goes again, and a retry of that answers the new messages
         const undoRef = ref + "-undo"

@@ -76,8 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 const fromDate = new Date(todayStart - 7 * 86400000)
 
-                // the work efforts and john.doe's rows on them: one Assignee row per party whatever the day of the load (its
-                // fromDate is a key: a load on a later day keeps the first row's, and the rows earlier loads added on other days go)
+                // The demo assignment keeps its identity and first date across loads.
                 const workEffort = (id, fields, assignees) => {
                     // written as a value, not through store#: a load on a later day puts the item back as it was, done or not, which
                     // the status flow would not allow (Complete to Approved)
@@ -88,8 +87,8 @@ along with this software (see the LICENSE.md file). If not, see
                     for (const assignee of assignees) {
                         const rows = Array.from(ec.entity.find('mantle.work.effort.WorkEffortParty').condition('workEffortId', id).condition('partyId', assignee)
                                 .condition('roleTypeId', 'Assignee').orderBy('fromDate').list())
-                        for (const extra of rows.slice(1)) extra.delete()
-                        store('mantle.work.effort.WorkEffortParty', {workEffortId: id, partyId: assignee, roleTypeId: 'Assignee',
+                        store('mantle.work.effort.WorkEffortParty', {workEffortPartyId: rows[0]?.workEffortPartyId || 'WEP_' + id.slice(10) + '_' + assignee,
+                            workEffortId: id, partyId: assignee, roleTypeId: 'Assignee',
                             fromDate: rows.length ? rows[0].fromDate : fromDate, thruDate: null, statusId: 'WeptAssigned', snoozedThruDate: null})
                     }
                     workEffortIdList.push(id)
@@ -210,7 +209,7 @@ along with this software (see the LICENSE.md file). If not, see
                 const task = {entity: 'mantle.work.effort.WorkEffortCommEvent', keys: {workEffortId: 'BOSS_DEMO_TASK'}}
                 const event = {entity: 'mantle.work.effort.WorkEffortCommEvent', keys: {workEffortId: 'BOSS_DEMO_EVENT'}}
                 const note = (id, from, date, body, on) => {
-                    store('mantle.party.communication.CommunicationEvent', {communicationEventId: id, communicationEventTypeId: 'Comment',
+                    store('mantle.party.communication.CommunicationEvent', {communicationEventId: id, communicationEventTypeId: 'Comment', audienceEnumId: 'RecInternal',
                         contactMechTypeEnumId: 'CmtWebForm', statusId: 'CeSent', fromPartyId: from, entryDate: ts(date), contentType: 'text/html', body: body})
                     store(on.entity, Object.assign({communicationEventId: id}, on.keys))
                     communicationEventIdList.push(id)
@@ -219,7 +218,7 @@ along with this software (see the LICENSE.md file). If not, see
                 // the request: notes, an email with its quoted text, the message of the Comms demo, a call done, a status change
                 note('BOSS_DEMO_CE_NOTE1', 'ORG_ZIZI_JD', '2026-10-02 10:15', '<p>Contractors should get <strong>view</strong> access only. ' +
                     '<span data-mention-id="EX_JOHN_DOE">@John Doe</span>, can you confirm that with Bob?</p>', request)
-                store('mantle.party.communication.CommunicationEvent', {communicationEventId: 'BOSS_DEMO_CE_EMAIL1', communicationEventTypeId: 'Email',
+                store('mantle.party.communication.CommunicationEvent', {communicationEventId: 'BOSS_DEMO_CE_EMAIL1', communicationEventTypeId: 'Email', audienceEnumId: 'RecExternal',
                     contactMechTypeEnumId: 'CmtEmailAddress', statusId: 'CeReceived', fromPartyId: 'ORG_ACME_BA', toPartyId: 'EX_JOHN_DOE',
                     entryDate: ts('2026-10-02 16:40'), subject: 'Re: The shared team calendar', contentType: 'text/plain',
                     body: 'Hi John,\n\nYes, view access for the contractors is fine. Please add the two meeting rooms as well.\n\nThanks,\nBob\n\n' +
@@ -234,7 +233,7 @@ along with this software (see the LICENSE.md file). If not, see
                     statusId: 'WeComplete', resolutionEnumId: 'WerCompleted', priority: 5, ownerPartyId: 'EX_JOHN_DOE', timeUomId: 'TF_hr',
                     workEffortName: 'Call Bob Acme about the calendar options', description: 'Bob prefers the option with room booking.',
                     estimatedCompletionDate: ts('2026-10-02 11:00'), actualCompletionDate: ts('2026-10-02 11:20')})
-                store('mantle.work.effort.WorkEffortParty', {workEffortId: 'BOSS_DEMO_DONE_CALL', partyId: 'EX_JOHN_DOE', roleTypeId: 'Assignee',
+                store('mantle.work.effort.WorkEffortParty', {workEffortPartyId: 'WEP_DONE_CALL', workEffortId: 'BOSS_DEMO_DONE_CALL', partyId: 'EX_JOHN_DOE', roleTypeId: 'Assignee',
                     fromDate: ts('2026-10-01 09:00'), statusId: 'WeptAssigned'})
                 store('mantle.request.RequestWorkEffort', {requestId: 'BOSS_DEMO_REQUEST', workEffortId: 'BOSS_DEMO_DONE_CALL'})
                 workEffortIdList.push('BOSS_DEMO_DONE_CALL')
@@ -243,7 +242,7 @@ along with this software (see the LICENSE.md file). If not, see
                     ec.service.sync().name('create#moqui.entity.EntityAuditLog').parameters({auditHistorySeqId: 'BOSS_DEMO_AUDIT_REQ1',
                         changedEntityName: 'mantle.request.Request', changedFieldName: 'statusId', pkPrimaryValue: 'BOSS_DEMO_REQUEST',
                         oldValueText: 'ReqDraft', newValueText: 'ReqSubmitted', changedDate: ts('2026-10-01 09:05'), changedByUserId: 'EX_JOHN_DOE'}).call()
-                for (const userId of ['EX_JOHN_DOE', 'ORG_ZIZI_JD']) store('mantle.party.communication.RecordFollower', {recordEntityName: 'mantle.request.Request',
+                for (const userId of ['EX_JOHN_DOE', 'ORG_ZIZI_JD']) store('mantle.record.RecordFollower', {recordEntityName: 'mantle.request.Request',
                     recordId: 'BOSS_DEMO_REQUEST', userId: userId, fromDate: ts('2026-10-01 09:00'), notifyMessages: 'Y', notifyNotes: 'Y',
                     notifyActivities: 'Y', notifyChanges: 'N'})
 
@@ -254,14 +253,15 @@ along with this software (see the LICENSE.md file). If not, see
                     const ref = ec.resource.getLocationReference(location)
                     if (content.copyFrom) ref.copyFrom(content.copyFrom)
                     else ref.putText(content.text)
+                    if (entityName === 'mantle.record.RecordContent') fields.contentHash = ec.resource.digest(location)
                     store(entityName, Object.assign({[idField]: id, contentLocation: location, userId: 'EX_JOHN_DOE'}, fields))
                 }
-                file('mantle.request.RequestContent', 'requestContentId', 'BOSS_DEMO_RC_OPTIONS', {requestId: 'BOSS_DEMO_REQUEST',
+                file('mantle.record.RecordContent', 'recordContentId', 'BOSS_DEMO_RC_OPTIONS', {recordEntityName:'mantle.request.Request', recordId: 'BOSS_DEMO_REQUEST',
                     contentTypeEnumId: 'RqCntInternal', contentDate: ts('2026-10-02 12:00'), description: 'The three calendar options compared'},
                     'request/BOSS_DEMO_REQUEST', 'calendar-options.txt', {text: 'Calendar options for the team\n\n' +
                         '1. Shared calendar in Commons: free, room booking, view-only sharing for contractors\n' +
                         '2. Hosted calendar service: USD 120.00 a year, room booking\n3. Paper wall planner: no sharing\n'})
-                file('mantle.request.RequestContent', 'requestContentId', 'BOSS_DEMO_RC_PICTURE', {requestId: 'BOSS_DEMO_REQUEST',
+                file('mantle.record.RecordContent', 'recordContentId', 'BOSS_DEMO_RC_PICTURE', {recordEntityName:'mantle.request.Request', recordId: 'BOSS_DEMO_REQUEST',
                     contentTypeEnumId: 'RqCntInternal', contentDate: ts('2026-10-03 09:40'), description: 'How the shared calendar will look'},
                     'request/BOSS_DEMO_REQUEST', 'team-calendar.png', {copyFrom: 'component://mr-boss/data/demo/team-calendar.png'})
 
@@ -270,7 +270,7 @@ along with this software (see the LICENSE.md file). If not, see
                 const activity = (id, fields, on) => {
                     store('mantle.work.effort.WorkEffort', Object.assign({workEffortId: id, workEffortTypeEnumId: 'WetTask', resolutionEnumId: 'WerUnresolved',
                         priority: 5, ownerPartyId: 'EX_JOHN_DOE', timeUomId: 'TF_hr'}, fields))
-                    store('mantle.work.effort.WorkEffortParty', {workEffortId: id, partyId: 'EX_JOHN_DOE', roleTypeId: 'Assignee',
+                    store('mantle.work.effort.WorkEffortParty', {workEffortPartyId: 'WEP_' + id.slice(10), workEffortId: id, partyId: 'EX_JOHN_DOE', roleTypeId: 'Assignee',
                         fromDate: ts('2026-10-01 09:00'), statusId: 'WeptAssigned'})
                     store('mantle.work.effort.WorkEffortRecord', {workEffortId: id, recordEntityName: 'mantle.work.effort.WorkEffort', recordId: on,
                         linkedByUserId: 'EX_JOHN_DOE', linkedDate: ts('2026-10-06 14:05')})
@@ -312,7 +312,7 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 const now = Number(String(ec.user.nowTimestamp))
                 const sent = (id, toPartyId, days, subject, body) => ec.service.sync().name('store#mantle.party.communication.CommunicationEvent')
-                        .parameters({communicationEventId: id, communicationEventTypeId: 'Email', statusId: 'CeSent', fromPartyId: 'EX_JOHN_DOE',
+                        .parameters({communicationEventId: id, communicationEventTypeId: 'Email', audienceEnumId: 'RecExternal', statusId: 'CeSent', fromPartyId: 'EX_JOHN_DOE',
                             toPartyId: toPartyId, entryDate: new Date(now - days * 86400000), subject: subject, contentType: 'text/plain', body: body}).call()
                 sent('BOSS_DEMO_CE_CONTACT_ROBIN', 'BOSS_DEMO_PC_ROBIN', 3, 'Dinner on Saturday', 'Are you free for dinner on Saturday?')
                 sent('BOSS_DEMO_CE_CONTACT_PAT', 'BOSS_DEMO_DUP_A', 6, 'Your calendar question', 'The shared calendar can be read by the whole team.')
@@ -386,7 +386,8 @@ along with this software (see the LICENSE.md file). If not, see
                 const task = (id, fields, parties) => {
                     storeWithStatus('mantle.work.effort.WorkEffort', 'workEffortId', Object.assign({workEffortId: id, workEffortTypeEnumId: 'WetTask', purposeEnumId: 'WepTask',
                         statusId: 'WeInPlanning', resolutionEnumId: 'WerUnresolved', priority: 5, ownerPartyId: john, timeUomId: 'TF_hr'}, fields))
-                    for (const [partyId, roleTypeId] of parties) store('mantle.work.effort.WorkEffortParty', {workEffortId: id, partyId: partyId,
+                    for (const [partyId, roleTypeId] of parties) store('mantle.work.effort.WorkEffortParty', {
+                        workEffortPartyId: 'WEP_' + id.slice(10) + '_' + partyId, workEffortId: id, partyId: partyId,
                         roleTypeId: roleTypeId, fromDate: fromDate, statusId: 'WeptAssigned', snoozedThruDate: null})
                     workEffortIdList.push(id)
                 }
@@ -395,9 +396,9 @@ along with this software (see the LICENSE.md file). If not, see
                 storeWithStatus('mantle.work.effort.WorkEffort', 'workEffortId', {workEffortId: 'BOSS_DEMO_PROJECT', workEffortTypeEnumId: 'WetProject', statusId: 'WeInProgress',
                     resolutionEnumId: 'WerUnresolved', ownerPartyId: john, workEffortName: 'Office move', timeUomId: 'TF_hr',
                     description: 'The move to the new office on the third floor.', estimatedStartDate: inDays(-14, '09:00'), estimatedCompletionDate: inDays(30, '17:00')})
-                store('mantle.work.effort.WorkEffortParty', {workEffortId: 'BOSS_DEMO_PROJECT', partyId: john, roleTypeId: 'Manager', fromDate: fromDate,
+                store('mantle.work.effort.WorkEffortParty', {workEffortPartyId: 'WEP_PROJECT_JOHN', workEffortId: 'BOSS_DEMO_PROJECT', partyId: john, roleTypeId: 'Manager', fromDate: fromDate,
                     statusId: 'WeptAssigned'})
-                store('mantle.work.effort.WorkEffortParty', {workEffortId: 'BOSS_DEMO_PROJECT', partyId: joe, roleTypeId: 'Assignee', fromDate: fromDate,
+                store('mantle.work.effort.WorkEffortParty', {workEffortPartyId: 'WEP_PROJECT_JOE', workEffortId: 'BOSS_DEMO_PROJECT', partyId: joe, roleTypeId: 'Assignee', fromDate: fromDate,
                     statusId: 'WeptAssigned'})
                 workEffortIdList.push('BOSS_DEMO_PROJECT')
                 task('BOSS_DEMO_TASK_PLAN', {workEffortName: 'Plan the office move', statusId: 'WeInProgress', priority: 2, rootWorkEffortId: 'BOSS_DEMO_PROJECT',
@@ -426,8 +427,8 @@ along with this software (see the LICENSE.md file). If not, see
                 const request = (id, fields, parties) => {
                     storeWithStatus('mantle.request.Request', 'requestId', Object.assign({requestId: id, requestTypeEnumId: 'RqtSupport', statusId: 'ReqSubmitted',
                         requestResolutionEnumId: 'RrUnresolved', priority: 5, filedByPartyId: john, requestDate: inDays(-3, '10:00')}, fields))
-                    for (const [partyId, roleTypeId] of parties) store('mantle.request.RequestParty', {requestId: id, partyId: partyId, roleTypeId: roleTypeId,
-                        fromDate: fromDate})
+                    for (const [partyId, roleTypeId] of parties) store('mantle.request.RequestParty', {requestPartyId: id + '_' + roleTypeId,
+                        requestId: id, partyId, roleTypeId, fromDate})
                     requestIdList.push(id)
                 }
                 request('BOSS_DEMO_REQ_DRAFT', {requestName: 'Order a second monitor', requestTypeEnumId: 'RqtPurchase', statusId: 'ReqDraft', priority: 5,

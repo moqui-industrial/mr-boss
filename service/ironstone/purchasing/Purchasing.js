@@ -358,16 +358,14 @@ function readOrder(orderId, quoteOnly = false) {
             .join(" · ")
     }
 }
-// A request's organization: its OrgInternal RequestParty (P10, F3), else its facility's owner. A requester reads their own
+// A request's organization: its organizationPartyId (P10, F3). A requester reads their own
 // and assigned requests only (§2): the filer, or a party of the request.
 function readRequest(requestId, requestTypeEnumId) {
     const request = one("mantle.request.Request", {requestId})
     if (!request || request.requestTypeEnumId !== requestTypeEnumId) return null
     const parties = rows("mantle.request.RequestParty", {requestId}).filter(row => lib.active(row))
-    const organizations = parties.filter(row => row.roleTypeId === "OrgInternal").map(row => row.partyId)
-    const facility = request.facilityId ? one("mantle.facility.Facility", {facilityId: request.facilityId}) : null
     return {
-        owners: organizations.length ? organizations : [facility?.ownerPartyId],
+        owners: [request.organizationPartyId],
         suppliers: [],
         own: partyId =>
             !!partyId &&
@@ -445,8 +443,8 @@ function readFacility(facilityId) {
 
 // A supplier bill (P6): from a supplier to the buying organization (the buyer), not a credit of another bill.
 function readBill(invoiceId) {
-    const bill = one("mantle.account.invoice.Invoice", {invoiceId})
-    if (!bill || bill.creditForInvoiceId || !isInternal(bill.toPartyId) || isInternal(bill.fromPartyId)) return null
+    const bill = one("mantle.account.invoice.InvoiceAndOrganization", {invoiceId, direction: "payable"})
+    if (!bill || bill.organizationPartyId !== bill.toPartyId || bill.creditForInvoiceId || !isInternal(bill.toPartyId) || isInternal(bill.fromPartyId)) return null
     // People P27 review (AC-23): a payroll-origin bill (a person's net pay) is a reader of payroll's, missing to anyone else
     if (
         bill.payrollOrigin === "Y" &&
@@ -639,24 +637,24 @@ const searchFinds = [
                 .orderBy("vendorPartyId"),
         idField: "vendorPartyId"
     },
-    // P10: a purchase request by its id or name, of the user's organizations (its OrgInternal party)
+    // P10: a purchase request by its id or name, of the user's organizations (its organizationPartyId)
     {
         kind: "request",
         query: (userScope, condition) =>
-            find("mantle.request.RequestAndParty", {requestTypeEnumId: purchaseRequestType, roleTypeId: "OrgInternal"})
-                .condition("partyId", "in", buyerIds(userScope))
+            find("mantle.request.Request", {requestTypeEnumId: purchaseRequestType})
+                .condition("organizationPartyId", "in", buyerIds(userScope))
                 .condition(condition(["requestId", "requestName"]))
                 .selectField("requestId")
                 .distinct(true)
                 .orderBy("-requestId"),
         idField: "requestId"
     },
-    // P11: an RFQ by its id or name, of the user's organizations (its OrgInternal party)
+    // P11: an RFQ by its id or name, of the user's organizations (its organizationPartyId)
     {
         kind: "rfq",
         query: (userScope, condition) =>
-            find("mantle.request.RequestAndParty", {requestTypeEnumId: rfqRequestType, roleTypeId: "OrgInternal"})
-                .condition("partyId", "in", buyerIds(userScope))
+            find("mantle.request.Request", {requestTypeEnumId: rfqRequestType})
+                .condition("organizationPartyId", "in", buyerIds(userScope))
                 .condition(condition(["requestId", "requestName"]))
                 .selectField("requestId")
                 .distinct(true)

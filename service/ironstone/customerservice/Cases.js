@@ -3,6 +3,7 @@
 // they serve, and the cases of their queues or assigned to them) in the query, and each row is checked again by recordOf; a
 // missing case and a forbidden one are refused alike. The case's writes are Mantle's (mantle.request.SupportCaseServices),
 // called after the check; apply#CaseBatch calls them per case in a transaction of its own and names each failure.
+const recordTags = ec.resource.script("component://mr-mantle/service/mantle/record/RecordTags.js")
 const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
 const cs = ec.resource.script("component://mr-boss/service/ironstone/customerservice/CustomerService.js")
 const {find, one, rows, denied, ms} = lib
@@ -71,7 +72,7 @@ function statusFacts(caseWorkflowId, statusId) {
 function assignedTo(partyId) {
     if (!partyId) return []
     return Array.from(
-        find(CASE_PARTY, {partyId, roleTypeId: "Assignee"}).condition("thruDate", null).selectField("requestId").list()
+        find(CASE_PARTY, {partyId, roleTypeId: "Assignee"}).conditionDate("fromDate", "thruDate", null).selectField("requestId").list()
     ).map(row => row.requestId)
 }
 function scopeCondition(userScope) {
@@ -86,7 +87,7 @@ const withParty = (roleTypeId, partyIds) =>
     Array.from(
         find(CASE_PARTY, {roleTypeId})
             .condition("partyId", "in", partyIds)
-            .condition("thruDate", null)
+            .conditionDate("fromDate", "thruDate", null)
             .selectField("requestId")
             .list()
     ).map(row => row.requestId)
@@ -100,6 +101,7 @@ const CASE_CLOCK = "mantle.request.support.CaseRequestClock"
 const CLOCK_CASE = "mantle.request.support.CaseClockRequest"
 // the case fields a list reads (decorate), selected distinct from the case-and-clock view
 const caseFields = [
+    "organizationPartyId",
     "requestId",
     "requestName",
     "requestCategoryId",
@@ -184,7 +186,7 @@ function viewCondition(view, userScope) {
         case "unassigned": {
             const assigned = Array.from(
                 find(CASE_PARTY, {roleTypeId: "Assignee"})
-                    .condition("thruDate", null)
+                    .conditionDate("fromDate", "thruDate", null)
                     .condition("statusId", "in", openStatuses)
                     .condition("requestCategoryId", "in", userScope.queueIds.length ? userScope.queueIds : ["_NA_"])
                     .selectField("requestId")
@@ -225,13 +227,27 @@ function viewCondition(view, userScope) {
 // The display of a page of cases, its parties, queues and tags read in one query each.
 function decorate(list) {
     const ids = list.map(row => row.requestId)
-    const parties = ids.length ? Array.from(find(PARTY).condition("requestId", "in", ids).condition("thruDate", null).list()) : []
+    const parties = ids.length
+        ? Array.from(find(PARTY).condition("requestId", "in", ids).conditionDate("fromDate", "thruDate", null).list())
+        : []
     const roleOf = (requestId, roleTypeId) =>
         parties.find(row => row.requestId === requestId && row.roleTypeId === roleTypeId)?.partyId || null
     const names = lib.partyNames(parties.map(row => row.partyId))
-    const tags = ids.length
-        ? Array.from(find("mantle.request.RequestTag").condition("requestId", "in", ids).condition("thruDate", null).list())
-        : []
+    const tags = ids.length ? Array.from(recordTags.active(REQUEST).condition("recordId", "in", ids).list()) : []
+    const labels = tags.length
+        ? Object.fromEntries(
+              Array.from(
+                  find(recordTags.TYPE)
+                      .condition(
+                          "recordTagDefinitionId",
+                          "in",
+                          tags.map(tag => tag.recordTagDefinitionId)
+                      )
+                      .list(),
+                  tag => [tag.recordTagDefinitionId, tag.description]
+              )
+          )
+        : {}
     const bands = bandRows()
     // P4: each case's running clocks, the one due first shown (its warning or breach colours it)
     const clocks = ids.length
@@ -280,7 +296,7 @@ function decorate(list) {
                 requestName: row.requestName || row.requestId,
                 customerPartyId,
                 customerName: names[customerPartyId] || "",
-                organizationPartyId: roleOf(row.requestId, "OrgInternal"),
+                organizationPartyId: row.organizationPartyId,
                 assigneePartyId,
                 assigneeName: assigneePartyId ? names[assigneePartyId] || assigneePartyId : "",
                 requestCategoryId: row.requestCategoryId,
@@ -298,8 +314,8 @@ function decorate(list) {
                 requestDateText: textOf(row.requestDate),
                 updatedText: textOf(row.lastUpdatedStamp),
                 tagText: tags
-                    .filter(tag => tag.requestId === row.requestId)
-                    .map(tag => cs.enumText(tag.tagEnumId))
+                    .filter(tag => tag.recordId === row.requestId && tag.organizationPartyId === row.organizationPartyId)
+                    .map(tag => labels[tag.recordTagDefinitionId])
                     .join(", "),
                 caseRevision: Math.max(Number(ms(row.lastUpdatedStamp) || 0), assigneeStamps[row.requestId] || 0),
                 ...clockOf(row.requestId),
@@ -367,14 +383,14 @@ function casesQuery(userScope, p) {
             .map(row => row.requestCategoryId)
         query = query.condition(inIds("requestCategoryId", teamQueues))
     }
-    if (!blank(p.tagEnumId)) {
+    if (!blank(p.recordTagDefinitionId)) {
         const tagged = Array.from(
-            find("mantle.request.RequestTag")
-                .condition("tagEnumId", "in", listOf(p.tagEnumId))
-                .condition("thruDate", null)
-                .selectField("requestId")
+            recordTags
+                .active(REQUEST)
+                .condition("recordTagDefinitionId", "in", listOf(p.recordTagDefinitionId))
+                .selectField("recordId")
                 .list()
-        ).map(row => row.requestId)
+        ).map(row => row.recordId)
         query = query.condition(inIds("requestId", tagged))
     }
     if (p.fromDate) query = query.condition("requestDate", "greater-equals", p.fromDate)
@@ -459,7 +475,7 @@ function queueCounts() {
             const requestCategoryId = queue.requestCategoryId
             const openCount = find(CASE, {requestCategoryId}).condition("statusId", "in", openStatuses).count()
             const assignedCount = find(CASE_PARTY, {roleTypeId: "Assignee", requestCategoryId})
-                .condition("thruDate", null)
+                .conditionDate("fromDate", "thruDate", null)
                 .condition("statusId", "in", openStatuses)
                 .selectField("requestId")
                 .distinct(true)
@@ -733,9 +749,10 @@ function caseDetail(p) {
             linkedText: textOf(link.linkedDate)
         }
     })
-    const tags = rows("mantle.request.RequestTag", {requestId: p.requestId})
-        .filter(tag => !tag.thruDate)
-        .map(tag => ({tagEnumId: tag.tagEnumId, label: cs.enumText(tag.tagEnumId)}))
+    const tags = Array.from(recordTags.active(REQUEST, {recordId: p.requestId}).list()).map(tag => ({
+        recordTagDefinitionId: tag.recordTagDefinitionId,
+        label: recordTags.definition(tag.organizationPartyId, tag.recordTagDefinitionId)?.description
+    }))
     const recent = decorated.customerPartyId
         ? findCases({recentFor: decorated.customerPartyId, excludeRequestId: p.requestId, pageSize: 10}).cases
         : []
@@ -834,7 +851,7 @@ function applyBatch(p) {
         toStatusId: p.toStatusId || null,
         priority: p.priority || null,
         requestCategoryId: p.requestCategoryId || null,
-        tagEnumIds: listOf(p.tagEnumIds)
+        recordTagDefinitionIds: listOf(p.recordTagDefinitionIds)
     }
     const organizationPartyId = userScope.activeOrganizationPartyId || userScope.organizationPartyIds[0] || "_NA_"
     // P5: a bulk reply's retry runs each case again by its own operation key (the case's first result, a failed send sent
@@ -869,7 +886,8 @@ function applyBatch(p) {
                 resolutionEnumId: p.resolutionEnumId || null,
                 reason: p.reason || null
             })
-        if (operation === "tags") Object.assign(parameters, {tagEnumIds: listOf(p.tagEnumIds), mode: p.tagMode || "add"})
+        if (operation === "tags")
+            Object.assign(parameters, {recordTagDefinitionIds: listOf(p.recordTagDefinitionIds), mode: p.tagMode || "add"})
         if (operation === "reply")
             Object.assign(parameters, {emailTextBlockId: p.emailTextBlockId, operationKey: p.operationKey + "-" + requestId})
         ec.message.pushErrors()

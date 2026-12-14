@@ -8,6 +8,7 @@
 // Later phases extend the tables below rather than the functions: capabilityPermissions (a capability from a Moqui
 // permission), areas (the menu areas whose authorization is a capability), recordKinds (a kind of record: its check and,
 // once built, its screen), searchFinds (the palette), choiceSources (the drop-downs) and linkPaths (sharedLinks).
+const recordTags = ec.resource.script("component://mr-mantle/service/mantle/record/RecordTags.js")
 const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
 const {find, one, rows, denied, call} = lib
 const access = lib.access
@@ -390,17 +391,29 @@ function readOrder(orderId) {
 }
 // P3: a shipment of a sales order or a customer return: one side is an internal organization (its owner), the other the
 // customer; a transfer between internal organizations or a purchase receipt from a supplier is not Customer Service's.
-function readShipment(shipmentId) {
+function shipmentSources(userScope, shipment) {
+    const lines = rows("mantle.shipment.ShipmentItemSource", {shipmentId: shipment.shipmentId})
+    const allowed = lines.filter(line => {
+        const owner = line.vendorPartyId || (!line.orderId && !line.returnId ? shipment.fromPartyId : null)
+        return owner && isInternal(owner) && owns(userScope, owner)
+    })
+    return {lines: allowed, restricted: allowed.length !== lines.length}
+}
+function readShipment(shipmentId, userScope) {
     const shipment = one("mantle.shipment.Shipment", {shipmentId})
     if (!shipment) return null
     const fromInternal = isInternal(shipment.fromPartyId),
         toInternal = isInternal(shipment.toPartyId)
     if (fromInternal === toInternal) return null
-    const owner = fromInternal ? shipment.fromPartyId : shipment.toPartyId
+    const sources = shipmentSources(userScope, shipment)
+    if (!sources.lines.length && sources.restricted) return null
+    const owners = sources.lines.length
+        ? sources.lines.map(row => row.vendorPartyId || shipment.fromPartyId)
+        : [fromInternal ? shipment.fromPartyId : shipment.toPartyId]
     const customerPartyId = fromInternal ? shipment.toPartyId : shipment.fromPartyId
     if (!hasRole(customerPartyId, "Customer")) return null
     return {
-        owners: [owner],
+        owners,
         customers: [customerPartyId],
         label: "Shipment " + shipmentId,
         detail: [partyName(customerPartyId), statusText(shipment.statusId)].filter(Boolean).join(" · ")
@@ -408,8 +421,8 @@ function readShipment(shipmentId) {
 }
 // P3: a sales invoice: from an internal organization (its owner) to a customer.
 function readInvoice(invoiceId) {
-    const invoice = one("mantle.account.invoice.Invoice", {invoiceId})
-    if (!invoice || !isInternal(invoice.fromPartyId) || isInternal(invoice.toPartyId)) return null
+    const invoice = one("mantle.account.invoice.InvoiceAndOrganization", {invoiceId, direction: "receivable"})
+    if (!invoice || invoice.organizationPartyId !== invoice.fromPartyId || !isInternal(invoice.fromPartyId) || isInternal(invoice.toPartyId)) return null
     if (!hasRole(invoice.toPartyId, "Customer")) return null
     return {
         owners: [invoice.fromPartyId],
@@ -425,7 +438,7 @@ function readCustomer(partyId) {
     return {owners: [], customers: [partyId], shared: true, label: partyName(partyId), detail: party.pseudoId || ""}
 }
 
-// A case (P2): a request with a CaseProfile; its owner is its organization (the OrgInternal party, F74), its customer the
+// A case (P2): a request with a CaseProfile; its owner is its organization (organizationPartyId, F74), its customer the
 // Customer party, and its queue and assignee decide whether the user sees it (recordOf).
 function readCase(requestId) {
     const profile = one("mantle.request.support.CaseProfile", {requestId})
@@ -435,7 +448,7 @@ function readCase(requestId) {
     const roleOf = roleTypeId => parties.find(row => row.roleTypeId === roleTypeId)?.partyId || null
     const customerPartyId = roleOf("Customer")
     return {
-        owners: [roleOf("OrgInternal")],
+        owners: [request.organizationPartyId],
         customers: customerPartyId ? [customerPartyId] : [],
         shared: false,
         queueId: request.requestCategoryId || null,
@@ -453,19 +466,15 @@ function readCase(requestId) {
     }
 }
 
-// P10: an order change, the RqtOrderChange Request of a sales order: its organization the OrgInternal party, its customers
+// P10: an order change, the RqtOrderChange Request of a sales order: its organization the seller, its customers
 // the Customer parties (mantle.order.OrderChangeServices checks the order and the permission of the change's kind again).
 function readOrderChange(requestId) {
     const request = one("mantle.request.Request", {requestId})
     if (!request || request.requestTypeEnumId !== "RqtOrderChange" || !request.orderId) return null
-    const parties = rows("mantle.request.RequestParty", {requestId}).filter(row => lib.active(row))
     const order = readOrder(request.orderId)
     if (!order) return null
     return {
-        owners: parties
-            .filter(row => row.roleTypeId === "OrgInternal")
-            .map(row => row.partyId)
-            .concat(order.owners),
+        owners: [request.organizationPartyId],
         customers: order.customers,
         label: request.requestName || requestId,
         detail: [order.customers.map(partyName).join(", "), statusText(request.statusId)].filter(Boolean).join(" · ")
@@ -535,7 +544,7 @@ function recordOf(userScope, kind, recordId) {
     const definition = Object.hasOwn(recordKinds, kind) ? recordKinds[kind] : null
     const unavailable = () => denied("RECORD_UNAVAILABLE", (definition?.name || "Record") + " " + recordId + " is not available")
     if (!recordId || !definition) unavailable()
-    const found = definition.read(recordId)
+    const found = kind === "shipment" ? readShipment(recordId, userScope) : definition.read(recordId)
     if (!found) unavailable()
     const owners = found.owners.filter(owner => owner !== undefined)
     const allowed =
@@ -859,11 +868,17 @@ const choiceSources = {
             .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
             .sort((a, b) => a.label.localeCompare(b.label))
     },
-    tags: (userScope, term) =>
-        rows("moqui.basic.Enumeration", {enumTypeId: "RequestTag"})
-            .sort((a, b) => (a.sequenceNum ?? 99) - (b.sequenceNum ?? 99))
-            .map(row => ({value: row.enumId, label: row.description || row.enumId}))
-            .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase())),
+    tags: (userScope, term, selected, p) => {
+        const owners = vendorIds(userScope).filter(id => !p.organizationPartyId || p.organizationPartyId === id)
+        return owners
+            .flatMap(id =>
+                recordTags.choices(id).map(row => ({
+                    value: row.recordTagDefinitionId,
+                    label: owners.length > 1 ? row.description + " (" + partyName(id) + ")" : row.description
+                }))
+            )
+            .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
+    },
     contacts: (userScope, term, selected, p) => {
         if (!p.customerPartyId || !customerOf(userScope, p.customerPartyId)) return []
         const ids = new Set(
@@ -1204,7 +1219,8 @@ choiceSources.serviceAgreements = (userScope, term, selected, p) => {
 choiceSources.customerInvoices = (userScope, term, selected, p) => {
     if (!p.customerPartyId || !customerOf(userScope, p.customerPartyId)) return []
     return Array.from(
-        find("mantle.account.invoice.Invoice", {toPartyId: p.customerPartyId})
+        find("mantle.account.invoice.InvoiceAndOrganization", {toPartyId: p.customerPartyId, direction: "receivable"})
+            .condition("organizationPartyId", "in", vendorIds(userScope))
             .condition("fromPartyId", "in", vendorIds(userScope))
             .orderBy("-invoiceDate")
             .limit(choiceLimit)
@@ -1263,6 +1279,7 @@ const operations = {sharedContext, checkRecord, search, choices}
     scope,
     required,
     owns,
+    shipmentSources,
     customerOf,
     customerFind,
     recordOf,

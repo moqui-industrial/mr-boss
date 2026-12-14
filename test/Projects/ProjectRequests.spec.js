@@ -7,6 +7,8 @@
 // does not), IntakeSettings and the project's Intake box, and the public form at /r/<token> as a visitor with no session user.
 // The changes are made on the spec's own requests (BOSS_TEST_* names), so the demo stays for the specs after it.
 // Run: ./moq test mr-boss --spec ProjectRequests
+const requestNotes = requestId =>
+    ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").list("mantle.request.Request", requestId)
 const webroot = "component://webroot/screen/webroot.xml"
 const {linkTo} = ec.resource.script("component://mr-boss/test/LinksLib.js")
 const intakePage = "component://mr-boss/screen/RequestIntake.xml"
@@ -61,7 +63,7 @@ feature("the demo's requests: by email through IRON's rule, from IRON's form, an
         const email = byName("Timesheet export drops the last day of the month")
         const form = byName("Add a dark theme to the request form")
         return { email, form, emailLink: email ? all("mantle.request.RequestEmailMessage", { requestId: email.requestId }) : [],
-            formNote: form ? all("mantle.request.RequestNote", { requestId: form.requestId }) : [],
+            formNote: form ? requestNotes(form.requestId) : [],
             // the rule's count is kept apart from it (EmailRuleUse; plans/Data-Model-Review.md, fault T7)
             rule: one("moqui.basic.email.EmailRuleUse", { emailRuleId: "BOSS_DEMO_MAIL_R_INTAKE_IRON" }) }
     },
@@ -74,7 +76,7 @@ feature("the demo's requests: by email through IRON's rule, from IRON's form, an
         form.rootWorkEffortId == "IRON"
         form.salesChannelEnumId == "ScWeb"
         form.requestTypeEnumId == "RqtNewFeature"
-        formNote[0].noteText.includes("Patel Design")
+        formNote[0].body.includes("Patel Design")
     },
 })
 
@@ -269,6 +271,8 @@ feature("who sees a project's request: the project's team triages it; one not on
         const hidden = sys(() => call("mantle.request.RequestServices.create#Request", { requestName: "BOSS_TEST Hiring plan question", rootWorkEffortId: "HIRE",
             statusId: "ReqSubmitted", filedByPartyId: "EX_JOHN_DOE" })).requestId
         made.hidden = hidden
+        made.other = sys(() => call("create#mantle.request.Request", { requestName: "BOSS_TEST Another organization's proposal",
+            requestTypeEnumId: "RqtProposal", organizationPartyId: "ORG_ZIZI_RETAIL", statusId: "ReqSubmitted" })).requestId
         return as("joe.developer", () => ({
             seen: render("apps/Projects/Requests/RequestDetail", { requestId: made.request }),
             triage: post("Requests/RequestDetail/triage", { requestId: made.request, triageAction: "priority", value: "3" }),
@@ -283,6 +287,7 @@ feature("who sees a project's request: the project's team triages it; one not on
         !notSeen.output.includes("Hiring plan question")
         list.includes(made.request)
         !list.includes(made.hidden)
+        !list.includes(made.other)
         one("mantle.request.Request", { requestId: made.hidden }).priority == 5
     },
 })

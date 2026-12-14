@@ -33,11 +33,11 @@ along with this software (see the LICENSE.md file). If not, see
             parentFacilityId="BOSS_MNT_FLOOR2" facilityName="Room 201 Workshop" capacity="9" bookable="Y"/>
     <mantle.facility.Facility facilityId="BOSS_MNT_ROOM_202" facilityTypeEnumId="FcTpRoom" ownerPartyId="ORG_ZIZI_SERVICES"
             parentFacilityId="BOSS_MNT_FLOOR2" facilityName="Room 202 Store"/>
-    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_101" featureEnumId="RfDisplay" fromDate="2026-01-01 00:00:00"/>
-    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_101" featureEnumId="RfVideoConference" fromDate="2026-01-01 00:00:00"/>
-    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfProjector" fromDate="2026-01-01 00:00:00"/>
-    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfWhiteboard" fromDate="2026-01-01 00:00:00"/>
-    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfStepFree" fromDate="2026-01-01 00:00:00"/>
+    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_101" featureEnumId="RfDisplay" facilityFeatureId="MNT_101_RfDisplay" fromDate="2026-01-01 00:00:00"/>
+    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_101" featureEnumId="RfVideoConference" facilityFeatureId="MNT_101_RfVideoConference" fromDate="2026-01-01 00:00:00"/>
+    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfProjector" facilityFeatureId="MNT_201_RfProjector" fromDate="2026-01-01 00:00:00"/>
+    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfWhiteboard" facilityFeatureId="MNT_201_RfWhiteboard" fromDate="2026-01-01 00:00:00"/>
+    <mantle.facility.FacilityFeature facilityId="BOSS_MNT_ROOM_201" featureEnumId="RfStepFree" facilityFeatureId="MNT_201_RfStepFree" fromDate="2026-01-01 00:00:00"/>
 
     <!-- an equipment model with a counting hour meter, a maintenance default every 500 hours and two spare parts -->
     <mantle.product.Product productId="BOSS_MNT_COMP_MODEL" productName="Air compressor AC-200" productTypeEnumId="PtAsset"
@@ -51,9 +51,9 @@ along with this software (see the LICENSE.md file). If not, see
             assetTypeEnumId="AstTpInventory" ownerPartyId="ORG_ZIZI_SERVICES"/>
     <mantle.product.Product productId="BOSS_MNT_PART_BELT" productName="AC-200 drive belt" productTypeEnumId="PtAsset"
             assetTypeEnumId="AstTpInventory" ownerPartyId="ORG_ZIZI_SERVICES"/>
-    <mantle.product.ProductAssoc productId="BOSS_MNT_COMP_MODEL" toProductId="BOSS_MNT_PART_FILTER" productAssocTypeEnumId="PatSparePart"
+    <mantle.product.ProductAssoc productAssocId="BOSS_MNT_ASSOC_1" productId="BOSS_MNT_COMP_MODEL" toProductId="BOSS_MNT_PART_FILTER" productAssocTypeEnumId="PatSparePart"
             fromDate="2026-01-01 00:00:00" quantity="1"/>
-    <mantle.product.ProductAssoc productId="BOSS_MNT_COMP_MODEL" toProductId="BOSS_MNT_PART_BELT" productAssocTypeEnumId="PatSparePart"
+    <mantle.product.ProductAssoc productAssocId="BOSS_MNT_ASSOC_2" productId="BOSS_MNT_COMP_MODEL" toProductId="BOSS_MNT_PART_BELT" productAssocTypeEnumId="PatSparePart"
             fromDate="2026-01-01 00:00:00" quantity="2"/>
 
     <!-- Services' equipment: a compressor (of the model) with a motor under it in the mechanical room, a van with a registration and
@@ -77,12 +77,12 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.product.asset.Asset assetId="BOSS_MNT_AIR_HANDLER" assetTypeEnumId="AstTpEquipment" statusId="AstInUse"
             assetName="Air handler AHU-2" serialNumber="AHU2-5531" ownerPartyId="ORG_ZIZI_SERVICES" facilityId="BOSS_MNT_FLOOR2"
             hasQuantity="N" warrantyThruDate="2026-11-28"/>
-    <mantle.product.maintenance.AssetMeter assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-09-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
+    <mantle.product.maintenance.AssetMeter assetMeterId="BOSS_MNT_AM_COMP_SEP" assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-09-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
             productMeterId="BOSS_MNT_COMP_HOURS" meterValue="1200" readingReasonEnumId="AmrReading"/>
-    <mantle.product.maintenance.AssetMeter assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-10-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
+    <mantle.product.maintenance.AssetMeter assetMeterId="BOSS_MNT_AM_COMP_OCT" assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-10-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
             productMeterId="BOSS_MNT_COMP_HOURS" meterValue="1310" readingReasonEnumId="AmrReading"/>
-    <mantle.product.maintenance.AssetMeter assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-11-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
+    <mantle.product.maintenance.AssetMeter assetMeterId="BOSS_MNT_AM_COMP_NOV" assetId="BOSS_MNT_COMPRESSOR" readingDate="2026-11-01 08:00:00" productMeterTypeId="PdMtrMotorTime"
             productMeterId="BOSS_MNT_COMP_HOURS" meterValue="1420" readingReasonEnumId="AmrReading"/>
-    <mantle.product.maintenance.AssetMeter assetId="BOSS_MNT_VAN" readingDate="2026-10-15 17:00:00" productMeterTypeId="PdMtrDistance"
+    <mantle.product.maintenance.AssetMeter assetMeterId="BOSS_MNT_AM_VAN_OCT" assetId="BOSS_MNT_VAN" readingDate="2026-10-15 17:00:00" productMeterTypeId="PdMtrDistance"
             meterValue="48210" readingReasonEnumId="AmrReading"/>
 </entity-facade-xml>

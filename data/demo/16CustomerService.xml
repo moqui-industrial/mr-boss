@@ -31,18 +31,18 @@ along with this software (see the LICENSE.md file). If not, see
         <prices productPriceId="BOSS_CS_THERMOSTAT_LIST" pricePurposeEnumId="PppPurchase" priceTypeEnumId="PptList"
                 fromDate="2026-01-01 00:00:00" minQuantity="1" price="120.00" priceUomId="USD" vendorPartyId="ORG_ZIZI_RETAIL"/>
     </mantle.product.Product>
-    <mantle.product.feature.ProductFeatureAppl productId="BOSS_CS_THERMOSTAT" productFeatureId="BOSS_CS_WARRANTY_12"
+    <mantle.product.feature.ProductFeatureAppl productFeatureApplId="PFA_BOSS_CS_WARRANTY_12" productId="BOSS_CS_THERMOSTAT" productFeatureId="BOSS_CS_WARRANTY_12"
             applTypeEnumId="PfatStandard" fromDate="2026-01-01 00:00:00"/>
     <mantle.product.asset.Asset assetId="BOSS_CS_THERMO_1" productId="BOSS_CS_THERMOSTAT" assetTypeEnumId="AstTpInventory"
             classEnumId="AsClsInventoryFin" serialNumber="CS-THERMO-1001" statusId="AstAvailable" facilityId="ZIRET_WH"
             ownerPartyId="ORG_ZIZI_RETAIL" acquireCost="70.00" acquireCostUomId="USD" receivedDate="2026-09-01 00:00:00">
-        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_THERMO_1" effectiveDate="2026-09-01 00:00:00"
+        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_THERMO_1" organizationPartyId="ORG_ZIZI_RETAIL" effectiveDate="2026-09-01 00:00:00"
                 quantityOnHandDiff="1" availableToPromiseDiff="1"/>
     </mantle.product.asset.Asset>
     <mantle.product.asset.Asset assetId="BOSS_CS_THERMO_2" productId="BOSS_CS_THERMOSTAT" assetTypeEnumId="AstTpInventory"
             classEnumId="AsClsInventoryFin" serialNumber="CS-THERMO-1002" statusId="AstAvailable" facilityId="ZIRET_WH"
             ownerPartyId="ORG_ZIZI_RETAIL" acquireCost="70.00" acquireCostUomId="USD" receivedDate="2026-09-02 00:00:00">
-        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_THERMO_2" effectiveDate="2026-09-02 00:00:00"
+        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_THERMO_2" organizationPartyId="ORG_ZIZI_RETAIL" effectiveDate="2026-09-02 00:00:00"
                 quantityOnHandDiff="1" availableToPromiseDiff="1"/>
     </mantle.product.asset.Asset>
     <mantle.product.Product productId="BOSS_CS_FILTER" pseudoId="CS-FILTER" productTypeEnumId="PtAsset"
@@ -54,7 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.product.asset.Asset assetId="BOSS_CS_FILTER_A" productId="BOSS_CS_FILTER" assetTypeEnumId="AstTpInventory"
             classEnumId="AsClsInventoryFin" statusId="AstAvailable" facilityId="ZIRET_WH" ownerPartyId="ORG_ZIZI_RETAIL"
             acquireCost="6.00" acquireCostUomId="USD" receivedDate="2026-09-01 00:00:00">
-        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_FILTER_A" effectiveDate="2026-09-01 00:00:00"
+        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_FILTER_A" organizationPartyId="ORG_ZIZI_RETAIL" effectiveDate="2026-09-01 00:00:00"
                 quantityOnHandDiff="40" availableToPromiseDiff="40"/>
     </mantle.product.asset.Asset>
     <!-- another organization's: Ziziwork Services' customer and its open order -->
@@ -62,11 +62,11 @@ along with this software (see the LICENSE.md file). If not, see
             ownerPartyId="ORG_ZIZI_SERVICES"/>
     <mantle.party.Organization partyId="BOSS_CS_CUST_OTHER" organizationName="Services Office Customer"/>
     <mantle.party.PartyRole partyId="BOSS_CS_CUST_OTHER" roleTypeId="Customer"/>
-    <mantle.order.OrderHeader orderId="BOSS_CS_SO_OTHER" orderName="Services office supplies" statusId="OrderOpen"
+    <mantle.order.OrderHeader orderId="BOSS_CS_SO_OTHER" organizationPartyId="ORG_ZIZI_SERVICES" orderName="Services office supplies" statusId="OrderOpen"
             currencyUomId="USD" entryDate="2026-10-30 00:00:00"/>
-    <mantle.order.OrderPart orderId="BOSS_CS_SO_OTHER" orderPartSeqId="01" statusId="OrderOpen"
+    <mantle.order.OrderPart orderId="BOSS_CS_SO_OTHER" organizationPartyId="ORG_ZIZI_SERVICES" orderPartSeqId="01" statusId="OrderOpen"
             vendorPartyId="ORG_ZIZI_SERVICES" customerPartyId="BOSS_CS_CUST_OTHER"/>
-    <mantle.order.OrderItem orderId="BOSS_CS_SO_OTHER" orderItemSeqId="01" orderPartSeqId="01" itemTypeEnumId="ItemProduct"
+    <mantle.order.OrderItem orderId="BOSS_CS_SO_OTHER" organizationPartyId="ORG_ZIZI_SERVICES" orderItemSeqId="01" orderPartSeqId="01" itemTypeEnumId="ItemProduct"
             productId="BOSS_CS_FILTER" itemDescription="Service demo air filter" quantity="1" unitAmount="15"/>
     <!-- P2: cases and queues. Ziziwork Retail's service: the Support team (customerservice.agent and .agentwh, with
         customerservice.manager its manager; their membership is 52ServiceCases.xml's, after the users) works the Support queue, seen by its team and the managers; the Privacy team
@@ -138,7 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbForm formId="BOSS_CS_TPL_DEFECTIVE" purposeEnumId="DbfpCaseTemplate" isDated="Y" ownerPartyId="ORG_ZIZI_RETAIL"
             description="Defective product" comments="A product that does not work: what it is, its serial and when it started."/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_DEFECTIVE" fieldName="productKind" title="What kind of product is it?"
-            fieldTypeEnumId="DBFFT_radio" layoutSequenceNum="10" audienceEnumId="CfaCustomer" fromDate="0"/>
+            fieldTypeEnumId="DBFFT_radio" layoutSequenceNum="10" audienceEnumId="RecExternal" fromDate="0"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_DEFECTIVE" fieldName="productKind" sequenceNum="1" keyValue="equipment"
             text="Equipment (a thermostat or controller)" fromDate="0"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_DEFECTIVE" fieldName="productKind" sequenceNum="2" keyValue="supply"
@@ -146,13 +146,13 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_DEFECTIVE" fieldName="productKind" sequenceNum="3" keyValue="other"
             text="Something else" fromDate="0"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_DEFECTIVE" fieldName="serialNumber" title="Serial number"
-            tooltip="On the label under the device" fieldTypeEnumId="DBFFT_text-line" layoutSequenceNum="20" audienceEnumId="CfaCustomer"
+            tooltip="On the label under the device" fieldTypeEnumId="DBFFT_text-line" layoutSequenceNum="20" audienceEnumId="RecExternal"
             fromDate="0"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_DEFECTIVE" fieldName="problemStarted" title="When did the problem start?"
-            fieldTypeEnumId="DBFFT_date-time" layoutSequenceNum="30" audienceEnumId="CfaCustomer" fromDate="0"/>
+            fieldTypeEnumId="DBFFT_date-time" layoutSequenceNum="30" audienceEnumId="RecExternal" fromDate="0"/>
     <moqui.screen.form.DbFormFieldAttribute formId="BOSS_CS_TPL_DEFECTIVE" fieldName="problemStarted" attributeName="type" value="date"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_DEFECTIVE" fieldName="agentAssessment" title="First assessment"
-            tooltip="For the service team only" fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="40" audienceEnumId="CfaInternal"
+            tooltip="For the service team only" fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="40" audienceEnumId="RecInternal"
             fromDate="0"/>
     <moqui.screen.form.DbFormFieldDependency formId="BOSS_CS_TPL_DEFECTIVE" dependencySeqId="00001" sourceFieldName="productKind"
             operator="equals" value="equipment" targetFieldName="serialNumber" effect="show" fromDate="0"/>
@@ -174,12 +174,12 @@ along with this software (see the LICENSE.md file). If not, see
         <prices productPriceId="BOSS_CS_FILTER_PLUS_LIST" pricePurposeEnumId="PppPurchase" priceTypeEnumId="PptList"
                 fromDate="2026-01-01 00:00:00" minQuantity="1" price="16.00" priceUomId="USD" vendorPartyId="ORG_ZIZI_RETAIL"/>
     </mantle.product.Product>
-    <mantle.product.ProductAssoc productId="BOSS_CS_FILTER" toProductId="BOSS_CS_FILTER_PLUS"
+    <mantle.product.ProductAssoc productAssocId="BOSS_CS_ASSOC_1" productId="BOSS_CS_FILTER" toProductId="BOSS_CS_FILTER_PLUS"
             productAssocTypeEnumId="PatEquivalent" fromDate="2026-01-01 00:00:00"/>
     <mantle.product.asset.Asset assetId="BOSS_CS_FILTER_PLUS_A" productId="BOSS_CS_FILTER_PLUS" assetTypeEnumId="AstTpInventory"
             classEnumId="AsClsInventoryFin" statusId="AstAvailable" facilityId="ZIRET_WH" ownerPartyId="ORG_ZIZI_RETAIL"
             acquireCost="6.50" acquireCostUomId="USD" receivedDate="2026-09-01 00:00:00">
-        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_FILTER_PLUS_A" effectiveDate="2026-09-01 00:00:00"
+        <mantle.product.asset.AssetDetail assetDetailId="BOSS_CS_FILTER_PLUS_A" organizationPartyId="ORG_ZIZI_RETAIL" effectiveDate="2026-09-01 00:00:00"
                 quantityOnHandDiff="20" availableToPromiseDiff="20"/>
     </mantle.product.asset.Asset>
     <!-- Customer Service P10 (F55): Ziziwork's sales orders (Retail's among them, which inherit the company's preference) count
@@ -212,12 +212,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbForm formId="BOSS_CS_TPL_WARRANTY" purposeEnumId="DbfpCaseTemplate" isDated="Y" ownerPartyId="ORG_ZIZI_RETAIL"
             description="Warranty claim" comments="A product under warranty that does not work: its serial, the fault and how it was used."/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_WARRANTY" fieldName="serialNumber" title="Serial number"
-            tooltip="On the label under the device" fieldTypeEnumId="DBFFT_text-line" layoutSequenceNum="10" audienceEnumId="CfaCustomer"
+            tooltip="On the label under the device" fieldTypeEnumId="DBFFT_text-line" layoutSequenceNum="10" audienceEnumId="RecExternal"
             fromDate="0"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_WARRANTY" fieldName="faultDetail" title="What is wrong with it?"
-            fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="20" audienceEnumId="CfaCustomer" fromDate="0"/>
+            fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="20" audienceEnumId="RecExternal" fromDate="0"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_WARRANTY" fieldName="usageCondition" title="How was it used?"
-            fieldTypeEnumId="DBFFT_radio" layoutSequenceNum="30" audienceEnumId="CfaCustomer" fromDate="0"/>
+            fieldTypeEnumId="DBFFT_radio" layoutSequenceNum="30" audienceEnumId="RecExternal" fromDate="0"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_WARRANTY" fieldName="usageCondition" sequenceNum="1" keyValue="normal"
             text="Installed and used as the instructions say" fromDate="0"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_WARRANTY" fieldName="usageCondition" sequenceNum="2" keyValue="damaged"
@@ -225,7 +225,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbFormFieldOption formId="BOSS_CS_TPL_WARRANTY" fieldName="usageCondition" sequenceNum="3" keyValue="modified"
             text="Repaired or changed elsewhere" fromDate="0"/>
     <moqui.screen.form.DbFormField formId="BOSS_CS_TPL_WARRANTY" fieldName="inspectionNote" title="Condition on inspection"
-            tooltip="For the service team only" fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="40" audienceEnumId="CfaInternal"
+            tooltip="For the service team only" fieldTypeEnumId="DBFFT_text-area" layoutSequenceNum="40" audienceEnumId="RecInternal"
             fromDate="0"/>
     <mantle.request.support.ServiceRequestType serviceRequestTypeId="BOSS_CS_ST_WARRANTY" organizationPartyId="ORG_ZIZI_RETAIL"
             requestTypeEnumId="RqtWarranty" serviceEnabled="Y" customerLabel="A warranty claim for a product I bought"

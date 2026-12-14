@@ -28,9 +28,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_AUTHOR" username="marketing.author"
             userFullName="Marketing Author" partyId="BOSS_MKT_AUTHOR"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_AUTHOR" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0381" userGroupId="BOSS_USERS" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0193" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0204" userGroupId="BOSS_MARKETING_AUTHOR" userId="BOSS_MKT_AUTHOR" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_AUDIENCE" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_AUDIENCE" firstName="Marketing" lastName="Audience manager"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_AUDIENCE_ORG" relationshipTypeEnumId="PrtAgent"
@@ -38,9 +38,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_AUDIENCE" username="marketing.audience"
             userFullName="Marketing Audience manager" partyId="BOSS_MKT_AUDIENCE"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_AUDIENCE" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0380" userGroupId="BOSS_USERS" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0192" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0202" userGroupId="BOSS_MARKETING_AUDIENCE" userId="BOSS_MKT_AUDIENCE" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_APPROVER" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_APPROVER" firstName="Marketing" lastName="Approver"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_APPROVER_ORG" relationshipTypeEnumId="PrtAgent"
@@ -48,9 +48,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_APPROVER" username="marketing.approver"
             userFullName="Marketing Approver" partyId="BOSS_MKT_APPROVER"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_APPROVER" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0379" userGroupId="BOSS_USERS" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0191" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0201" userGroupId="BOSS_MARKETING_APPROVER" userId="BOSS_MKT_APPROVER" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_DISPATCH" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_DISPATCH" firstName="Marketing" lastName="Dispatcher"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_DISPATCH_ORG" relationshipTypeEnumId="PrtAgent"
@@ -58,9 +58,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_DISPATCH" username="marketing.dispatch"
             userFullName="Marketing Dispatcher" partyId="BOSS_MKT_DISPATCH"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_DISPATCH" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0383" userGroupId="BOSS_USERS" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0195" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0206" userGroupId="BOSS_MARKETING_DISPATCH" userId="BOSS_MKT_DISPATCH" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_EVENTS" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_EVENTS" firstName="Marketing" lastName="Events manager"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_EVENTS_ORG" relationshipTypeEnumId="PrtAgent"
@@ -68,9 +68,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_EVENTS" username="marketing.events"
             userFullName="Marketing Events manager" partyId="BOSS_MKT_EVENTS"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_EVENTS" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0384" userGroupId="BOSS_USERS" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0196" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0207" userGroupId="BOSS_MARKETING_EVENTS" userId="BOSS_MKT_EVENTS" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_ANALYST" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_ANALYST" firstName="Marketing" lastName="Analyst"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_ANALYST_ORG" relationshipTypeEnumId="PrtAgent"
@@ -78,9 +78,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_ANALYST" username="marketing.analyst"
             userFullName="Marketing Analyst" partyId="BOSS_MKT_ANALYST"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_ANALYST" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0378" userGroupId="BOSS_USERS" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0190" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0200" userGroupId="BOSS_MARKETING_ANALYST" userId="BOSS_MKT_ANALYST" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_READER" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_READER" firstName="Marketing" lastName="Reader"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_READER_ORG" relationshipTypeEnumId="PrtAgent"
@@ -88,9 +88,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_READER" username="marketing.reader"
             userFullName="Marketing Reader" partyId="BOSS_MKT_READER"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_READ" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0385" userGroupId="BOSS_USERS" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0197" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0208" userGroupId="BOSS_MARKETING_READ" userId="BOSS_MKT_READER" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_ADMIN" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_ADMIN" firstName="Marketing" lastName="Administrator"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_ADMIN_ORG" relationshipTypeEnumId="PrtAgent"
@@ -98,8 +98,8 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_ADMIN" username="marketing.admin"
             userFullName="Marketing Administrator" partyId="BOSS_MKT_ADMIN"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_ADMIN" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_ADMIN" userId="BOSS_MKT_ADMIN" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0377" userGroupId="BOSS_USERS" userId="BOSS_MKT_ADMIN" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0199" userGroupId="BOSS_MARKETING_ADMIN" userId="BOSS_MKT_ADMIN" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_AUTHOR2" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_AUTHOR2" firstName="Marketing" lastName="Author of Services"/>
     <mantle.party.PartyRelationship partyRelationshipId="BOSS_MKT_AUTHOR2_ORG" relationshipTypeEnumId="PrtAgent"
@@ -107,9 +107,9 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_AUTHOR2" username="marketing.author2"
             userFullName="Marketing Author of Services" partyId="BOSS_MKT_AUTHOR2"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_AUTHOR" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0382" userGroupId="BOSS_USERS" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0194" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0205" userGroupId="BOSS_MARKETING_AUTHOR" userId="BOSS_MKT_AUTHOR2" fromDate="2026-01-01 00:00:00"/>
     <!-- ===== end of Marketing P1 ===== -->
 
     <!-- ===== Marketing P2: campaigns and approvals (impl-marketing P2) ===== -->
@@ -125,9 +125,9 @@ along with this software (see the LICENSE.md file). If not, see
             statusId="MKTG_CAMP_INPROGRESS"
             costUomId="USD" budgetedCost="12000" estimatedCost="10000" actualCost="0" campaignRevision="1" createdByUserId="BOSS_MKT_AUTHOR"
             isActive="Y"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SPRING" partyId="ORG_ZIZI_RETAIL"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_01" marketingCampaignId="BOSS_MKT_CMP_SPRING" partyId="ORG_ZIZI_RETAIL"
             roleTypeId="MarketingOrganization" fromDate="2026-10-15 09:00:00"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SPRING" partyId="BOSS_MKT_AUTHOR"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_02" marketingCampaignId="BOSS_MKT_CMP_SPRING" partyId="BOSS_MKT_AUTHOR"
             roleTypeId="MarketingCampaignManager" fromDate="2026-10-15 09:00:00"/>
     <mantle.party.PartyRole partyId="BOSS_MKT_AUTHOR" roleTypeId="MarketingCampaignManager"/>
     <mantle.marketing.campaign.MarketingDecision marketingDecisionId="BOSS_MKT_DEC_SPRING_REQ" targetKindEnumId="MdtCampaign"
@@ -143,25 +143,25 @@ along with this software (see the LICENSE.md file). If not, see
             parentCampaignId="BOSS_MKT_CMP_SPRING" organizationPartyId="ORG_ZIZI_RETAIL" statusId="MKTG_CAMP_PLANNED"
             costUomId="USD" budgetedCost="2000" campaignRevision="1"
             createdByUserId="BOSS_MKT_AUTHOR"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SPRING_EVENT" partyId="ORG_ZIZI_RETAIL"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_03" marketingCampaignId="BOSS_MKT_CMP_SPRING_EVENT" partyId="ORG_ZIZI_RETAIL"
             roleTypeId="MarketingOrganization" fromDate="2026-10-25 09:00:00"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SPRING_EVENT" partyId="BOSS_MKT_AUTHOR"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_04" marketingCampaignId="BOSS_MKT_CMP_SPRING_EVENT" partyId="BOSS_MKT_AUTHOR"
             roleTypeId="MarketingCampaignManager" fromDate="2026-10-25 09:00:00"/>
     <mantle.marketing.campaign.MarketingCampaign marketingCampaignId="BOSS_MKT_CMP_HOLIDAY" campaignName="Holiday gift guide"
             campaignSummary="The holiday gift guide and its sends" organizationPartyId="ORG_ZIZI_RETAIL" statusId="MKTG_CAMP_PLANNED"
             costUomId="USD" budgetedCost="8000" campaignRevision="1"
             createdByUserId="BOSS_MKT_AUTHOR"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_HOLIDAY" partyId="ORG_ZIZI_RETAIL"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_05" marketingCampaignId="BOSS_MKT_CMP_HOLIDAY" partyId="ORG_ZIZI_RETAIL"
             roleTypeId="MarketingOrganization" fromDate="2026-11-05 09:00:00"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_HOLIDAY" partyId="BOSS_MKT_AUTHOR"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_06" marketingCampaignId="BOSS_MKT_CMP_HOLIDAY" partyId="BOSS_MKT_AUTHOR"
             roleTypeId="MarketingCampaignManager" fromDate="2026-11-05 09:00:00"/>
     <!-- Services' campaign, its own author's, for the isolation scenarios -->
     <mantle.marketing.campaign.MarketingCampaign marketingCampaignId="BOSS_MKT_CMP_SERVICES" campaignName="Service plan renewals"
             organizationPartyId="ORG_ZIZI_SERVICES" statusId="MKTG_CAMP_PLANNED"
             costUomId="USD" budgetedCost="3000" campaignRevision="1" createdByUserId="BOSS_MKT_AUTHOR2"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SERVICES" partyId="ORG_ZIZI_SERVICES"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_07" marketingCampaignId="BOSS_MKT_CMP_SERVICES" partyId="ORG_ZIZI_SERVICES"
             roleTypeId="MarketingOrganization" fromDate="2026-11-05 09:00:00"/>
-    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignId="BOSS_MKT_CMP_SERVICES" partyId="BOSS_MKT_AUTHOR2"
+    <mantle.marketing.campaign.MarketingCampaignParty marketingCampaignPartyId="BOSS_MCP_08" marketingCampaignId="BOSS_MKT_CMP_SERVICES" partyId="BOSS_MKT_AUTHOR2"
             roleTypeId="MarketingCampaignManager" fromDate="2026-11-05 09:00:00"/>
     <mantle.party.PartyRole partyId="BOSS_MKT_AUTHOR2" roleTypeId="MarketingCampaignManager"/>
     <!-- ===== end of Marketing P2 ===== -->
@@ -176,34 +176,34 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserAccount userId="BOSS_MKT_SALES" username="marketing.sales"
             userFullName="Marketing Salesperson" partyId="BOSS_MKT_SALES"
             currentPassword="16ac58bbfa332c1c55bd98b53e60720bfa90d394" passwordHashType="SHA" locale="en_US" currencyUomId="USD"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_USERS" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_SALES" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_SALES_REP" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
-    <moqui.security.UserGroupMember userGroupId="BOSS_MARKETING_AUDIENCE" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0386" userGroupId="BOSS_USERS" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0282" userGroupId="BOSS_SALES" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0299" userGroupId="BOSS_SALES_REP" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0198" userGroupId="BOSS_MARKETING" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="SEED_UGM_0203" userGroupId="BOSS_MARKETING_AUDIENCE" userId="BOSS_MKT_SALES" fromDate="2026-01-01 00:00:00"/>
     <!-- Retail's customers on its lists -->
     <mantle.party.Party partyId="BOSS_MKT_CON_MAYA" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_CON_MAYA" firstName="Maya" lastName="Lindqvist"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_MKT_CON_MAYA_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="maya.lindqvist@zizi-customers.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_MKT_CON_MAYA" contactMechId="BOSS_MKT_CON_MAYA_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_28a9fb3ee78a334d0686388d" partyId="BOSS_MKT_CON_MAYA" contactMechId="BOSS_MKT_CON_MAYA_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_CON_NOAH" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_CON_NOAH" firstName="Noah" lastName="Brandt"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_MKT_CON_NOAH_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="noah.brandt@zizi-customers.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_MKT_CON_NOAH" contactMechId="BOSS_MKT_CON_NOAH_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_451ee983697b1cf70d5af62e" partyId="BOSS_MKT_CON_NOAH" contactMechId="BOSS_MKT_CON_NOAH_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_CON_OLIVE" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_CON_OLIVE" firstName="Olive" lastName="Harper"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_MKT_CON_OLIVE_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="olive.harper@zizi-customers.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_MKT_CON_OLIVE" contactMechId="BOSS_MKT_CON_OLIVE_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_82971d66918dc387e95ffe8b" partyId="BOSS_MKT_CON_OLIVE" contactMechId="BOSS_MKT_CON_OLIVE_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
     <mantle.party.Party partyId="BOSS_MKT_CON_PETE" partyTypeEnumId="PtyPerson"/>
     <mantle.party.Person partyId="BOSS_MKT_CON_PETE" firstName="Pete" lastName="Okafor"/>
     <mantle.party.contact.ContactMech contactMechId="BOSS_MKT_CON_PETE_EM" contactMechTypeEnumId="CmtEmailAddress" infoString="pete.okafor@zizi-customers.example"/>
-    <mantle.party.contact.PartyContactMech partyId="BOSS_MKT_CON_PETE" contactMechId="BOSS_MKT_CON_PETE_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
+    <mantle.party.contact.PartyContactMech partyContactMechId="PCM_36fb37bf8513b14326049e34" partyId="BOSS_MKT_CON_PETE" contactMechId="BOSS_MKT_CON_PETE_EM" contactMechPurposeId="EmailPrimary" fromDate="2026-01-01 00:00:00"/>
     <!-- Retail's garden newsletter (confirmation required, offered publicly), its announcements and a single-use VIP list of the spring
         campaign; none subscribes its creator -->
     <mantle.marketing.contact.ContactList contactListId="BOSS_MKT_LIST_GARDEN" contactListName="Garden newsletter" contactListTypeEnumId="NEWSLETTER"
             contactMechTypeEnumId="CmtEmailAddress" ownerPartyId="ORG_ZIZI_RETAIL" marketingCampaignId="BOSS_MKT_CMP_SPRING"
             description="Planting guides and the season's arrivals, twice a month"/>
-    <mantle.marketing.contact.ContactListPolicy contactListId="BOSS_MKT_LIST_GARDEN" fromDate="2026-10-01 09:00:00" publicOffer="Y"
+    <mantle.marketing.contact.ContactListPolicy contactListPolicyId="BOSS_MKT_GARDEN_POLICY" contactListId="BOSS_MKT_LIST_GARDEN" fromDate="2026-10-01 09:00:00" publicOffer="Y"
             confirmationRequired="Y" purposeEnumId="PcpMarketingEmail" evidenceText="Yes, send me the garden newsletter twice a month"
             changedByUserId="BOSS_MKT_AUDIENCE"/>
     <mantle.marketing.contact.ContactList contactListId="BOSS_MKT_LIST_STORE" contactListName="Store announcements" contactListTypeEnumId="ANNOUNCEMENT"
@@ -212,7 +212,7 @@ along with this software (see the LICENSE.md file). If not, see
             contactMechTypeEnumId="CmtEmailAddress" ownerPartyId="ORG_ZIZI_RETAIL" marketingCampaignId="BOSS_MKT_CMP_SPRING" singleUse="Y"
             description="One invitation to the spring preview evening"/>
     <!-- Maya accepted with evidence; Noah pending his confirmation; Olive unsubscribed; Pete a legacy member with no evidence -->
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_MAYA" fromDate="2026-10-05 10:00:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_01" contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_MAYA" fromDate="2026-10-05 10:00:00"
             statusId="CLPT_ACCEPTED" preferredContactMechId="BOSS_MKT_CON_MAYA_EM" revision="2"/>
     <mantle.party.PartyConsent partyConsentId="BOSS_MKT_PC_MAYA" partyId="BOSS_MKT_CON_MAYA" contactMechId="BOSS_MKT_CON_MAYA_EM"
             contactListId="BOSS_MKT_LIST_GARDEN" purposeEnumId="PcpMarketingEmail" statusId="PconGranted" consentDate="2026-10-06 11:00:00"
@@ -222,13 +222,13 @@ along with this software (see the LICENSE.md file). If not, see
             sourceEnumId="PcsForm" evidenceDate="2026-10-04 15:00:00" evidenceText="Garden newsletter sign-up card at the Spring fair, confirmed by phone"
             statusEnumId="SrsAccepted" requestedDate="2026-10-06 11:00:00" requestedByUserId="BOSS_MKT_AUDIENCE" decidedDate="2026-10-06 11:00:00"
             partyConsentId="BOSS_MKT_PC_MAYA"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_NOAH" fromDate="2026-11-10 09:30:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_02" contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_NOAH" fromDate="2026-11-10 09:30:00"
             statusId="CLPT_PENDING" preferredContactMechId="BOSS_MKT_CON_NOAH_EM" revision="1"/>
     <mantle.marketing.contact.SubscriptionRequest subscriptionRequestId="BOSS_MKT_SR_NOAH" contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_NOAH"
             contactMechId="BOSS_MKT_CON_NOAH_EM" organizationPartyId="ORG_ZIZI_RETAIL" purposeEnumId="PcpMarketingEmail" requestKindEnumId="SrkStaff"
             sourceEnumId="PcsStaff" evidenceDate="2026-11-09 16:00:00" evidenceText="Asked at the till to get the newsletter"
             statusEnumId="SrsPending" requestedDate="2026-11-10 09:30:00" requestedByUserId="BOSS_MKT_AUDIENCE" decidedDate="2026-11-10 09:30:00"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_OLIVE" fromDate="2026-10-05 10:00:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_03" contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_OLIVE" fromDate="2026-10-05 10:00:00"
             statusId="CLPT_UNSUBSCRIBED" preferredContactMechId="BOSS_MKT_CON_OLIVE_EM" revision="2"/>
     <mantle.party.PartyConsent partyConsentId="BOSS_MKT_PC_OLIVE1" partyId="BOSS_MKT_CON_OLIVE" contactMechId="BOSS_MKT_CON_OLIVE_EM"
             contactListId="BOSS_MKT_LIST_GARDEN" purposeEnumId="PcpMarketingEmail" statusId="PconGranted" consentDate="2026-10-05 10:00:00"
@@ -236,9 +236,9 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.party.PartyConsent partyConsentId="BOSS_MKT_PC_OLIVE2" partyId="BOSS_MKT_CON_OLIVE" contactMechId="BOSS_MKT_CON_OLIVE_EM"
             contactListId="BOSS_MKT_LIST_GARDEN" purposeEnumId="PcpMarketingEmail" statusId="PconWithdrawn" consentDate="2026-11-02 08:00:00"
             sourceEnumId="PcsEmailLink" evidenceText="Unsubscribe link of the October newsletter"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_PETE" fromDate="2024-03-01 00:00:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_04" contactListId="BOSS_MKT_LIST_GARDEN" partyId="BOSS_MKT_CON_PETE" fromDate="2024-03-01 00:00:00"
             statusId="CLPT_ACCEPTED" preferredContactMechId="BOSS_MKT_CON_PETE_EM" revision="0"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_MAYA" fromDate="2025-06-01 00:00:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_05" contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_MAYA" fromDate="2025-06-01 00:00:00"
             statusId="CLPT_ACCEPTED" preferredContactMechId="BOSS_MKT_CON_MAYA_EM" revision="0"/>
     <!-- two suppressions: a hard bounce for every organization (a delivery status report) and Olive's complaint, Retail's -->
     <mantle.party.MessageSuppression suppressionId="BOSS_MKT_SUP_BOUNCE" channelEnumId="MdcEmail" destinationKey="old.address@zizi-customers.example"
@@ -266,14 +266,14 @@ along with this software (see the LICENSE.md file). If not, see
             sourceEnumId="PcsForm" evidenceDate="2026-11-08 14:00:00" evidenceText="Fall fair sign-up sheet: store news by email"
             sourceRecordId="BOSS_MKT_IMP_FAIR:1" statusEnumId="SrsPending" requestedDate="2026-11-12 10:05:00" requestedByUserId="BOSS_MKT_AUDIENCE"
             decidedDate="2026-11-12 10:05:00"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_NOAH" fromDate="2026-11-12 10:05:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_06" contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_NOAH" fromDate="2026-11-12 10:05:00"
             statusId="CLPT_PENDING" preferredContactMechId="BOSS_MKT_CON_NOAH_EM" revision="1"/>
     <mantle.marketing.contact.SubscriptionRequest subscriptionRequestId="BOSS_MKT_SR_FAIR2" contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_OLIVE"
             contactMechId="BOSS_MKT_CON_OLIVE_EM" organizationPartyId="ORG_ZIZI_RETAIL" purposeEnumId="PcpMarketingEmail" requestKindEnumId="SrkImport"
             sourceEnumId="PcsForm" evidenceDate="2026-11-08 14:00:00" evidenceText="Fall fair sign-up sheet: store news by email"
             sourceRecordId="BOSS_MKT_IMP_FAIR:2" statusEnumId="SrsPending" requestedDate="2026-11-12 10:05:00" requestedByUserId="BOSS_MKT_AUDIENCE"
             decidedDate="2026-11-12 10:05:00"/>
-    <mantle.marketing.contact.ContactListParty contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_OLIVE" fromDate="2026-11-12 10:05:00"
+    <mantle.marketing.contact.ContactListParty contactListPartyId="BOSS_CLP_07" contactListId="BOSS_MKT_LIST_STORE" partyId="BOSS_MKT_CON_OLIVE" fromDate="2026-11-12 10:05:00"
             statusId="CLPT_PENDING" preferredContactMechId="BOSS_MKT_CON_OLIVE_EM" revision="1"/>
     <mantle.marketing.contact.AudienceImportItem audienceImportId="BOSS_MKT_IMP_FAIR" rowNumber="1" proposedAction="match" matchedPartyId="BOSS_MKT_CON_NOAH"
             matchReason="email" addressMasked="n***@zizi-customers.example" contactName="Noah Brandt" outcome="pending" partyId="BOSS_MKT_CON_NOAH"
@@ -294,17 +294,17 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.marketing.segment.MarketSegment marketSegmentId="BOSS_MKT_SEG_GARDEN" marketSegmentTypeEnumId="MARKET_SEGMENT"
             segmentName="Garden newsletter readers" description="Readers of the garden newsletter, for the spring launch" segmentKindEnumId="MskRule"
             ownerPartyId="ORG_ZIZI_RETAIL" createdByUserId="BOSS_MKT_AUDIENCE" definitionRevision="2"/>
-    <mantle.marketing.segment.MarketSegmentFilter marketSegmentId="BOSS_MKT_SEG_GARDEN" fromDate="2026-11-01 09:00:00"
+    <mantle.marketing.segment.MarketSegmentFilter marketSegmentFilterId="BOSS_MKT_GARDEN_FILTER" marketSegmentId="BOSS_MKT_SEG_GARDEN" fromDate="2026-11-01 09:00:00"
             filterJson="{&quot;match&quot;:&quot;all&quot;,&quot;conditions&quot;:[{&quot;source&quot;:&quot;engagement&quot;,&quot;field&quot;:&quot;subscribedList&quot;,&quot;operator&quot;:&quot;includes&quot;,&quot;value&quot;:[&quot;BOSS_MKT_LIST_GARDEN&quot;]}]}"
             changedByUserId="BOSS_MKT_AUDIENCE"/>
-    <mantle.marketing.segment.MarketSegmentParty marketSegmentId="BOSS_MKT_SEG_GARDEN" partyId="BOSS_MKT_CON_NOAH" roleTypeId="_NA_"
+    <mantle.marketing.segment.MarketSegmentParty marketSegmentPartyId="BOSS_MKT_SEG_NOAH" marketSegmentId="BOSS_MKT_SEG_GARDEN" partyId="BOSS_MKT_CON_NOAH" roleTypeId="_NA_"
             fromDate="2026-11-10 09:30:00" memberKindEnumId="MspInclude" comments="Asked at the till; his request is pending"/>
     <mantle.marketing.segment.MarketSegment marketSegmentId="BOSS_MKT_SEG_VIP" marketSegmentTypeEnumId="MARKET_SEGMENT"
             segmentName="Spring preview guests" description="Chosen by hand for the spring preview evening" segmentKindEnumId="MskExplicit"
             ownerPartyId="ORG_ZIZI_RETAIL" createdByUserId="BOSS_MKT_AUDIENCE" definitionRevision="1"/>
-    <mantle.marketing.segment.MarketSegmentParty marketSegmentId="BOSS_MKT_SEG_VIP" partyId="BOSS_MKT_CON_MAYA" roleTypeId="_NA_"
+    <mantle.marketing.segment.MarketSegmentParty marketSegmentPartyId="BOSS_MKT_SEG_MAYA" marketSegmentId="BOSS_MKT_SEG_VIP" partyId="BOSS_MKT_CON_MAYA" roleTypeId="_NA_"
             fromDate="2026-11-05 10:00:00" memberKindEnumId="MspInclude"/>
-    <mantle.marketing.segment.MarketSegmentParty marketSegmentId="BOSS_MKT_SEG_VIP" partyId="BOSS_MKT_CON_OLIVE" roleTypeId="_NA_"
+    <mantle.marketing.segment.MarketSegmentParty marketSegmentPartyId="BOSS_MKT_SEG_OLIVE" marketSegmentId="BOSS_MKT_SEG_VIP" partyId="BOSS_MKT_CON_OLIVE" roleTypeId="_NA_"
             fromDate="2026-11-05 10:00:00" memberKindEnumId="MspExclude" comments="Complained about the October newsletter"/>
     <!-- ===== end of Marketing P5 ===== -->
 
@@ -368,7 +368,7 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2026-10-01 09:00:00" createdByUserId="BOSS_MKT_ADMIN"/>
     <mantle.public.PublicSiteApp siteId="ZIZI_SHOP" appMountId="marketing" app="marketing" pathPrefix="/marketing" enabled="Y"
             targetId="ORG_ZIZI_RETAIL"/>
-    <mantle.marketing.contact.ContactListPolicy contactListId="BOSS_MKT_LIST_GARDEN" fromDate="2026-10-01 09:00:00" publicOffer="Y"
+    <mantle.marketing.contact.ContactListPolicy contactListPolicyId="BOSS_MKT_GARDEN_POLICY" contactListId="BOSS_MKT_LIST_GARDEN" fromDate="2026-10-01 09:00:00" publicOffer="Y"
             publicSiteId="ZIZI_SHOP" offerFromDate="2026-10-01 09:00:00" confirmEmailTemplateId="MT_BOSS_MKT_TPL_CONFIRM"/>
     <!-- ===== end of Marketing P7 ===== -->
 
@@ -570,7 +570,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbForm formId="BOSS_MKT_FORM_VISIT" purposeEnumId="DbfpSurvey" isDated="Y" ownerPartyId="ORG_ZIZI_RETAIL"
             description="Garden centre visit" comments="How a visit to the garden centre went"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_VISIT" fieldName="rating" title="How was your visit?" fieldTypeEnumId="DBFFT_radio"
-            isRequired="Y" audienceEnumId="CfaCustomer" layoutSequenceNum="10" fromDate="2026-10-10 09:00:00"/>
+            isRequired="Y" audienceEnumId="RecExternal" layoutSequenceNum="10" fromDate="2026-10-10 09:00:00"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_MKT_FORM_VISIT" fieldName="rating" sequenceNum="1" keyValue="good" text="Good"
             scoreValue="2" fromDate="2026-10-10 09:00:00" thruDate="2026-11-05 09:00:00"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_MKT_FORM_VISIT" fieldName="rating" sequenceNum="2" keyValue="fair" text="Fair"
@@ -580,16 +580,16 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbFormFieldOption formId="BOSS_MKT_FORM_VISIT" fieldName="rating" sequenceNum="4" keyValue="good" text="Very good"
             scoreValue="2" fromDate="2026-11-05 09:00:00"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_VISIT" fieldName="comment" title="Anything we could do better?"
-            fieldTypeEnumId="DBFFT_text-area" isRequired="N" audienceEnumId="CfaCustomer" layoutSequenceNum="20" fromDate="2026-10-10 09:00:00"/>
+            fieldTypeEnumId="DBFFT_text-area" isRequired="N" audienceEnumId="RecExternal" layoutSequenceNum="20" fromDate="2026-10-10 09:00:00"/>
     <mantle.party.FormPublication publicationId="BOSS_MKT_PUB_VISIT" formId="BOSS_MKT_FORM_VISIT" purposeEnumId="FppSurvey"
-            organizationPartyId="ORG_ZIZI_RETAIL" contextEntityName="mantle.marketing.campaign.MarketingCampaign" contextId="BOSS_MKT_CMP_SPRING"
+            organizationPartyId="ORG_ZIZI_RETAIL" contextRecordEntityName="mantle.marketing.campaign.MarketingCampaign" contextRecordId="BOSS_MKT_CMP_SPRING"
             siteId="ZIZI_SHOP" accessEnumId="FpaAnonymous" repeatEnumId="FprMany" description="Visit survey on the shop"
             titleText="How was your visit?" introText="Two questions about your last visit to the garden centre."
             completionMessage="Thank you: your answer helps us plan the spring." subscriptionListId="BOSS_MKT_LIST_GARDEN"
             fromDate="2026-10-10 09:00:00" publishedDate="2026-10-10 09:00:00" publishedByUserId="BOSS_MKT_AUTHOR"
             createdDate="2026-10-10 08:30:00" createdByUserId="BOSS_MKT_AUTHOR"/>
     <mantle.party.FormPublication publicationId="BOSS_MKT_PUB_VISIT_INVITED" formId="BOSS_MKT_FORM_VISIT" purposeEnumId="FppSurvey"
-            organizationPartyId="ORG_ZIZI_RETAIL" contextEntityName="mantle.marketing.campaign.MarketingCampaign" contextId="BOSS_MKT_CMP_SPRING"
+            organizationPartyId="ORG_ZIZI_RETAIL" contextRecordEntityName="mantle.marketing.campaign.MarketingCampaign" contextRecordId="BOSS_MKT_CMP_SPRING"
             siteId="ZIZI_SHOP" accessEnumId="FpaInvited" repeatEnumId="FprOnce" description="Visit survey for newsletter readers"
             titleText="How was your visit?" completionMessage="Thank you for answering." fromDate="2026-11-05 09:00:00"
             publishedDate="2026-11-05 09:00:00" publishedByUserId="BOSS_MKT_AUTHOR" createdDate="2026-11-05 08:30:00"
@@ -641,19 +641,19 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.screen.form.DbForm formId="BOSS_MKT_FORM_QUOTE" purposeEnumId="DbfpLead" isDated="Y" ownerPartyId="ORG_ZIZI_RETAIL"
             description="Garden plan request" comments="Ask the garden centre for a planting or design plan"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_QUOTE" fieldName="fullName" title="Your name" fieldTypeEnumId="DBFFT_text-line"
-            isRequired="Y" audienceEnumId="CfaCustomer" layoutSequenceNum="10" fromDate="2026-11-01 09:00:00"/>
+            isRequired="Y" audienceEnumId="RecExternal" layoutSequenceNum="10" fromDate="2026-11-01 09:00:00"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_QUOTE" fieldName="company" title="Company" fieldTypeEnumId="DBFFT_text-line"
-            isRequired="N" audienceEnumId="CfaCustomer" layoutSequenceNum="20" fromDate="2026-11-01 09:00:00"/>
+            isRequired="N" audienceEnumId="RecExternal" layoutSequenceNum="20" fromDate="2026-11-01 09:00:00"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_QUOTE" fieldName="email" title="Email" fieldTypeEnumId="DBFFT_text-line"
-            isRequired="Y" audienceEnumId="CfaCustomer" layoutSequenceNum="30" fromDate="2026-11-01 09:00:00"/>
+            isRequired="Y" audienceEnumId="RecExternal" layoutSequenceNum="30" fromDate="2026-11-01 09:00:00"/>
     <moqui.screen.form.DbFormField formId="BOSS_MKT_FORM_QUOTE" fieldName="wish" title="What would you like?" fieldTypeEnumId="DBFFT_radio"
-            isRequired="Y" audienceEnumId="CfaCustomer" layoutSequenceNum="40" fromDate="2026-11-01 09:00:00"/>
+            isRequired="Y" audienceEnumId="RecExternal" layoutSequenceNum="40" fromDate="2026-11-01 09:00:00"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_MKT_FORM_QUOTE" fieldName="wish" sequenceNum="1" keyValue="planting" text="A planting plan"
             fromDate="2026-11-01 09:00:00"/>
     <moqui.screen.form.DbFormFieldOption formId="BOSS_MKT_FORM_QUOTE" fieldName="wish" sequenceNum="2" keyValue="design" text="A garden design"
             fromDate="2026-11-01 09:00:00"/>
     <mantle.party.FormPublication publicationId="BOSS_MKT_PUB_QUOTE" formId="BOSS_MKT_FORM_QUOTE" purposeEnumId="FppLead"
-            organizationPartyId="ORG_ZIZI_RETAIL" contextEntityName="mantle.marketing.campaign.MarketingCampaign" contextId="BOSS_MKT_CMP_SPRING"
+            organizationPartyId="ORG_ZIZI_RETAIL" contextRecordEntityName="mantle.marketing.campaign.MarketingCampaign" contextRecordId="BOSS_MKT_CMP_SPRING"
             siteId="ZIZI_SHOP" accessEnumId="FpaAnonymous" repeatEnumId="FprMany" description="Garden plan request on the shop"
             titleText="Ask for a garden plan" introText="Tell us what you have in mind and a garden adviser will be in touch."
             completionMessage="Thank you: a garden adviser will contact you." fromDate="2026-11-02 09:00:00" publishedDate="2026-11-02 09:00:00"
@@ -752,8 +752,8 @@ along with this software (see the LICENSE.md file). If not, see
             priceTypeEnumId="PptCurrent" fromDate="2026-11-01 00:00:00" minQuantity="1" price="45.00" priceUomId="USD"/>
     <mantle.product.ProductPrice productPriceId="BOSS_MKT_TICKET_MEMBER_P" productId="BOSS_MKT_TICKET_MEMBER" pricePurposeEnumId="PppPurchase"
             priceTypeEnumId="PptCurrent" fromDate="2026-11-01 00:00:00" minQuantity="1" price="30.00" priceUomId="USD"/>
-    <mantle.work.effort.WorkEffortProduct workEffortId="BOSS_MKT_EV_WORKSHOP" productId="BOSS_MKT_TICKET_STD" fromDate="2026-11-01 10:00:00" typeEnumId="WeptSales"/>
-    <mantle.work.effort.WorkEffortProduct workEffortId="BOSS_MKT_EV_WORKSHOP" productId="BOSS_MKT_TICKET_MEMBER" fromDate="2026-11-01 10:00:00" typeEnumId="WeptSales"/>
+    <mantle.work.effort.WorkEffortProduct workEffortId="BOSS_MKT_EV_WORKSHOP" productId="BOSS_MKT_TICKET_STD" workEffortProductId="BOSS_80_WEP_1" fromDate="2026-11-01 10:00:00" typeEnumId="WeptSales"/>
+    <mantle.work.effort.WorkEffortProduct workEffortId="BOSS_MKT_EV_WORKSHOP" productId="BOSS_MKT_TICKET_MEMBER" workEffortProductId="BOSS_80_WEP_2" fromDate="2026-11-01 10:00:00" typeEnumId="WeptSales"/>
     <mantle.work.registration.EventRegistrationPolicy registrationPolicyId="BOSS_MKT_OFFER_WEBINAR" workEffortId="BOSS_MKT_EV_WEBINAR"
             occurrenceStart="2099-01-28 18:00:00" occurrenceEnd="2099-01-28 19:00:00" organizationPartyId="ORG_ZIZI_RETAIL" statusId="ErpPublished"
             publicTitle="Spring planting webinar" publicDescription="An hour on what to plant this spring, with time for your questions."
@@ -799,12 +799,13 @@ along with this software (see the LICENSE.md file). If not, see
         store's warehouse gets Retail's Orem address as its shipping origin, where an order with no destination (a Shop order of
         downloads only) is taxed, rather than refused for want of an address. Orders loaded as data keep their totals; orders placed
         from now on are taxed. -->
-    <mantle.other.tax.TaxAuthorityParty taxAuthorityId="BOSS_SAL_TAX_UT" partyId="ORG_ZIZI_RETAIL" fromDate="2026-01-01 00:00:00"
+    <mantle.other.tax.TaxAuthorityParty taxAuthorityPartyId="BOSS_SAL_TAX_RETAIL" taxAuthorityId="BOSS_SAL_TAX_UT" partyId="ORG_ZIZI_RETAIL" fromDate="2026-01-01 00:00:00"
             isNexus="Y" partyTaxId="UT-RETAIL-DEMO"/>
     <mantle.other.tax.TaxAuthorityRate taxAuthorityRateId="BOSS_MKT_TAX_UT_RETAIL" taxAuthorityId="BOSS_SAL_TAX_UT"
             rateTypeEnumId="TarSalesTax" organizationPartyId="ORG_ZIZI_RETAIL" taxPercentage="6.1" taxShipping="Y"
             fromDate="2026-01-01 00:00:00" description="Utah combined sales tax"/>
-    <mantle.facility.FacilityContactMech facilityId="ZIRET_WH" contactMechId="ORG_ZIZI_RTL_SA" contactMechPurposeId="PostalShippingOrigin"
+    <mantle.facility.FacilityContactMech facilityContactMechId="ZIRET_WH_ORIGIN" facilityId="ZIRET_WH"
+            contactMechId="ORG_ZIZI_RTL_SA" contactMechPurposeId="PostalShippingOrigin"
             fromDate="2026-01-01 00:00:00"/>
     <!-- ===== end of Marketing follow-up 1 ===== -->
 </entity-facade-xml>

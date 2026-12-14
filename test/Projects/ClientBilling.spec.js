@@ -303,6 +303,30 @@ spec({
     }
 })
 
+feature("a project client can read the shared invoice and payment but has no access to either book or bank leg", {
+    when() {
+        const read = () => {
+            const invoices = name => ec.entity.find("mantle.account.invoice." + name).condition("invoiceId", INV.sent).count()
+            const payments = name => ec.entity.find("mantle.account.payment." + name).condition("paymentId", "CBT_PAY").count()
+            return {
+                invoice: invoices("Invoice"), payment: payments("Payment"),
+                ar: invoices("InvoiceOrganization"), receipts: payments("PaymentOrganization"), legs: payments("PaymentLeg"),
+                invoiceList: invoices("InvoiceOrgFindView"), paymentList: payments("PaymentOrgFindView")
+            }
+        }
+        return {staff: sys(read), client: as(SHELDON, () => {
+            service("mantle.work.ProjectServices.setup#ClientProjectInfo")
+            return ec.artifactExecution.runAsUser("component://mr-boss/screen/Projects.xml", read)
+        })}
+    },
+    then({staff, client}) {
+        staff.ar > 0 && staff.receipts > 0 && staff.legs > 0
+        client.invoice == 1 && client.payment == 1
+        client.ar == 0 && client.receipts == 0 && client.legs == 0
+        client.invoiceList == 0 && client.paymentList == 0
+    }
+})
+
 feature(
     "a client's Billing: the menu has Invoices only, Billing opens on Invoices, Unbilled, Rates and OrderDetail are refused",
     {
@@ -603,7 +627,7 @@ feature("a status update posted for the client is emailed to Acme's contact only
                     healthEnumId: "WehOnTrack",
                     percentComplete: "40",
                     body: "Sign-in is back on track: the test accounts came.",
-                    clientVisible: "Y"
+                    audienceEnumId: "RecExternal"
                 },
                 "post"
             )
@@ -617,7 +641,7 @@ feature("a status update posted for the client is emailed to Acme's contact only
                     workEffortId: "ACME",
                     healthEnumId: "WehAtRisk",
                     body: "ZQX-INTERNAL-NOTE: the margin is thin.",
-                    clientVisible: "N"
+                    audienceEnumId: "RecInternal"
                 },
                 "post"
             )

@@ -85,9 +85,8 @@ function rfqsInScope(userScope, p = {}) {
         buyers = [String(p.organizationPartyId)]
     }
     const factory = ec.entity.conditionFactory
-    let query = find("mantle.request.RequestAndParty", {requestTypeEnumId: rfqType, roleTypeId: "OrgInternal"})
-        .condition("partyId", "in", buyers.length ? buyers : ["_NA_"])
-        .condition("thruDate", "is-null", null)
+    let query = find("mantle.request.Request", {requestTypeEnumId: rfqType})
+        .condition("organizationPartyId", "in", buyers.length ? buyers : ["_NA_"])
         .orderBy("-requestDate")
         .limit(readLimit + 1)
     if (!blank(p.statusId)) query = query.condition("statusId", String(p.statusId))
@@ -172,7 +171,7 @@ function findRfqs(p) {
     let list = found.slice(0, readLimit)
     const horizon = now() + dayMs
     if (definition.due) list = list.filter(row => row.responseRequiredDate && ms(row.responseRequiredDate) <= horizon)
-    const names = lib.partyNames(list.map(row => row.partyId))
+    const names = lib.partyNames(list.map(row => row.organizationPartyId))
     const rowsOut = []
     for (const row of list) {
         const revision = sourcing.revisionOf(row.requestId)
@@ -183,7 +182,7 @@ function findRfqs(p) {
         rowsOut.push({
             requestId: row.requestId,
             requestName: row.requestName || row.requestId,
-            organizationName: names[row.partyId] || row.partyId,
+            organizationName: names[row.organizationPartyId] || row.organizationPartyId,
             statusId: row.statusId,
             statusText: rfqText(row.statusId),
             statusColor: requestColors[row.statusId] || "grey-8",
@@ -238,10 +237,11 @@ function rfqDetail(p) {
     const invitations = invitationRows(rfq.requestId, revision, can)
     const closed = ["ReqCompleted", "ReqCancelled"].includes(request.statusId)
     const facility = request.facilityId ? one("mantle.facility.Facility", {facilityId: request.facilityId}) : null
-    const published = rows("mantle.request.RequestContent", {requestId: rfq.requestId, contentTypeEnumId: "RqCntRfqPublished"})
+    const published = Array.from(ec.resource.script("component://mr-mantle/service/mantle/record/RecordContent.js")
+        .find("mantle.request.Request", rfq.requestId).condition("contentTypeEnumId", "RqCntRfqPublished").list())
         .sort((a, b) => ms(b.contentDate) - ms(a.contentDate))
         .map(row => ({
-            requestContentId: row.requestContentId,
+            requestContentId: row.recordContentId,
             dateText: dateText(row.contentDate),
             description: row.description || ""
         }))

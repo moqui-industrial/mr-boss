@@ -1070,12 +1070,14 @@ along with this software (see the LICENSE.md file). If not, see
                 code.mergeRequestList.sort((left, right) => left.sortKey - right.sortKey || String(left.repositoryId).localeCompare(String(right.repositoryId)))
             })
             part('the tags', () => {
+                const {ms} = ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js')
+                const now = ms(ec.user.nowTimestamp)
                 for (const link of Array.from(ec.entity.find('mantle.work.effort.WorkEffortGitRef').condition('workEffortId', workEffortId).condition('refType', 'tag')
-                        .orderBy('-linkedDate').list())) {
+                        .condition('linkedDate', 'less-equals', ec.user.nowTimestamp).orderBy('-linkedDate').list())) {
                     if (!accessOf(link.repositoryId)) continue
                     const source = link.linkSourceEnumId ? ec.entity.find('moqui.basic.Enumeration').condition('enumId', link.linkSourceEnumId).useCache(true).one()?.description || '' : ''
                     code.tagList.push({repositoryId: link.repositoryId, refName: link.refName, tagName: String(link.refName).replace(/^refs\/tags\//, ''),
-                        commitShort: link.objectId ? String(link.objectId).substring(0, 8) : '', commitId: link.objectId || '', ended: link.thruDate != null,
+                        commitShort: link.objectId ? String(link.objectId).substring(0, 8) : '', commitId: link.objectId || '', ended: link.thruDate != null && ms(link.thruDate) <= now,
                         sourceText: source, linkedText: fmt(link.linkedDate),
                         commitUrl: link.objectId ? '/qapps/Projects/Code/CommitDetail?repositoryId=' + encodeURIComponent(link.repositoryId) + '&commitId=' + encodeURIComponent(link.objectId) : '',
                         repositoryUrl: '/qapps/Projects/Code/RepositoryDetail/Tags?repositoryId=' + encodeURIComponent(link.repositoryId)})
@@ -1314,11 +1316,11 @@ along with this software (see the LICENSE.md file). If not, see
             // the holidays of the organizations of the projects drawn (WepHoliday days), a year back and two ahead
             const holidays = (projectIds) => {
                 const owners = Array.from(new Set(Array.from(ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', 'in', projectIds.concat(['_NA_']))
-                        .selectField('workEffortId,ownerPartyId').list()).map((row) => row.ownerPartyId).filter((id) => id)))
+                        .selectField('workEffortId,organizationPartyId').list()).map((row) => row.organizationPartyId).filter((id) => id)))
                 if (!owners.length) return []
                 const from = ec.l10n.parseDate(String(Number(todayText.substring(0, 4)) - 1) + todayText.substring(4), 'yyyy-MM-dd')
                 const thru = ec.l10n.parseDate(String(Number(todayText.substring(0, 4)) + 2) + todayText.substring(4), 'yyyy-MM-dd')
-                return Array.from(ec.entity.find('mantle.work.effort.WorkEffort').condition('purposeEnumId', 'WepHoliday').condition('ownerPartyId', 'in', owners)
+                return Array.from(ec.entity.find('mantle.work.effort.WorkEffort').condition('purposeEnumId', 'WepHoliday').condition('organizationPartyId', 'in', owners)
                         .condition('allDayStart', 'greater-equals', from).condition('allDayStart', 'less-equals', thru).selectField('allDayStart,workEffortName').list())
                         // a date field reaches a script as the epoch millis of its UTC midnight (impl-projects.md F79)
                         .map((row) => ({day: new Date(toMillis(row.allDayStart)).toISOString().slice(0, 10), name: row.workEffortName || L('Holiday')}))

@@ -999,7 +999,7 @@ function customerStatistics(p) {
     const fromMs = nowMs - days * dayMs
     const ofCustomer = Array.from(
         find(CASE_PARTY, {roleTypeId: "Customer", partyId: p.customerPartyId})
-            .condition("thruDate", null)
+            .conditionDate("fromDate", "thruDate", null)
             .selectField("requestId")
             .selectField("statusId")
             .limit(readCap)
@@ -1007,9 +1007,9 @@ function customerStatistics(p) {
     )
     const ours = new Set()
     for (const part of chunks(unique(ofCustomer.map(row => row.requestId))))
-        for (const row of find(CASE_PARTY, {roleTypeId: "OrgInternal"})
-            .condition("requestId", "in", part)
-            .condition("partyId", "in", scope.organizationPartyIds)
+            for (const row of find("mantle.request.Request")
+                .condition("requestId", "in", part)
+                .condition("organizationPartyId", "in", scope.organizationPartyIds)
             .selectField("requestId")
             .list())
             ours.add(row.requestId)

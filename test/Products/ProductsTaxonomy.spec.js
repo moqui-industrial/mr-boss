@@ -75,7 +75,7 @@ feature(
                     productCategoryId: selected.productCategoryId,
                     occurrenceId: selected.occurrenceId,
                     originalParentProductCategoryId: selected.originalParentProductCategoryId,
-                    fromDate: selected.fromDate,
+                    productCategoryRollupId: selected.productCategoryRollupId,
                     parentProductCategoryId: "P3_C"
                 })
                 const after = call(CAT + "get#CategoryDetail", {productCategoryId: "P3_CHILD"}).detail
@@ -351,7 +351,7 @@ feature("a keyboard sibling move creates an ordering gap without changing a seco
                 productCategoryId: selected.productCategoryId,
                 occurrenceId: selected.occurrenceId,
                 originalParentProductCategoryId: "P3_ORDER_PARENT",
-                fromDate: selected.fromDate,
+                productCategoryRollupId: selected.productCategoryRollupId,
                 parentOccurrenceId: root.occurrenceId,
                 previousSiblingId: previous.occurrenceId
             })
@@ -386,5 +386,60 @@ feature("Features offers the feature groups and the interactions beside the feat
     },
     then({tabs}) {
         tabs == ["List", "FeatureGroups", "FeatureInteractions"]
+    }
+})
+
+feature("a feature group editor changes the selected period without creating a second link", {
+    when() {
+        return as("catalog.edit", () => {
+            const productFeatureId = "P3_LINK_VALUE", productFeatureGroupId = "P3_LINK_GROUP"
+            newFeature(productFeatureId)
+            call(F + "store#FeatureGroup", {
+                productFeatureGroupId, description: "Values", ownerPartyId: "ORG_ZIZI_SERVICES", createOnly: true
+            })
+            const p = {rowKind: "groupFeature", productFeatureId, productFeatureGroupId}
+            const name = F + "store#FeatureRow"
+            const made = call(name, {...p, fromDate: time - 5000})
+            const updated = call(name, {...p, productFeatureGroupApplId: made.productFeatureGroupApplId, fromDate: time - 1000})
+            const detail = call(F + "get#FeatureGroupDetail", {productFeatureGroupId}).detail
+            return {made, updated, rows: detail.features}
+        })
+    },
+    then({made, updated, rows}) {
+        rows.length == 1
+        made.productFeatureGroupApplId && made.productFeatureGroupApplId == updated.productFeatureGroupApplId
+        rows[0].productFeatureGroupApplId == made.productFeatureGroupApplId
+        Number(rows[0].fromDate) == time - 1000
+    }
+})
+
+feature("the product and feature editors share an application ID across a date correction", {
+    when() {
+        return as("catalog.edit", () => {
+            const productId = "BOSS_PRD_OWN"
+            const productFeatureId = "P3_APPLICATION"
+            newFeature(productFeatureId)
+            const p = {productId, productFeatureId, rowKind: "featureProduct"}
+            const screens = ec.screen.makeTest().rootScreen("component://mr-boss/screen/Products.xml")
+            const missing = screens.render("Products/Product360/Features/updateApplication", p, "post")
+            ec.message.clearErrors()
+            const blank = screens.render("Features/FeatureDetail/Products/updateApplication", {...p, productFeatureApplId: ""}, "post")
+            ec.message.clearErrors()
+            const {productFeatureApplId} = call(F + "store#FeatureRow", {...p, fromDate: time - 500})
+            const edited = call(C + "store#CatalogRow", {kind: "feature", ...p, operation: "update", productFeatureApplId, fromDate: time - 100})
+            const detail = call(C + "get#ProductDetail", {productId}).detail
+            const ended = call(F + "store#FeatureRow", {...p, productFeatureApplId, operation: "expire"})
+            return {missing, blank, productFeatureApplId, edited, ended, rows: detail.featureRows.filter(r => r.productFeatureId === productFeatureId)}
+        })
+    },
+    then(r) {
+        r.missing.errorMessages.join(" ").includes("RECORD_UNAVAILABLE")
+        r.blank.errorMessages.join(" ").includes("RECORD_UNAVAILABLE")
+        r.productFeatureApplId != null
+        r.edited.productFeatureApplId === r.productFeatureApplId
+        r.ended.productFeatureApplId === r.productFeatureApplId
+        r.rows.length === 1
+        r.rows[0].productFeatureApplId === r.productFeatureApplId
+        Number(r.rows[0].fromDate) === time - 100
     }
 })

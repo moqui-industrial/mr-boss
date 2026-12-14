@@ -63,7 +63,11 @@ spec({
         sys(() => {
             for (const link of ec.entity.find("mantle.work.effort.WorkEffortInvoice").condition("workEffortId", PROJECT).list()) {
                 const invoice = ec.entity.find("mantle.account.invoice.Invoice").condition("invoiceId", link.invoiceId).one()
-                if (invoice && invoice.statusId !== "InvoiceCancelled") call("update#mantle.account.invoice.Invoice", { invoiceId: invoice.invoiceId, statusId: "InvoiceCancelled" })
+                if (invoice && invoice.statusId !== "InvoiceCancelled") call("update#mantle.account.invoice.Invoice", {
+                    invoiceId: invoice.invoiceId,
+                    lastUpdatedStamp: invoice.lastUpdatedStamp,
+                    statusId: "InvoiceCancelled"
+                })
             }
             for (const rate of ec.entity.find("mantle.humanres.rate.RateAmount").condition("workEffortId", PROJECT).list()) { rate.thruDate = rate.fromDate; rate.update() }
             // the SEC-BOS-101 feature's rates of no project: the shared, the other organization's and the one joe added
@@ -143,8 +147,8 @@ feature("the invoice dialog refuses nothing selected, and a project with no clie
         made.now = NOW
         ec.user.setEffectiveTime(NOW)
         sys(() => {
-            call("mantle.work.ProjectServices.create#Project", { workEffortId: PROJECT, workEffortName: "Billing settings walk", visibilityEnumId: "WevWorkGroup" })
-            call("update#mantle.work.effort.WorkEffort", { workEffortId: PROJECT, statusId: "WeInProgress", ownerPartyId: "ORG_ZIZI_SERVICES" })
+            call("mantle.work.ProjectServices.create#Project", { workEffortId: PROJECT, workEffortName: "Billing settings walk", ownerPartyId: "ORG_ZIZI_SERVICES", visibilityEnumId: "WevWorkGroup" })
+            call("update#mantle.work.effort.WorkEffort", { workEffortId: PROJECT, statusId: "WeInProgress" })
             for (const [partyId, roleTypeId] of [["EX_JOHN_DOE", "ProjectManager"], ["ORG_ZIZI_JD", "Programmer"], ["ORG_ZIZI_SERVICES", "Vendor"]])
                 call("create#mantle.work.effort.WorkEffortParty", { workEffortId: PROJECT, partyId, roleTypeId, fromDate: "2027-01-01 00:00:00", statusId: "WeptAssigned" })
             call("mantle.humanres.RateServices.create#RateAmount", { workEffortId: PROJECT, ratePurposeEnumId: "RaprClient", rateTypeEnumId: "RatpStandard", rateAmount: 120,
@@ -365,8 +369,9 @@ feature("a narrow project billing editor sends only a linked visible invoice wit
             const issued = sys(() =>
                 Array.from(
                     ec.entity
-                        .find("mantle.account.invoice.InvoiceContent")
-                        .condition("invoiceId", invoiceId)
+                        .find("mantle.record.RecordContent")
+                        .condition("recordEntityName", "mantle.account.invoice.Invoice")
+                        .condition("recordId", invoiceId)
                         .condition("isImmutable", "Y")
                         .list()
                 )
@@ -393,7 +398,11 @@ feature("a narrow project billing editor sends only a linked visible invoice wit
                     emailServerId: templateServer
                 })
                 for (const invoiceId of invoiceIds)
-                    call("update#mantle.account.invoice.Invoice", {invoiceId, statusId: "InvoiceCancelled"})
+                    call("update#mantle.account.invoice.Invoice", {
+                        invoiceId,
+                        lastUpdatedStamp: one("mantle.account.invoice.Invoice", {invoiceId}).lastUpdatedStamp,
+                        statusId: "InvoiceCancelled"
+                    })
                 for (const workEffortId of [projectId, hiddenProjectId])
                     call("update#mantle.work.effort.WorkEffort", {workEffortId, statusId: "WeCancelled"})
             })
