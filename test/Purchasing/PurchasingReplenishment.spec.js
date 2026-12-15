@@ -18,6 +18,7 @@ const fixture = {
     ruleProductName: "Spec reorder rule part"
 }
 const state = {}
+const one = (entity, conditions) => ec.entity.find(entity).condition(conditions).disableAuthz().one()
 const planOf = username =>
     asUser(username, () => invoke(S + "get#SupplyPlan", {facilityIds: [ids.facilityId], methodEnumId: "PsmBuy"}), false)
 const suggestionOf = plan => (plan.suggestions || []).find(row => row.productId === fixture.productId) || {}
@@ -133,5 +134,112 @@ feature("ReorderRules lists a snoozed rule with the planner's actions, and Polic
         policy.errors == []
         policy.output.includes("Snooze reorder until")
         policy.output.includes("Save stock policy")
+    }
+})
+
+feature(
+    "PlanSchedule saves the schedule of the facility shown: another facility gets one of its own, and either is removed alone",
+    {
+        when() {
+            const at = "Replenishment/ReorderRules/PlanSchedule"
+            const other = "BOSS_PUR_SPEC_WH2"
+            const schedules = facilityId =>
+                asUser(users.planner, () => invoke(S + "get#SupplyPlan", {facilityIds: [facilityId]}), false)
+            system(() =>
+                call("create#mantle.facility.Facility", {
+                    facilityId: other,
+                    facilityTypeEnumId: "FcTpWarehouse",
+                    facilityName: "Spec second warehouse",
+                    ownerPartyId: one("mantle.facility.Facility", {facilityId: ids.facilityId}).ownerPartyId
+                })
+            )
+            const save = (planFacilityId, values) =>
+                asUser(users.planner, () => page(at + "/storeSchedule", Object.assign({planFacilityId, active: "N"}, values)))
+            const first = save(ids.facilityId, {intervalHours: "24"})
+            const second = save(other, {intervalHours: "12"})
+            const mine = schedules(ids.facilityId).schedule
+            const changed = save(ids.facilityId, {planScheduleId: mine.planScheduleId, intervalHours: "48"})
+            const plans = {mine: schedules(ids.facilityId).schedule, other: schedules(other).schedule}
+            const screen = asUser(users.planner, () => page(at, {planFacilityId: ids.facilityId}, "html"))
+            const removed = asUser(users.planner, () =>
+                page(at + "/removeSchedule", {planFacilityId: other, planScheduleId: plans.other.planScheduleId})
+            )
+            const left = schedules(other)
+            // a facility under the one planned: shown with its schedule, then given one of its own
+            const under = "BOSS_PUR_SPEC_WH3"
+            system(() =>
+                call("create#mantle.facility.Facility", {
+                    facilityId: under,
+                    facilityTypeEnumId: "FcTpWarehouse",
+                    facilityName: "Spec inner warehouse",
+                    parentFacilityId: ids.facilityId,
+                    ownerPartyId: one("mantle.facility.Facility", {facilityId: ids.facilityId}).ownerPartyId
+                })
+            )
+            const shared = asUser(users.planner, () => page(at, {planFacilityId: under}, "html"))
+            const alone = save(under, {})
+            const ofUnder = schedules(under).schedule
+            const without = asUser(users.planner, () => page(at, {planFacilityId: ids.facilityId}, "html"))
+            asUser(users.planner, () =>
+                page(at + "/removeSchedule", {planFacilityId: under, planScheduleId: ofUnder.planScheduleId})
+            )
+            system(() => {
+                call("mantle.product.SupplyPlanningServices.delete#PlanSchedule", {planScheduleId: mine.planScheduleId})
+                call("delete#mantle.facility.Facility", {facilityId: other})
+                call("delete#mantle.facility.Facility", {facilityId: under})
+            })
+            return {first, second, changed, plans, screen, removed, left, shared, alone, ofUnder, without}
+        },
+        then({first, second, changed, plans, screen, removed, left, shared, alone, ofUnder, without}) {
+            first.errors == [] && second.errors == [] && changed.errors == []
+            plans.mine.intervalHours == 48 && plans.mine.facilityIds == [ids.facilityId]
+            plans.other.intervalHours == 12 && plans.other.facilityIds == ["BOSS_PUR_SPEC_WH2"]
+            screen.output.includes("Other schedules") && screen.output.includes("Spec second warehouse")
+            screen.output.includes("planScheduleId=" + plans.other.planScheduleId)
+            removed.errors == []
+            left.schedule.exists == false && left.schedules.length == 1
+            shared.errors == [] && shared.output.includes("Schedule Spec inner warehouse on its own")
+            alone.errors == [] && ofUnder.active == "N" && Array.from(ofUnder.facilityIds) == ["BOSS_PUR_SPEC_WH3"]
+            without.output.includes("Without Spec inner warehouse, which another schedule plans.")
+            !without.output.includes("on its own")
+        }
+    }
+)
+
+feature("PlanSchedule makes a schedule of the facilities no other names, and opens, pauses and removes it when none is left", {
+    when() {
+        const at = "Replenishment/ReorderRules/PlanSchedule"
+        const planFacilityId = ids.facilityId
+        const service = (name, parameters) => asUser(users.planner, () => invoke(S + name, parameters), false)
+        const open = planScheduleId =>
+            asUser(users.planner, () => page(at, Object.assign({planFacilityId}, planScheduleId ? {planScheduleId} : {}), "html"))
+        const post = (transition, values) =>
+            asUser(users.planner, () => page(at + "/" + transition, Object.assign({planFacilityId}, values)))
+        const blank = open()
+        const made = post("storeSchedule", {scheduleScope: "rest", active: "Y", intervalHours: "24", horizonDays: "30"})
+        const plan = service("get#SupplyPlan", {facilityIds: [planFacilityId]})
+        const rest = plan.schedule
+        // every one of its facilities put in a schedule of their own
+        const named = service("store#PlanSchedule", {
+            organizationPartyId: plan.organizationPartyId,
+            facilityIds: Array.from(rest.facilityIds)
+        })
+        const {planScheduleId} = rest
+        const empty = open(planScheduleId)
+        const paused = post("storeSchedule", {planScheduleId, active: "N", intervalHours: "24", horizonDays: ""})
+        const after = service("get#SupplyPlan", {planScheduleId}).schedule
+        const removed = post("removeSchedule", {planScheduleId})
+        const gone = one("mantle.request.requirement.PlanSchedule", {planScheduleId})
+        service("delete#PlanSchedule", {planScheduleId: named.planScheduleId})
+        return {blank, made, rest, named, empty, paused, after, removed, gone}
+    },
+    then({blank, made, rest, named, empty, paused, after, removed, gone}) {
+        blank.errors == [] && blank.output.includes("Every facility no other schedule names")
+        made.errors == [] && rest.plansRest == true && rest.active == "Y" && rest.horizonDays == 30
+        !!named.planScheduleId
+        empty.errors == [] && empty.output.includes("No facility left: other schedules plan every warehouse and plant.")
+        empty.output.includes("Save schedule") && empty.output.includes("Remove this plan schedule?")
+        paused.errors == [] && after.active == "N" && after.horizonDays == null && after.plansRest == true
+        removed.errors == [] && gone == null
     }
 })

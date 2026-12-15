@@ -2064,15 +2064,15 @@ and service names, and `Shared/SupplyPlanning`, which Purchasing mounts when it 
   requirement's organization (R-SA-15) is a RequirementParty in the OrgInternal role, not a new field
   (impl-drawers-commons §4); `Requirement.quantityUomId` (crosscut §3.20).
 - **`mantle.product.SupplyPlanningServices`:**
-  - `run#SupplyPlan`, under `SUPPLY_PLAN_RUN`: one current run per organization and facility set; it nets
+  - `run#SupplyPlan`, under `SUPPLY_PLAN_RUN`: each facility in one current run of the organization; it nets
     `get#InventoryProjectedInfo`, drafts' WeptConsume and WeptProduce rows included, by the run's line and its parent
     warehouse, with kit assemblies told apart from production (F16); it explodes make demand through
     `get#BomExplosion`'s requirements and nets level by level (§4, Q8; F24): a non-phantom sub-assembly nets against
     its own stock and supply before its shortage is exploded, and a phantom is blown through; it dates releases from
     the version's lead and preparation days (R-MFG-31), shows held receipts and output as a pending-release line with
     the inspection's due date, left out of netting (§4), and calls `check#ProductUsable`;
-  - `get#SupplyPlan`, and `store#PlanSchedule` under `SUPPLY_PLAN_RUN`, the one schedule. The schedule carries the
-    organization's option to net held quantity whose inspection is due within the lead time (§4); off by default;
+  - `get#SupplyPlan`, and `store#PlanSchedule` under `SUPPLY_PLAN_RUN`. A schedule carries the
+    option to net held quantity whose inspection is due within the lead time (§4); off by default;
   - `convert#PlanningSuggestions`: make through `create#ProductionOrder`, under `PRODUCTION_PLAN`, with the method as
     of the plan date, the RequirementSupply link and WorkRequirementFulfillment `WrfDelivers`, under lock and
     operation identity, a result per group. P14 adds the outside-processing buy conversion; ordinary buy and transfer
@@ -2093,8 +2093,8 @@ and service names, and `Shared/SupplyPlanning`, which Purchasing mounts when it 
   state PssProposed/Partial/Converted/Exception/Superseded, net, gross and available quantity, pending-release quantity
   and date, required and release dates, lead and preparation days, level, parent suggestion, BOM, routing, supplier or
   source facility, exception code and message, warnings, provenance JSON), `RequirementSupply` (RstProductionRun,
-  RstPurchaseOrder, RstPurchaseRequest, RstTransfer; quantity, operation key, dated) and `PlanSchedule` (one per
-  organization, audit-logged); `Requirement.quantityUomId`. The organization is a RequirementParty OrgInternal row.
+  RstPurchaseOrder, RstPurchaseRequest, RstTransfer; quantity, operation key, dated) and `PlanSchedule` (several for an
+  organization, with `PlanScheduleFacility` rows, audit-logged); `Requirement.quantityUomId`. The organization is a RequirementParty OrgInternal row.
 - `mantle.product.SupplyPlanningServices` over `SupplyPlanning.js`:
   - `run#SupplyPlan` (SUPPLY_PLAN_RUN): under the organization's lock, supersedes the current run of the facility set
     (its open suggestions PssSuperseded; their still-proposed requirements reused for the same facility and product, the

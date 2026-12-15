@@ -82,6 +82,11 @@ function asOff(username, run) {
     login(username)
     try { return sys(run) } finally { login("john.doe") }
 }
+// a read under the Projects app's root screen, whose authorization carries the user's entity filters
+function underProjects(run) {
+    ec.artifactExecution.push("component://mr-boss/screen/Projects.xml", "AT_XML_SCREEN", "AUTHZA_VIEW", true)
+    try { return run() } finally { ec.artifactExecution.pop() }
+}
 // a service call as the current user: its result, with its errors (a refusal) in _errors
 const service = (name, parameters) => {
     let out = {}
@@ -370,6 +375,11 @@ feature("the client's own project: its lists, timeline and services hold its pro
                 statusId: "ReqSubmitted", rootWorkEffortId: "ACME", filedByPartyId: "ORG_ACME_SA", senderVerified: "N", requestDate: ec.user.nowTimestamp })
             call("create#mantle.request.RequestParty", { requestId: "BOSS_TEST_PREQ_FORM", partyId: "ORG_ACME_SA", roleTypeId: "Reporter", fromDate: new Date(0) })
         })
+        const policyTriage = (intakeTriagePartyId) => sys(() => call("update#mantle.work.effort.ProjectPolicy", { projectPolicyId: "ZIZI_SERVICES_PROJECTS", intakeTriagePartyId }))
+        sys(() => call("mantle.work.ProjectServices.store#ProjectProfile", { workEffortId: "ACME", intakeTriagePartyId: "EX_JOHN_DOE" }))
+        policyTriage("EX_JOHN_DOE")
+        // a work effort with no profile of its own: the organization's alone
+        const bare = { workEffortId: "ACME-1", organizationPartyId: "ORG_ZIZI_SERVICES" }
         const sheldon = as(SHELDON, () => {
             // a record as Chatter finds it (get#RecordLinkInfo under the client's authorization)
             const seen = (entityName, id) => hit("Projects/Chatter/chatterData", { recordEntity: entityName, recordId: id }).json?.visible === true
@@ -403,12 +413,20 @@ feature("the client's own project: its lists, timeline and services hold its pro
                     task: service("mantle.work.TaskServices.get#TaskAccess", { workEffortId: "ACME-1", app: "projects", need: "check" }),
                     clientInfo: service("mantle.work.ProjectServices.get#ClientProjectInfo"),
                 })),
+                settings: underProjects(() => ({
+                    profiles: ec.entity.find("mantle.work.effort.ProjectProfile").count(),
+                    own: service("mantle.work.ProjectServices.get#ProjectSettings", { workEffortId: "ACME" }),
+                    bare: service("mantle.work.ProjectServices.get#ProjectSettings", bare),
+                })),
             }
         })
+        sys(() => call("mantle.work.ProjectServices.store#ProjectProfile", { workEffortId: "ACME", intakeTriagePartyId: "" }))
+        const staff = sys(() => call("mantle.work.ProjectServices.get#ProjectSettings", bare))
+        policyTriage(null)
         const gob = as(GOB, () => ({ projects: render("Projects/List", { list: "all" }), workItems: render("WorkItems/List", { list: "all" }) }))
-        return { sheldon, gob }
+        return { sheldon, gob, staff }
     },
-    then({ sheldon, gob }) {
+    then({ sheldon, gob, staff }) {
         const pages = { projects: sheldon.projects, workItems: sheldon.workItems, requests: sheldon.requests, gobProjects: gob.projects, gobWorkItems: gob.workItems }
         Object.entries(pages).filter(([name, page]) => page.status != 200 || page.refused || page.broken).map(([name, page]) => `${name} ${page.status}`) == []
         sheldon.projects.output.includes("Acme customer portal")
@@ -450,6 +468,12 @@ feature("the client's own project: its lists, timeline and services hold its pro
         sheldon.direct.clientInfo.clientOrgIds == ["ORG_ACME"]
         sheldon.direct.clientInfo.clientContactPartyIds.includes("ORG_ACME_BA")
         !sheldon.direct.clientInfo.scopePartyIds.includes("ORG_BLUTH")
+        // the project's profile is not a client's to read: of its settings there, the modules, not who triages its requests
+        sheldon.settings.profiles == 0
+        sheldon.settings.own.settings.modules == "requests,time,money,client"
+        // nor the organization's, whether the project has a profile or not; staff have it
+        ;["intakeTriagePartyId", "intakeTypesOffered", "intakeDefaultType"].filter((name) => sheldon.settings.own.settings[name] || sheldon.settings.bare.settings[name]) == []
+        staff.settings.intakeTriagePartyId == "EX_JOHN_DOE"
     },
 })
 
@@ -1182,10 +1206,10 @@ feature("shared repositories: a client reads its project's, read only and withou
 
 feature("a client approver downloads from a milestone only the estimate a live approval request to them names, never another file on it (SEC-BOS-96)", {
     when() {
-        const file = (suffix, text) => {
+        const file = (suffix, text, workEffortId = "ACME-MS-1") => {
             const location = "dbresource://test/projects-milestone-" + suffix + ".txt"
             sys(() => ec.resource.getLocationReference(location).putText(text))
-            return sys(() => ec.service.sync().name("create#mantle.work.effort.WorkEffortContent").parameters({ workEffortId: "ACME-MS-1",
+            return sys(() => ec.service.sync().name("create#mantle.work.effort.WorkEffortContent").parameters({ workEffortId,
                 contentLocation: location, contentTypeEnumId: "WectDesign", contentDate: ec.user.nowTimestamp }).call().workEffortContentId)
         }
         const estimate = file("estimate", "ZQX-ESTIMATE the figures to approve")
@@ -1199,12 +1223,17 @@ feature("a client approver downloads from a milestone only the estimate a live a
         approval("BOSS_TEST_EST_AP3", JOHN_ID, "WeaRequested", internal)
         try {
             const get = (workEffortContentId) => hit("Projects/Projects/MilestoneDetail/estimateFile", { workEffortId: "ACME-MS-1", workEffortContentId })
-            return as(SHELDON, () => ({ named: get(estimate), other: get(internal), withdrawn: get(cancelled) }))
+            // one who manages money opens any file of the milestone, and not one filed on other work through it
+            const elsewhere = file("elsewhere", "ZQX-ELSEWHERE another project's file", "HIRE")
+            const money = { own: get(internal), elsewhere: get(elsewhere) }
+            return { money, ...as(SHELDON, () => ({ named: get(estimate), other: get(internal), withdrawn: get(cancelled) })) }
         } finally {
             sys(() => ec.entity.find("mantle.work.effort.WorkEffortApproval").condition("workEffortApprovalId", "in", ["BOSS_TEST_EST_AP", "BOSS_TEST_EST_AP2", "BOSS_TEST_EST_AP3"]).deleteAll())
         }
     },
-    then({ named, other, withdrawn }) {
+    then({ money, named, other, withdrawn }) {
+        money.own.output.includes("ZQX-MILESTONE-INTERNAL")
+        !money.elsewhere.output.includes("ZQX-ELSEWHERE")
         named.output.includes("ZQX-ESTIMATE")
         !other.output.includes("ZQX-MILESTONE-INTERNAL")
         other.output.includes("The file is not available")
