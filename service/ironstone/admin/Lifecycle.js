@@ -68,7 +68,8 @@ function participants() {
                 ec.logger.error("Lifecycle participant " + row.participantKey + " names " + problem)
                 continue
             }
-            valid.push(row)
+            // as the services answer it: the row's ownerAppCode and resourceKindCode (Data-Model-Review #31) by their former names
+            valid.push(Object.assign({}, lib.map(row), {ownerApp: row.ownerAppCode ?? null, resourceKind: row.resourceKindCode ?? null}))
         } catch (error) {
             ec.logger.error("Lifecycle participant " + row.participantKey + " was not read: " + error.message)
         }
@@ -165,7 +166,7 @@ function transferOwnedResource(p) {
         .parameters({operationId: text(p.operationId)})
         .call()
     if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
-    const step = one("mantle.party.UserLifecycleOperationStep", {operationId: text(p.operationId), stepSeqId: text(p.stepSeqId)})
+    const step = one("mantle.party.UserLifecycleOperationStep", {userLifecycleOperationId: text(p.operationId), stepSeqId: text(p.stepSeqId)})
     if (!read?.operation || !step) denied("RECORD_UNAVAILABLE", ec.l10n.localize("The step is not available"))
     if (step.stepKind !== "transfer") return refused("NOT_A_TRANSFER", ec.l10n.localize("This step does not move a resource"))
     const registered = participants().find(row => row.participantKey === step.providerKey)
@@ -200,7 +201,7 @@ function transferOwnedResource(p) {
     const out = ec.service
         .sync()
         .name(S + "retry#LifecycleStep")
-        .parameters({operationId: step.operationId, stepSeqId: step.stepSeqId, toUserId, reason: text(p.reason) || null})
+        .parameters({operationId: step.userLifecycleOperationId, stepSeqId: step.stepSeqId, toUserId, reason: text(p.reason) || null})
         .call()
     if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
     return {applied: !!out.applied, reasonCode: out.reasonCode || null, reason: out.reason || null, statusId: out.statusId}

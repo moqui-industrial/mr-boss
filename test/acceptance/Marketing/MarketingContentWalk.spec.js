@@ -53,7 +53,7 @@ spec({
         login("john.doe")
         // the shop's site is published for the walk (the demo leaves it to be published)
         system(() =>
-            ec.service.sync().name("update#mantle.public.PublicSite").parameters({siteId: site, state: "published"}).call()
+            ec.service.sync().name("update#mantle.public.PublicSite").parameters({siteId: site, statusId: "PsiPublished"}).call()
         )
     },
     cleanupSpec() {
@@ -155,17 +155,17 @@ feature("a storeless landing page is published on the shop's Marketing mount and
         )
         const page = all("mantle.public.PublicSitePage", {siteId: site, routePath: "tomato-week"})[0]
         const saved = as(users.author, "mantle.public.ThemeServices.store#SitePage", {
-            sitePageId: page.sitePageId,
+            sitePageId: page.publicSitePageId,
             pageText: "# Tomato week\n\nSeedlings half price.\n\n[[subscribe " + ids.gardenListId + "]]\n"
         })
         const draft = visitor("get#Page", {siteId: site, routePath: "tomato-week"})
         const published = asUser(users.author, () =>
             post("Content/PageDetail/PagePublication/publishPage", {
-                sitePageId: page.sitePageId,
+                sitePageId: page.publicSitePageId,
                 publishAction: "publish",
                 versionName: saved.versionName,
-                expectedRevision: one("mantle.public.PublicSitePage", {sitePageId: page.sitePageId}).publicationRevision || 0,
-                operationKey: "mcw-" + page.sitePageId
+                expectedRevision: one("mantle.public.PublicSitePage", {publicSitePageId: page.publicSitePageId}).publicationRevision || 0,
+                operationKey: "mcw-" + page.publicSitePageId
             })
         )
         const live = visitor("get#Page", {siteId: site, routePath: "tomato-week"})

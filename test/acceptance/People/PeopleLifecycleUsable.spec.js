@@ -121,7 +121,7 @@ feature(
             out.operations = rows("mantle.party.UserLifecycleOperation", {
                 sourceReference: "EmploymentChange:" + hired.employmentChangeId
             }).length
-            const invite = one("mantle.party.UserLifecycleOperationStep", {operationId: state.operationId, stepKind: "invite"})
+            const invite = one("mantle.party.UserLifecycleOperationStep", {userLifecycleOperationId: state.operationId, stepKind: "invite"})
             out.waiting = invite?.reasonCode
             // the identity operator sends the invitation from LifecycleDetail's Retry, as themselves
             const sent = as(
@@ -161,7 +161,7 @@ feature(
     {
         when() {
             const out = {}
-            const shown = as("admin.identity", S + "reveal#InvitationLink", {invitationId: state.invitation.invitationId}, false)
+            const shown = as("admin.identity", S + "reveal#InvitationLink", {invitationId: state.invitation.userInvitationId}, false)
             const token = String(shown.acceptUrl || "").split("/i/")[1] || ""
             logout()
             const accepted = system(() =>
@@ -296,9 +296,9 @@ feature(
             // the wizard's transition answers with its redirect to the next step, and no error
             const staged = post("stage", {organizationPartyId: ids.organizationId, sourceText: csv})
             out.staged = staged.status === 302 && staged.errors.length === 0
-            const key = rows("moqui.server.TransferBatch", {targetId: "employees", userId: "BOSS_PPL_HR"}).sort((a, b) =>
-                String(b.transferId).localeCompare(String(a.transferId))
-            )[0]?.transferId
+            const key = rows("moqui.server.TransferBatch", {transferTargetId: "employees", userId: "BOSS_PPL_HR"}).sort((a, b) =>
+                String(b.transferBatchId).localeCompare(String(a.transferBatchId))
+            )[0]?.transferBatchId
             const get = () =>
                 asUser(users.hr, () => system(() => invoke(T + "get#Transfer", {targetId: "employees", operationKey: key})))
             const validated = asUser(users.hr, () =>

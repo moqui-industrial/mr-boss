@@ -133,7 +133,8 @@ along with this software (see the LICENSE.md file). If not, see
             if (mailIds.length) {
                 ec.message.pushErrors()
                 try {
-                    for (const row of ec.entity.find('moqui.basic.email.EmailOutOfOffice').condition('emailAccountId', 'in', mailIds).condition('enabled', 'Y').list()) {
+                    for (const row of ec.entity.find('moqui.basic.email.EmailOutOfOffice').condition('emailAccountId', 'in', mailIds)
+                            .condition(ec.entity.conditionFactory.makeCondition('disabled', 'not-equals', 'Y', true)).list()) {
                         const from = toMillis(row.fromDate), thru = toMillis(row.thruDate)
                         if ((from != null && from > nowMillis) || (thru != null && thru <= nowMillis)) continue
                         const account = accountList.find((item) => item.emailAccountId === row.emailAccountId)
@@ -815,7 +816,7 @@ along with this software (see the LICENSE.md file). If not, see
                 isRead: !messages.some((message) => message.publicState ? message.publicState.isUnread
                     : message.myRowList.some((row) => DELIVERY.includes(row.roleTypeId) && row.readDate == null)),
                 isFlagged: messages.some((message) => message.myRowList.some((row) => row.isFlagged === 'Y')),
-                archived: isPublic ? messages.filter((message) => message.publicState).every((message) => !!message.publicState.archivedAt)
+                archived: isPublic ? messages.filter((message) => message.publicState).every((message) => !!message.publicState.archivedDate)
                     : delivery.length > 0 && delivery.every((row) => row.archivedDate != null),
                 snoozedThruDate: snoozes.length ? Math.max(...snoozes) : null,
                 labelIds: Array.from(labels).sort(),

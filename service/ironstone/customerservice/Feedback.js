@@ -119,6 +119,8 @@ const teamsOf = organizationPartyId =>
         .sort((a, b) => a.label.localeCompare(b.label))
 function policyView(row) {
     if (!row) return null
+    // the policy's queues are FeedbackDeliveryPolicyQueue rows (D2), shown and edited as a comma separated list
+    const requestCategoryIds = feedback.policyQueueIds(row).join(",")
     const names = (ids, name) =>
         String(ids || "")
             .split(",")
@@ -126,13 +128,13 @@ function policyView(row) {
             .map(name)
             .join(", ")
     return {
-        feedbackPolicyId: row.feedbackPolicyId,
+        feedbackPolicyId: row.feedbackDeliveryPolicyId,
         formId: row.formId,
         formText: one(FORM, {formId: row.formId})?.description || row.formId,
         requestTypeEnumIds: row.requestTypeEnumIds || "",
-        requestCategoryIds: row.requestCategoryIds || "",
+        requestCategoryIds,
         typesText: names(row.requestTypeEnumIds, enumText) || L("Every type"),
-        queuesText: names(row.requestCategoryIds, cs.queueName) || L("Every queue"),
+        queuesText: names(requestCategoryIds, cs.queueName) || L("Every queue"),
         delayMinutes: row.delayMinutes,
         frequencyEnumId: row.frequencyEnumId,
         frequencyText: enumText(row.frequencyEnumId),
@@ -156,7 +158,7 @@ function getFeedbackPolicy(p) {
     const organizationPartyId = configuration.organizationOf(userScope, p.organizationPartyId)
     const current = feedback.policyAt(organizationPartyId)
     const history = Array.from(find(POLICY, {organizationPartyId}).orderBy("-fromDate").limit(6).list()).filter(
-        row => row.feedbackPolicyId !== current?.feedbackPolicyId
+        row => row.feedbackDeliveryPolicyId !== current?.feedbackDeliveryPolicyId
     )
     const forms = rows(FORM, {purposeEnumId: PURPOSE, ownerPartyId: organizationPartyId}).filter(form =>
         feedback.ratingOf(feedback.formFields(form.formId))
@@ -269,7 +271,7 @@ function findCaseResponses(p) {
         const texts = rows("moqui.screen.form.FormResponseAnswer", {formResponseId: row.formResponseId})
             .filter(answer => textNames.includes(answer.fieldName) && !blank(answer.valueText))
             .map(answer => String(answer.valueText))
-        if (texts.length) comments.set(row.invitationId, texts.join(" · "))
+        if (texts.length) comments.set(row.formInvitationId, texts.join(" · "))
     }
     const scores = answered.map(row => Number(row.score)).filter(score => Number.isFinite(score))
     const followUps = new Map(
@@ -277,20 +279,20 @@ function findCaseResponses(p) {
             ? Array.from(
                   find(FOLLOW_UP)
                       .condition(
-                          "invitationId",
+                          "formInvitationId",
                           "in",
-                          kept.slice(0, LIST_LIMIT).map(row => row.invitationId)
+                          kept.slice(0, LIST_LIMIT).map(row => row.formInvitationId)
                       )
                       .list()
-              ).map(row => [row.invitationId, row])
+              ).map(row => [row.formInvitationId, row])
             : []
     )
     const listed = kept.slice(0, LIST_LIMIT).map(row => {
         const request = requestOf(row.recordId)
         const caseUrl = caseLink(userScope, row.recordId)
-        const followUp = followUps.get(row.invitationId)
+        const followUp = followUps.get(row.formInvitationId)
         return {
-            invitationId: row.invitationId,
+            invitationId: row.formInvitationId,
             formResponseId: row.formResponseId || "",
             requestId: row.recordId,
             caseText: caseUrl ? (request?.requestName || row.recordId) + " (" + row.recordId + ")" : L("A case you cannot open"),
@@ -301,7 +303,7 @@ function findCaseResponses(p) {
             sentText: dateText(row.sentDate),
             respondedText: dateText(row.responseDate),
             scoreText: row.score == null ? "" : row.score + (rating ? " / " + rating.high : ""),
-            commentText: comments.get(row.invitationId) || "",
+            commentText: comments.get(row.formInvitationId) || "",
             followUpText: followUp ? enumText(followUp.statusEnumId) : row.score != null ? L("None") : ""
         }
     })
@@ -344,7 +346,7 @@ function getCaseResponse(p) {
     // a case feedback response alone: another app's assigned answer (People's scorecard, exit interview) of an organization the
     // user serves is read only through its own app's service (impl-people P16 review)
     if (one(FORM, {formId: invitation.formId})?.purposeEnumId !== PURPOSE) unavailable()
-    const followUp = Array.from(find(FOLLOW_UP, {invitationId: invitation.invitationId}).list())[0] || null
+    const followUp = Array.from(find(FOLLOW_UP, {formInvitationId: invitation.formInvitationId}).list())[0] || null
     const manager = !!userScope.capabilities.caseManage
     const teamMember = !!followUp?.teamPartyId && !!userScope.partyId && (userScope.teamIds || []).includes(followUp.teamPartyId)
     if (!manager && !teamMember) unavailable()
@@ -408,7 +410,7 @@ function getCaseResponse(p) {
         },
         followUp: followUp
             ? {
-                  followUpId: followUp.followUpId,
+                  followUpId: followUp.feedbackFollowUpId,
                   statusEnumId: followUp.statusEnumId,
                   stateText: enumText(followUp.statusEnumId),
                   teamText: followUp.teamPartyId ? cs.partyName(followUp.teamPartyId) : "",

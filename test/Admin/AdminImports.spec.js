@@ -35,7 +35,7 @@ function invoke(name, parameters = {}) {
 // screens' grant covers the services below it, each of which checks the user's own permission and scope (the spec calls the
 // screen's service with authorization off for the same reach)
 const listAs = (username, parameters = {}) => asUser(username, () => invoke(T + "find#ImportRuns", parameters), false)
-const batches = (targetId, userId) => rows("moqui.server.TransferBatch", {targetId, userId})
+const batches = (targetId, userId) => rows("moqui.server.TransferBatch", {transferTargetId: targetId, userId})
 // a user of both the data operator's and the identity operator's groups, and one who is also a catalog editor
 const importer = {userId: "SPEC_ADM_IMPORTER", username: "spec.adm.importer"}
 const cataloger = {userId: "SPEC_ADM_CATALOGER", username: "spec.adm.cataloger"}
@@ -263,7 +263,7 @@ feature("a bulk invite with a password column is refused, and its accepted rows 
             organizationPartyId: ids.organizationId,
             sourceText: good
         })
-        const key = batches("staffInvitations", importer.userId)[0]?.transferId
+        const key = batches("staffInvitations", importer.userId)[0]?.transferBatchId
         const get = () =>
             asUser(importer.username, () => invoke(T + "get#Transfer", {targetId: "staffInvitations", operationKey: key}))
         post(importer.username, "Data/DataImport/mapping", {
@@ -307,8 +307,21 @@ feature("a bulk invite with a password column is refused, and its accepted rows 
         out.key = key
         // who reads it: the data operator of the same organization lacks the identity permission its target asks of a reader
         out.dataRead = asUser(users.data, () => invoke(T + "get#Transfer", {targetId: "staffInvitations", operationKey: key}))
-        out.one = rows(INVITATION, {emailAddress: email("one")})
-        out.two = rows(INVITATION, {emailAddress: email("two")})
+        // with the proposal's bundles (UserInvitationGroup rows, in order)
+        const withGroups = row => ({
+            ...row,
+            bundleGroupIds: system(() =>
+                Array.from(
+                    find("mantle.party.UserInvitationGroup", {userInvitationId: row.userInvitationId})
+                        .orderBy("sequenceNum")
+                        .list()
+                )
+                    .map(group => group.userGroupId)
+                    .join(",")
+            )
+        })
+        out.one = rows(INVITATION, {emailAddress: email("one")}).map(withGroups)
+        out.two = rows(INVITATION, {emailAddress: email("two")}).map(withGroups)
         return out
     },
     then(out) {
@@ -357,7 +370,7 @@ feature("a bulk invite with a password column is refused, and its accepted rows 
         !JSON.stringify(out.wizard).includes("Services.")
         opened(out.detail)
         out.detail.output.includes("Partly applied")
-        out.detail.output.includes(out.one[0].invitationId)
+        out.detail.output.includes(out.one[0].userInvitationId)
         out.detail.output.includes("Error CSV")
         // a file's rows are read by its importer and those the target admits: the data operator lacks the identity permission
         has(out.dataRead.error, /not available/)

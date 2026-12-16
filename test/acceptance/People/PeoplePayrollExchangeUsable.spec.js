@@ -48,7 +48,7 @@ spec({
                 groupName: "Walk external processing",
                 currencyUomId: "USD",
                 timePeriodTypeId: "PayrollMonth",
-                firstPeriodFromDate: from,
+                firstPeriodFromDay: from,
                 periodsPerYear: 12,
                 payDateOffsetDays: 0,
                 prorationEnumId: "PprCalendarDays",
@@ -72,7 +72,7 @@ spec({
             call("create#mantle.humanres.payroll.PayrollGroupPeriod", {
                 payrollGroupId: state.group,
                 timePeriodId: state.period,
-                payDate: today()
+                payDay: today()
             })
             call("create#mantle.humanres.payroll.PayrollStructure", {
                 payrollStructureId: prefix + "_STRUCT",
@@ -100,7 +100,7 @@ spec({
                 timePeriodId: state.period,
                 inputTypeEnumId: "PitWorked",
                 inputName: "workedHours",
-                inputDate: from,
+                inputDay: from,
                 quantity: "7.5",
                 quantityUomId: "TF_hr",
                 statusId: "PinApproved",
@@ -148,7 +148,7 @@ feature("people.payroll exports a period's approved inputs with its manifest", {
     then({errors, batch, shown, file, manifest}) {
         errors == ""
         batch.statusId == "PxbExecuted"
-        batch.transferId != null
+        batch.transferBatchId != null
         shown.includes("Export of approved inputs") && shown.includes("Download manifest")
         file.includes(prefix + ":HOURS:INES") && file.includes("Worked hours")
         JSON.parse(manifest).sourceKeys.includes(prefix + ":HOURS:INES")
@@ -227,7 +227,7 @@ feature("Admin's Exports and Imports list both, each with People's place", {
                 .one()
         )
         return {
-            exported: Array.from(exports.transferList || []).find(row => row.runId === batch.transferId) || null,
+            exported: Array.from(exports.transferList || []).find(row => row.runId === batch.transferBatchId) || null,
             imported: Array.from(imports.transferList || []).find(row => row.runId === state.historyId) || null
         }
     },

@@ -89,7 +89,7 @@ const specProviders = [
 ]
 function removeSpecData() {
     system(() => {
-        ec.entity.find("ironstone.insights.AttentionProvider").condition("ownerApp", specOwner).deleteAll()
+        ec.entity.find("ironstone.insights.AttentionProvider").condition("ownerAppCode", specOwner).deleteAll()
         ec.entity
             .find("moqui.security.UserPreference")
             .condition("userId", "in", userIds)
@@ -120,8 +120,8 @@ spec({
                     .sync()
                     .name("create#ironstone.insights.AttentionProvider")
                     .parameters({
-                        providerKey: specOwner + "." + provider.key,
-                        ownerApp: specOwner,
+                        attentionProviderKey: specOwner + "." + provider.key,
+                        ownerAppCode: specOwner,
                         title: "Spec " + provider.key,
                         countService: provider.service,
                         countParameters: provider.parameters ? JSON.stringify(provider.parameters) : null,
@@ -206,13 +206,14 @@ feature("the registered providers name existing services and owner screens, and 
     when() {
         const rows = system(() =>
             Array.from(
-                ec.entity.find("ironstone.insights.AttentionProvider").condition("ownerApp", "not-equals", specOwner).list()
+                ec.entity.find("ironstone.insights.AttentionProvider").condition("ownerAppCode", "not-equals", specOwner).list()
             )
         )
         const problems = []
         for (const row of rows) {
-            if (!ec.service.getServiceDefinition(row.countService)) problems.push(row.providerKey + " names " + row.countService)
-            if (!screenExists(row.routePath)) problems.push(row.providerKey + " opens " + row.routePath)
+            if (!ec.service.getServiceDefinition(row.countService))
+                problems.push(row.attentionProviderKey + " names " + row.countService)
+            if (!screenExists(row.routePath)) problems.push(row.attentionProviderKey + " opens " + row.routePath)
         }
         // the Warehouse user's selected facility, as Warehouse Home's facility picker saves it
         const warehouse = asUser(users.warehouse, () => {
@@ -229,7 +230,7 @@ feature("the registered providers name existing services and owner screens, and 
         return {
             operations,
             readerOperations,
-            keys: rows.map(row => row.providerKey).sort(),
+            keys: rows.map(row => row.attentionProviderKey).sort(),
             problems,
             warehouseCards: cards.map(card => card.providerKey + " " + card.state + " " + card.message),
             receiving: cards.find(card => card.providerKey === "Warehouse.Receiving") || {}

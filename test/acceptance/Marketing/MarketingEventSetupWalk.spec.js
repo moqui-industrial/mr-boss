@@ -34,7 +34,7 @@ spec({
         login("john.doe")
         // the shop's site is published for the walk (the demo leaves it to be published)
         system(() =>
-            ec.service.sync().name("update#mantle.public.PublicSite").parameters({siteId: site, state: "published"}).call()
+            ec.service.sync().name("update#mantle.public.PublicSite").parameters({siteId: site, statusId: "PsiPublished"}).call()
         )
         // registration questions an author builds and publishes in Surveys (the shared builder's services)
         const form = as(users.author, "mantle.party.FormDefinitionServices.create#Form", {
@@ -158,7 +158,7 @@ feature("the events manager sets the offer, two ticket types and the questions, 
         all("mantle.work.registration.EventTicketType", {eventRegistrationOfferId: state.offerId}).length == 2
         // the questions' publication opened with the offer, on its site
         one("mantle.party.FormPublication", {
-            publicationId: one("mantle.work.registration.EventRegistrationOffer", {eventRegistrationOfferId: state.offerId})
+            formPublicationId: one("mantle.work.registration.EventRegistrationOffer", {eventRegistrationOfferId: state.offerId})
                 .formPublicationId
         }).siteId == site
     }

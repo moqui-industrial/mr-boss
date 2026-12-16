@@ -61,7 +61,7 @@ along with this software (see the LICENSE.md file). If not, see
             fromDate="2026-01-01 00:00:00"/>
     <!-- West's own pipeline for its key accounts; Retail's default stays the shared one (data/15-seed-initial/MarketingAndSales.xml in mr-mantle) -->
     <mantle.sales.opportunity.SalesPipeline salesPipelineId="BOSS_SAL_PL_WEST" organizationPartyId="ORG_ZIZI_RETAIL"
-            pipelineName="West key accounts" teamPartyId="BOSS_SAL_TEAM_WEST" defaultFlag="N" fromDate="2026-01-01 00:00:00"
+            pipelineName="West key accounts" teamPartyId="BOSS_SAL_TEAM_WEST" isDefault="N" fromDate="2026-01-01 00:00:00"
             description="Longer cycles for the West team's key accounts"/>
     <mantle.sales.opportunity.SalesOpportunityStage opportunityStageId="BOSS_SAL_PL_WEST_QUAL" salesPipelineId="BOSS_SAL_PL_WEST"
             description="Qualified" defaultProbability="10" sequenceNum="10" fromDate="2026-01-01 00:00:00"/>
@@ -70,7 +70,7 @@ along with this software (see the LICENSE.md file). If not, see
     <mantle.sales.opportunity.SalesOpportunityStage opportunityStageId="BOSS_SAL_PL_WEST_TRIAL" salesPipelineId="BOSS_SAL_PL_WEST"
             description="Trial" defaultProbability="50" sequenceNum="30" fromDate="2026-01-01 00:00:00"/>
     <mantle.sales.opportunity.SalesOpportunityStage opportunityStageId="BOSS_SAL_PL_WEST_CONTRACT" salesPipelineId="BOSS_SAL_PL_WEST"
-            description="Contract" defaultProbability="80" sequenceNum="40" foldFlag="N" fromDate="2026-01-01 00:00:00"/>
+            description="Contract" defaultProbability="80" sequenceNum="40" folded="N" fromDate="2026-01-01 00:00:00"/>
     <!-- Lead sources: the website and partners offered to both organizations, the trade fair to Retail alone, cold calls to Ziziwork
         Sales alone -->
     <moqui.basic.DataSource dataSourceId="BOSS_SAL_SRC_WEB" dataSourceTypeEnumId="WEB_SITE" description="Website enquiry"/>
@@ -237,7 +237,7 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.basic.email.EmailAccountUser emailAccountUserId="DEMO_SAL_BOSS_SAL_REP" emailAccountId="BOSS_SAL_INTAKE_MAIL" userId="BOSS_SAL_REP" fromDate="0" permissionEnumId="EapSend"/>
     <moqui.basic.email.EmailAccountUser emailAccountUserId="DEMO_SAL_BOSS_SAL_REP2" emailAccountId="BOSS_SAL_INTAKE_MAIL" userId="BOSS_SAL_REP2" fromDate="0" permissionEnumId="EapSend"/>
     <moqui.basic.email.EmailRule emailRuleId="BOSS_SAL_INTAKE_RULE" ownerUserId="BOSS_SAL_MANAGER" emailAccountId="BOSS_SAL_INTAKE_MAIL"
-            ruleName="Sales leads by plus tag" sequenceNum="10" enabled="Y" matchAllEnumId="ErmAll"/>
+            ruleName="Sales leads by plus tag" sequenceNum="10" matchAllEnumId="ErmAll"/>
     <moqui.basic.email.EmailRuleCondition emailRuleId="BOSS_SAL_INTAKE_RULE" conditionSeq="1" fieldCode="to" operatorCode="contains" conditionValue="sales+"/>
     <moqui.basic.email.EmailRuleAction emailRuleId="BOSS_SAL_INTAKE_RULE" actionSeq="1" actionCode="createLead"/>
     <mantle.party.PartySetting partyId="BOSS_SAL_TEAM_EAST" partySettingTypeId="SalesIntakePlusTag" settingValue="leads"/>
@@ -373,7 +373,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Retail's RFQ address: sales.manager's rule on the intake mailbox, before the leads' rule, makes mail to sales+rfq@ a request
         for quote in East's queue (createQuoteRequest, which stops the later rules); Wingtip Traders' buyer asks for counters by mail -->
     <moqui.basic.email.EmailRule emailRuleId="BOSS_SAL_RFQ_RULE" ownerUserId="BOSS_SAL_MANAGER" emailAccountId="BOSS_SAL_INTAKE_MAIL"
-            ruleName="Requests for quote" sequenceNum="5" enabled="Y" matchAllEnumId="ErmAll"/>
+            ruleName="Requests for quote" sequenceNum="5" matchAllEnumId="ErmAll"/>
     <moqui.basic.email.EmailRuleCondition emailRuleId="BOSS_SAL_RFQ_RULE" conditionSeq="1" fieldCode="to" operatorCode="contains" conditionValue="sales+rfq@"/>
     <moqui.basic.email.EmailRuleAction emailRuleId="BOSS_SAL_RFQ_RULE" actionSeq="1" actionCode="createQuoteRequest" actionValue="BOSS_SAL_TEAM_EAST"/>
     <moqui.basic.email.EmailMessage emailMessageId="BOSS_SAL_MSG_RFQ" emailAccountId="BOSS_SAL_INTAKE_MAIL" statusId="ES_RECEIVED"

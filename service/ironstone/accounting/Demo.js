@@ -889,7 +889,7 @@ function payables(currency) {
             organizationPartyId,
             supplierPartyId,
             settlementTermId: "BOSS_ACCT_NET30",
-            selfBillingIndicator: "N",
+            isSelfBilling: "N",
             fromDate: new Date(Number(ec.user.nowTimestamp) - 86400000),
             changeReason: "Agreed on onboarding"
         })
@@ -1648,8 +1648,8 @@ function portal() {
         {siteId},
         {
             name: "Ziziwork customers and suppliers",
-            state: "published",
-            registrationMode: "invitation",
+            statusId: "PsiPublished",
+            registrationModeEnumId: "PrmInvitation",
             locale: "en",
             timeZone: "America/Chicago",
             policyRevision: 1,
@@ -1664,7 +1664,7 @@ function portal() {
         // Customer Service P13: the Support app (its Feedback page), for Retail's service desk
         ["support", org]
     ])
-        createOnce("mantle.public.PublicSiteApp", {siteId, appMountId: app}, {app, pathPrefix: "/" + app, enabled: "Y", targetId})
+        createOnce("mantle.public.PublicSiteApp", {siteId, appMountId: app}, {appCode: app, pathPrefix: "/" + app, enabled: "Y", targetId})
     createOnce(
         "mantle.account.method.PaymentGatewayConfig",
         {paymentGatewayConfigId: "ZIZI_PORTAL_HOSTED"},
@@ -1762,7 +1762,7 @@ function portal() {
     ])
         createOnce(
             "mantle.party.ExternalAccessCapability",
-            {capabilityId},
+            {externalAccessCapabilityId: capabilityId},
             {
                 organizationPartyId: org,
                 partyId,
@@ -1797,7 +1797,7 @@ function portalContact(org, siteId, c) {
     policy.call("create#moqui.security.public.VerifiedAddress", {
         userId: c.partyId,
         emailAddress: c.emailAddress,
-        verifiedAt: ec.user.nowTimestamp
+        verifiedDate: ec.user.nowTimestamp
     })
     const invited = policy.call("mantle.party.ExternalAccessServices.invite#Contact", {
         organizationPartyId: org,
@@ -1903,11 +1903,11 @@ function paymentRuns(currency) {
             description: demoRunDescription
         })
         for (const item of policy.rows("mantle.account.payment.PaymentRunItem", {paymentRunId: run.paymentRunId}))
-            if (item.invoiceId !== "BOSS_ACCT_BILL_RUN" && item.selectedIndicator === "Y")
+            if (item.invoiceId !== "BOSS_ACCT_BILL_RUN" && item.isSelected === "Y")
                 policy.call("mantle.account.PaymentRunServices.store#RunItem", {
                     paymentRunId: run.paymentRunId,
                     paymentRunItemSeqId: item.paymentRunItemSeqId,
-                    selectedIndicator: "N",
+                    isSelected: "N",
                     excludeComment: "Paid in the next run"
                 })
     }
@@ -2083,7 +2083,7 @@ function overdueReceivable(currency, invoiceId, customerPartyId, amount, daysOve
     for (const row of policy.rows("mantle.account.invoice.InvoiceDueSchedule", {invoiceId}))
         policy.call("update#mantle.account.invoice.InvoiceDueSchedule", {
             invoiceId,
-            scheduleSeqId: row.scheduleSeqId,
+            dueScheduleSeqId: row.dueScheduleSeqId,
             dueDate: ec.l10n.format(due, "yyyy-MM-dd")
         })
 }

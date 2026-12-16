@@ -44,7 +44,7 @@ const transfer = (username, targetId, operationKey) =>
             .parameters({targetId, operationKey})
             .call()
     )
-const batchOf = (targetId, userId) => rows("moqui.server.TransferBatch", {targetId, userId})[0]?.transferId
+const batchOf = (targetId, userId) => rows("moqui.server.TransferBatch", {transferTargetId: targetId, userId})[0]?.transferBatchId
 
 spec({
     stepwise: true,
@@ -208,8 +208,15 @@ feature(
                     found[0].inviterUserId === importer.userId &&
                     found[0].organizationPartyId === ids.organizationId
             )
-            sent[0][0].bundleGroupIds == "BOSS_USERS,BOSS_PURCHASING"
-            sent[2][0].bundleGroupIds == "BOSS_USERS"
+            // the proposal's bundles, UserInvitationGroup rows in order
+            const bundles = row =>
+                system(() =>
+                    Array.from(find("mantle.party.UserInvitationGroup", {userInvitationId: row.userInvitationId}).orderBy("sequenceNum").list())
+                        .map(group => group.userGroupId)
+                        .join(",")
+                )
+            bundles(sent[0][0]) == "BOSS_USERS,BOSS_PURCHASING"
+            bundles(sent[2][0]) == "BOSS_USERS"
             rows(INVITATION, {emailAddress: email("dee")}).length == 0
             // nothing is sent twice
             out.again.appliedCount == 3
@@ -218,7 +225,7 @@ feature(
             out.imports.status == 200 && out.imports.errors.length == 0
             out.imports.output.includes("Staff invitations") && out.imports.output.includes("Partly applied")
             out.detail.status == 200 && out.detail.errors.length == 0
-            out.detail.output.includes(sent[0][0].invitationId)
+            out.detail.output.includes(sent[0][0].userInvitationId)
             out.detail.output.includes("Repeats row 2")
             // the error file: the two rows, and no applied one; the results file writes a formula cell as text
             out.errors.output.includes(email("dee")) && out.errors.output.includes("Ana Again")
