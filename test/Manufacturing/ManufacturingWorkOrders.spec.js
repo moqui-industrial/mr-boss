@@ -187,16 +187,19 @@ feature(
             const short = draft(5000)
             const boardRefused = move(users.plan, short, "WeApproved")
             const generic = move(users.plan, short, "WeComplete")
+            // the planner asks and a supervisor approves (the one approval model: who asks does not approve it)
+            const asked = act(users.plan, short, "requestStaged")
             const approved = act(users.supervise, short, "approveStaged")
             const boardReleased = move(users.plan, short, "WeApproved")
             const runs = [draft(1), draft(5000), draft(1)]
             const bulk = asService(users.plan, () =>
                 invoke(P + "batch#ProductionAction", {operationKey: key(), action: "release", workEffortIds: runs})
             )
-            return {short, boardRefused, generic, approved, boardReleased, runs, bulk}
+            return {short, boardRefused, generic, asked, approved, boardReleased, runs, bulk}
         },
-        then({short, boardRefused, generic, approved, boardReleased, runs, bulk}) {
+        then({short, boardRefused, generic, asked, approved, boardReleased, runs, bulk}) {
             boardRefused.includes("SHORTAGE")
+            asked == ""
             generic.includes("TRANSITION_INVALID")
             approved == ""
             boardReleased == ""
@@ -251,20 +254,27 @@ feature("Product360's Open runs link, the palette and record links open the work
 const KIT = "BOSS_MFG_SPEC_KIT",
     KIT_FACILITY = "BOSS_MFG_SPEC_KITS"
 function withKit(action) {
-    // Retail's preference row (its own, else the one it inherits)
-    const preference = system(
-        () =>
-            invoke("mantle.ledger.LedgerServices.find#PartyAcctgPreference", {organizationPartyId: "ORG_ZIZI_RETAIL"})
-                .partyAcctgPreference
-    )
-    const flags = ["forwardIssuanceRepostEnabled", "forwardReceiptRepostEnabled", "kitCostFromComponents"]
-    const before = Object.fromEntries(flags.map(flag => [flag, preference[flag] ?? null]))
+    // Retail's switches in effect (its AccountingPolicy and operation policy, its own else the ones it inherits: R42), set on
+    // Retail and put back as they were
+    const before = system(() => {
+        const accounting = ec.resource
+            .script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js")
+            .accounting("ORG_ZIZI_RETAIL")
+        const kitCost = ec.resource.script("component://mr-mantle/service/mantle/work/KitCost.js").enabled("ORG_ZIZI_RETAIL")
+        return {
+            forwardIssuanceRepostEnabled: accounting.forwardIssuanceRepostEnabled,
+            forwardReceiptRepostEnabled: accounting.forwardReceiptRepostEnabled,
+            kitCostFromComponents: kitCost ? "Y" : "N"
+        }
+    })
+    const flags = Object.keys(before)
     const setFlags = values =>
         system(() =>
-            invoke(
-                "update#mantle.ledger.config.PartyAcctgPreference",
-                Object.assign({organizationPartyId: preference.organizationPartyId}, values)
-            )
+            invoke("mantle.ledger.LedgerServices.store#OrganizationSwitches", {
+                organizationPartyId: "ORG_ZIZI_RETAIL",
+                settings: values,
+                changeReason: "Spec kit flags"
+            })
         )
     setFlags(Object.fromEntries(flags.map(flag => [flag, "Y"])))
     try {
