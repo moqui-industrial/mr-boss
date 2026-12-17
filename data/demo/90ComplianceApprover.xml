@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<entity-facade-xml type="demo">
+    <!-- The demo approver of mantle-compliance (cmp.approver, its data/95_CmpDemoApprover.xml) in the BOSS groups of a method
+        approver, as catalog.method.approve of 42Users.xml: BOSS_USERS opens Commons, BOSS_PRODUCTS the Products app and
+        BOSS_MANUFACTURING_METHOD_APPROVE its Approvals, where a bill loaded by a compliance intake is released by another user
+        than the one who loaded it. The user belongs to mantle-compliance, which this component does not depend on: a group
+        member has no foreign key to its account, so the rows load, and do nothing, where mantle-compliance is not present. -->
+    <moqui.security.UserGroupMember userGroupMemberId="BOSS_CMP_APPROVER_1" userGroupId="BOSS_USERS" userId="CMP_DEMO_APPROVER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="BOSS_CMP_APPROVER_2" userGroupId="BOSS_PRODUCTS" userId="CMP_DEMO_APPROVER" fromDate="2026-01-01 00:00:00"/>
+    <moqui.security.UserGroupMember userGroupMemberId="BOSS_CMP_APPROVER_3" userGroupId="BOSS_MANUFACTURING_METHOD_APPROVE" userId="CMP_DEMO_APPROVER" fromDate="2026-01-01 00:00:00"/>
+</entity-facade-xml>
