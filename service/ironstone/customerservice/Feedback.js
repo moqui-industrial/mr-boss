@@ -28,7 +28,7 @@ const LIST_LIMIT = 200
 const answeredStates = ["FinResponded"]
 const deliveredStates = ["FinSent", "FinResponded", "FinExpired"]
 
-const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
+const {blank, statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const L = words => ec.l10n.localize(words)
 const nowMs = () => Number(ms(ec.user.nowTimestamp))
 const dateText = value => (value == null ? "" : ec.l10n.format(new Date(Number(ms(value))), "d MMM yyyy"))
@@ -78,7 +78,7 @@ function formSummary(form, currentPolicy) {
     const rating = feedback.ratingOf(feedback.formFields(form.formId))
     const published = !!rating
     const periods = periodsOf(form.formId)
-    const answered = find(INVITATION, {formId: form.formId, statusEnumId: "FinResponded"}).count()
+    const answered = find(INVITATION, {formId: form.formId, statusId: "FinResponded"}).count()
     return {
         formId: form.formId,
         description: form.description || form.formId,
@@ -236,7 +236,7 @@ function findCaseResponses(p) {
     if (period.thruMs) query = query.condition("createdDate", "less", new Date(period.thruMs))
     query = ownerCondition(query, userScope)
     if (!blank(p.customerPartyId)) query = query.condition("partyId", p.customerPartyId)
-    if (!blank(p.statusEnumId)) query = query.condition("statusEnumId", p.statusEnumId)
+    if (!blank(p.statusId)) query = query.condition("statusId", p.statusId)
     if (!blank(p.score)) query = query.condition("score", Number(p.score))
     const scanned = Array.from(query.orderBy("-createdDate").limit(MAX_SCAN).list())
     // the queue and team are the case's: read once per case
@@ -257,8 +257,8 @@ function findCaseResponses(p) {
         if (teamQueues && !teamQueues.includes(request?.requestCategoryId)) return false
         return true
     })
-    const answered = kept.filter(row => answeredStates.includes(row.statusEnumId))
-    const delivered = kept.filter(row => deliveredStates.includes(row.statusEnumId))
+    const answered = kept.filter(row => answeredStates.includes(row.statusId))
+    const delivered = kept.filter(row => deliveredStates.includes(row.statusId))
     const distribution = []
     if (rating)
         for (let score = rating.high; score >= rating.low; score--) {
@@ -299,12 +299,12 @@ function findCaseResponses(p) {
             caseUrl: caseUrl || "",
             customerText: cs.partyName(row.partyId),
             episodeText: episodeText(row),
-            stateText: enumText(row.statusEnumId),
+            stateText: statusText(row.statusId),
             sentText: dateText(row.sentDate),
             respondedText: dateText(row.responseDate),
             scoreText: row.score == null ? "" : row.score + (rating ? " / " + rating.high : ""),
             commentText: comments.get(row.formInvitationId) || "",
-            followUpText: followUp ? enumText(followUp.statusEnumId) : row.score != null ? L("None") : ""
+            followUpText: followUp ? statusText(followUp.statusId) : row.score != null ? L("None") : ""
         }
     })
     return Object.assign(empty, {
@@ -329,7 +329,7 @@ function episodeText(invitation) {
     if (invitation.contextRecordEntityName !== EPISODE) return L("The case")
     const episode = one(EPISODE, {caseSlaEpisodeId: invitation.contextRecordId})
     return episode
-        ? L("Resolution") + " " + (episode.sequenceNum || 1) + " · " + enumText(episode.stateEnumId)
+        ? L("Resolution") + " " + (episode.sequenceNum || 1) + " · " + statusText(episode.statusId)
         : invitation.contextRecordId
 }
 
@@ -411,15 +411,15 @@ function getCaseResponse(p) {
         followUp: followUp
             ? {
                   followUpId: followUp.feedbackFollowUpId,
-                  statusEnumId: followUp.statusEnumId,
-                  stateText: enumText(followUp.statusEnumId),
+                  statusId: followUp.statusId,
+                  stateText: statusText(followUp.statusId),
                   teamText: followUp.teamPartyId ? cs.partyName(followUp.teamPartyId) : "",
                   assigneePartyId: followUp.assigneePartyId || "",
                   assigneeText: followUp.assigneePartyId ? cs.partyName(followUp.assigneePartyId) : L("Unassigned"),
                   dueText: dateText(followUp.dueDate),
                   actionEnumId: followUp.actionEnumId || "",
                   actionText: followUp.actionEnumId ? enumText(followUp.actionEnumId) : "",
-                  note: followUp.note || "",
+                  note: followUp.comments || "",
                   canRecord: manager || teamMember,
                   canAssign: manager,
                   teamOptions
@@ -445,7 +445,7 @@ function csatMeasure(p) {
         return high != null && Number(row.score) >= high - 1
     }
     const window = (fromMs, thruMs) => {
-        let query = find(INVITATION, {statusEnumId: "FinResponded"})
+        let query = find(INVITATION, {statusId: "FinResponded"})
             .condition("responseDate", "greater-equals", new Date(fromMs))
             .condition("responseDate", "less", new Date(thruMs))
             .condition("score", "is-not-null", null)
