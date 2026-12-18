@@ -79,7 +79,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <default-field title="Variance reason" tooltip="Empty: found or lost by sign">
                                             <drop-down allow-empty="true">
                                                 <dynamic-options transition="countChoices"
-                                                        parameter-map="{choice:'varianceReasons'}"/>
+                                                        parameter-map="{choice:'varianceReasons'}" server-search="false"/>
                                             </drop-down>
                                         </default-field>
                                     </field>
@@ -191,13 +191,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </field>
                             <field name="statusText">
                                 <default-field title="State">
-                                    <render-mode>
-                                        <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${
-                                            statusColor}">${WebUtilities.encodeHtml(statusText)}</q-chip>]]></text>
-                                        <text type="tui"><![CDATA[${JSON.stringify({t: "text", style: "strong",
-                                            text: statusText})}]]></text>
-                                        <text type="html">${statusText}</text>
-                                    </render-mode>
+                                    <status-chip text="${statusText}" color="${statusColor}"/>
                                 </default-field>
                             </field>
                             <field name="resultText">
@@ -239,7 +233,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                 <default-field title="Reason" tooltip="Required to carry the variance">
                                                     <drop-down allow-empty="true">
                                                         <dynamic-options transition="countChoices"
-                                                                parameter-map="{choice:'varianceReasons'}"/>
+                                                                parameter-map="{choice:'varianceReasons'}" server-search="false"/>
                                                     </drop-down>
                                                 </default-field>
                                             </field>

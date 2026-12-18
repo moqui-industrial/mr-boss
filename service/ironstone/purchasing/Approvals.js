@@ -13,8 +13,7 @@ const RULE = "mantle.order.purchase.PurchaseApprovalRule"
 const kinds = ["PasOrder", "PasAgreement", "PasRequest", "PasAward", "PasSupplier"]
 // the approval topics Purchasing lists (Approvals.xml); P10 adds the purchase request's and P12 the award's
 const topics = ["PurchaseOrderApproval", "PurchaseSupplierApproval", "PurchaseRequestApproval", "PurchaseAwardApproval"]
-const blank = value => value == null || String(value).trim() === ""
-const enumText = enumId => (enumId ? one("moqui.basic.Enumeration", {enumId})?.description || enumId : "")
+const {blank, enumText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const userName = userId => (userId ? one("moqui.security.UserAccount", {userId})?.userFullName || userId : "")
 const amountText = (value, currencyUomId) =>
     value == null ? "" : currencyUomId ? ec.l10n.formatCurrency(lib.money(value, currencyUomId), currencyUomId) : String(value)
@@ -195,7 +194,6 @@ function today(p) {
 
 // ===== choices =====
 const choiceLimit = 30
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
 const approveGroupIds = () =>
     rows("moqui.security.UserGroupPermission", {userPermissionId: "PURCHASE_APPROVE"})
         .filter(row => lib.active(row))
@@ -264,7 +262,7 @@ function categoryChoices(term, selected) {
         query = query.condition(
             factory.makeCondition(
                 ["productCategoryId", "categoryName"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )

@@ -85,7 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="countModeEnumId">
                                     <default-field title="Mode">
                                         <drop-down allow-empty="false">
-                                            <dynamic-options transition="countChoices" parameter-map="{choice:'countModes'}"/>
+                                            <dynamic-options transition="countChoices" parameter-map="{choice:'countModes'}" server-search="false"/>
                                         </drop-down>
                                     </default-field>
                                 </field>
@@ -100,7 +100,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="scopeLocationTypeEnumId">
                                     <default-field title="Location type">
                                         <drop-down allow-empty="true">
-                                            <dynamic-options transition="countChoices" parameter-map="{choice:'locationTypes'}"/>
+                                            <dynamic-options transition="countChoices" parameter-map="{choice:'locationTypes'}" server-search="false"/>
                                         </drop-down>
                                     </default-field>
                                 </field>
@@ -137,7 +137,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="scopeAbcClassEnumId">
                                     <default-field title="ABC class">
                                         <drop-down allow-empty="true">
-                                            <dynamic-options transition="countChoices" parameter-map="{choice:'abcClasses'}"/>
+                                            <dynamic-options transition="countChoices" parameter-map="{choice:'abcClasses'}" server-search="false"/>
                                         </drop-down>
                                     </default-field>
                                 </field>
@@ -239,13 +239,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </field>
                             <field name="statusText">
                                 <default-field title="State">
-                                    <render-mode>
-                                        <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${
-                                            statusColor}">${WebUtilities.encodeHtml(statusText)}</q-chip>]]></text>
-                                        <text type="tui"><![CDATA[${JSON.stringify({t: "text", style: "strong",
-                                            text: statusText})}]]></text>
-                                        <text type="html">${statusText}</text>
-                                    </render-mode>
+                                    <status-chip text="${statusText}" color="${statusColor}"/>
                                 </default-field>
                             </field>
                             <field name="countDateText">

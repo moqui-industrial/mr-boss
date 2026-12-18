@@ -59,6 +59,11 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="ironstone.commons.ContactServices.store#ContactInfoPurpose"/>
         <default-response url="."/>
     </transition>
+    <!-- Big-Reviews1 6.11 (Easy-Wins C2-8): an expired email, phone, website or address back, by its latest period -->
+    <transition name="contactInfoRestore">
+        <service-call name="ironstone.commons.ContactServices.restore#ContactInfo"/>
+        <default-response url="."/>
+    </transition>
     <transition name="contactRelationshipAdd">
         <service-call name="ironstone.commons.ContactServices.add#ContactRelationship" in-map="{partyId:partyId, otherPartyId:otherPartyId,
                 relationshipTypeEnumId:relationshipTypeEnumId, relationshipName:relationshipName, reverse:(direction == 'from')}"/>
@@ -161,6 +166,24 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
+    <!-- Big-Reviews1 6.11 (Easy-Wins D-13): the city of a postal code, for the address forms' city as the code is typed: the local
+        Geo data's place (org.moqui.maps.MapServices.get#PostalLocation, public reference data every signed-in user may read, no
+        outside request), only when the code has one match with one place name; nothing otherwise, so the city typed stays -->
+    <transition name="contactPostalCity" read-only="true">
+        <actions><script><![CDATA[
+            let city = ''
+            if (postalCode && countryGeoId) {
+                const out = ec.service.sync().name('org.moqui.maps.MapServices.get#PostalLocation').parameters({countryGeoId: countryGeoId,
+                    postalCode: postalCode}).requireNewTransaction(true).call() || {}
+                ec.message.clearErrors()
+                const matches = Array.from(out.matches || [])
+                const names = matches.length === 1 ? Array.from(matches[0].placeNames || []) : []
+                if (!out.ambiguous && names.length === 1) city = String(names[0].name || '')
+            }
+            ec.web.sendTextResponse(city)
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
     <!-- the states or regions of a country, for the address forms -->
     <transition name="contactGeoRegions" read-only="true">
         <actions>
@@ -231,6 +254,8 @@ along with this software (see the LICENSE.md file). If not, see
                     photoAvatarHtml = '<m-avatar name="' + enc(record.name) + '"' + (avatarUrl ? ' image="' + enc(avatarUrl) + '"' : '') + ' size="72px"></m-avatar>'
                     const tabs = [['overview', 'Overview'], ['activity', 'Activity'], ['calendar', 'Calendar'], ['tasks', 'Tasks'], ['requests', 'Requests'],
                         ['files', 'Files'], ['consent', 'Consent']]
+                    // the terminal's tabs, as links
+                    tabLinks = tabs.map(([key, label]) => ({key, text: L(label), url: linkTo({partyId: recordPartyId, tab: key})}))
                     tabsHtml = '<q-tabs dense no-caps inline-label narrow-indicator outside-arrows mobile-arrows align="left" active-color="primary" indicator-color="primary"'
                             + ' class="text-grey-8 m-contact-tabs" model-value="' + enc(tab) + '">' + tabs.map(([key, label]) => {
                                 const url = linkTo({partyId: recordPartyId, tab: key})
@@ -243,6 +268,9 @@ along with this software (see the LICENSE.md file). If not, see
                     const quick = (kind, label, icon) => '<q-btn unelevated no-caps dense class="m-btn-tonal q-ml-xs" icon="' + icon + '" label="' + enc(L(label)) + '"'
                             + ' @click="$root.openQuickCreate({url: \'' + enc(quickPath) + '?kind=' + kind + '\', label: \'' + enc(L(label).replace(/['\\]/g, '')) + '\'})"></q-btn>'
                     quickHtml = quickPath ? quick('event', 'New event', 'sym_o_event') + quick('task', 'New task', 'sym_o_task_alt') : ''
+                    // the terminal's: Quick create's screen on the contact, as the shell's dialog has it
+                    quickLinks = !quickPath ? [] : [['event', 'New event'], ['task', 'New task']].map(([kind, label]) => ({text: L(label),
+                        url: quickPath + '?' + moqui_query({kind, recordEntity: 'mantle.party.Party', recordId: recordPartyId, recordTitle: record.name || ''})}))
                     const composePath = appPath('//Comms/Inbox/Compose')
                     composeUrl = record.primaryEmail && composePath ? composePath + '?' + moqui_query({to: record.primaryEmail, recordEntity: 'mantle.party.Party', recordId: recordPartyId}) : null
                     function moqui_query(params) { return Object.keys(params).map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(params[key])).join('&') }
@@ -299,7 +327,9 @@ along with this software (see the LICENSE.md file). If not, see
                         <container style="row items-start q-col-gutter-x-md q-col-gutter-y-sm">
                             <container style="col-12 col-md m-record-title">
                                 <container style="row items-center no-wrap">
-                                    <render-mode><text type="qvt"><![CDATA[<div class="q-mr-md m-contact-avatar">${avatarHtml}</div>]]></text></render-mode>
+                                    <render-mode><text type="qvt"><![CDATA[<div class="q-mr-md m-contact-avatar">${avatarHtml}</div>]]></text>
+                                        <!-- the terminal: the name beside it says who it is -->
+                                        <text type="tui"><![CDATA[[]]]></text></render-mode>
                                     <container style="col">
                                         <container style="row items-center q-gutter-x-sm">
                                             <label text="${record.name}" type="h5"/>
@@ -319,12 +349,16 @@ along with this software (see the LICENSE.md file). If not, see
                             <!-- the actions at its right (in the split's narrow pane under it): email; chat with a contact who is a user; new event and task; the rest in More -->
                             <container style="${inSplit ? 'col-12 row items-center q-gutter-y-xs m-contact-actions' : 'col-12 col-md-auto row items-center q-gutter-y-xs m-record-actions m-contact-actions'}">
                                 <section name="EmailAction" condition="composeUrl"><widgets>
-                                    <render-mode><text type="qvt"><![CDATA[<m-link href="${composeUrl}"><q-btn unelevated no-caps dense color="primary" icon="sym_o_mail" label="${ec.l10n.localize('Email')}"></q-btn></m-link>]]></text></render-mode>
+                                    <render-mode><text type="qvt"><![CDATA[<m-link href="${composeUrl}"><q-btn unelevated no-caps dense color="primary" icon="sym_o_mail" label="${ec.l10n.localize('Email')}"></q-btn></m-link>]]></text>
+                                        <text type="tui"><![CDATA[${JSON.stringify({t: "link", text: ec.l10n.localize('Email'), url: composeUrl})}]]></text></render-mode>
                                 </widgets></section>
                                 <section name="ChatAction" condition="chatUrl"><widgets>
-                                    <render-mode><text type="qvt"><![CDATA[<m-link href="${chatUrl}" class="q-ml-xs"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_chat" label="${ec.l10n.localize('Chat')}"></q-btn></m-link>]]></text></render-mode>
+                                    <render-mode><text type="qvt"><![CDATA[<m-link href="${chatUrl}" class="q-ml-xs"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_chat" label="${ec.l10n.localize('Chat')}"></q-btn></m-link>]]></text>
+                                        <text type="tui"><![CDATA[${JSON.stringify({t: "link", text: ec.l10n.localize('Chat'), url: chatUrl})}]]></text></render-mode>
                                 </widgets></section>
-                                <render-mode><text type="qvt"><![CDATA[${quickHtml}]]></text></render-mode>
+                                <render-mode><text type="qvt"><![CDATA[${quickHtml}]]></text>
+                                    <!-- the terminal: Quick create's screen on the contact -->
+                                    <text type="tui"><![CDATA[${JSON.stringify(quickLinks.map((quickLink) => ({t: "link", text: quickLink.text, url: quickLink.url})))}]]></text></render-mode>
                                 <button-menu text="More" icon="more_horiz" style="q-ml-xs">
                                     <container-dialog id="ContactAddToBookDialog" button-text="Add to a book or group" icon="sym_o_bookmark_add" width="520" title="Add to a book or group"
                                             condition="bookOptions.length">
@@ -334,7 +368,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                 <drop-down><list-options list="bookOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
                                             <field name="contactBookGroupIdList"><default-field title="Groups">
                                                 <drop-down allow-multiple="true" allow-empty="true">
-                                                    <dynamic-options transition="contactBookGroups" depends-optional="true"><depends-on field="contactBookId"/></dynamic-options>
+                                                    <dynamic-options transition="contactBookGroups" depends-optional="true" server-search="false"><depends-on field="contactBookId"/></dynamic-options>
                                                 </drop-down></default-field></field>
                                             <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                                         </form-single>
@@ -354,7 +388,9 @@ along with this software (see the LICENSE.md file). If not, see
                                     <container-dialog id="ContactPhotoDialog" button-text="${record.hasFaceImage ? 'Change photo' : 'Add a photo'}" icon="sym_o_add_a_photo"
                                             width="480" title="Photo of ${record.name}" condition="canEdit">
                                         <container style="row items-center no-wrap q-col-gutter-md m-contact-photo-row">
-                                            <render-mode><text type="qvt"><![CDATA[<div class="col-auto">${photoAvatarHtml}</div>]]></text></render-mode>
+                                            <render-mode><text type="qvt"><![CDATA[<div class="col-auto">${photoAvatarHtml}</div>]]></text>
+                                                <!-- the terminal: whether there is one, as the dialog's title and fields say -->
+                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: record.hasFaceImage ? ec.l10n.localize('A photo is set') : ec.l10n.localize('No photo')})}]]></text></render-mode>
                                             <container style="col">
                                                 <form-single name="ContactPhotoUpload" transition="contactAvatarUpload">
                                                     <field name="partyId" from="recordPartyId"><default-field><hidden/></default-field></field>
@@ -388,13 +424,14 @@ along with this software (see the LICENSE.md file). If not, see
                             </container>
                         </container>
                     </container>
+                    <!-- a box, as the merged banner below, so the terminal shows it too -->
                     <section name="PersonalBanner" condition="isPersonal"><widgets>
-                        <render-mode><text type="qvt"><![CDATA[<q-banner dense rounded class="m-tonal text-info q-mb-sm" data-banner="personal"><template v-slot:avatar><q-icon name="sym_o_lock" size="sm"></q-icon></template>]]></text></render-mode>
-                        <label type="span" text="${personalBanner}"/>
-                        <section name="LinkHint" condition="access.isMine"><widgets>
-                            <label type="span" text=" · Link it to a directory party to share it with your organization." style="m-muted"/>
-                        </widgets></section>
-                        <render-mode><text type="qvt"><![CDATA[</q-banner>]]></text></render-mode>
+                        <container-box type="info"><box-body>
+                            <label type="span" text="${personalBanner}"/>
+                            <section name="LinkHint" condition="access.isMine"><widgets>
+                                <label type="span" text=" · Link it to a directory party to share it with your organization." style="m-muted"/>
+                            </widgets></section>
+                        </box-body></container-box>
                     </widgets></section>
                     <section name="MergedBanner" condition="access.isDisabled"><widgets>
                         <container-box type="warning"><box-body>
@@ -405,7 +442,10 @@ along with this software (see the LICENSE.md file). If not, see
                         </box-body></container-box>
                     </widgets></section>
 
-                    <render-mode><text type="qvt"><![CDATA[${tabsHtml}]]></text></render-mode>
+                    <render-mode><text type="qvt"><![CDATA[${tabsHtml}]]></text>
+                        <!-- the terminal: the tabs as links, the open one as text -->
+                        <text type="tui"><![CDATA[${JSON.stringify(tabLinks.map((tabLink) => tabLink.key === tab ? {t: "text", text: '[' + tabLink.text + ']'}
+                            : {t: "link", text: tabLink.text, url: tabLink.url}))}]]></text></render-mode>
 
                     <!-- ===== Overview ===== -->
                     <section name="OverviewTab" condition="tab == 'overview'"><widgets>
@@ -468,7 +508,8 @@ along with this software (see the LICENSE.md file). If not, see
                                             (ironstone.commons.ContactServices.get#ContactRecord over mantle.party.ContactServices.get#PartyContactInfo) -->
                                         <container-box><box-header title="Contact info"/>
                                             <box-toolbar>
-                                                <render-mode><text type="qvt"><![CDATA[<m-link href="${showExpiredUrl}" class="q-mr-sm text-caption">${showExpired == 'Y' || rec.expiredCount ? expiredText : ''}</m-link>]]></text></render-mode>
+                                                <render-mode><text type="qvt"><![CDATA[<m-link href="${showExpiredUrl}" class="q-mr-sm text-caption">${showExpired == 'Y' || rec.expiredCount ? expiredText : ''}</m-link>]]></text>
+                                                    <text type="tui"><![CDATA[${JSON.stringify(showExpired == 'Y' || rec.expiredCount ? [{t: "link", text: expiredText, url: showExpiredUrl}] : [])}]]></text></render-mode>
                                                 <container-dialog id="ContactInfoAddDialog" button-text="Add" icon="add" width="520" title="Add contact info" condition="canEditIdentity">
                                                     <form-single name="ContactInfoAdd" transition="contactInfoStore" focus-field="emailAddress">
                                                         <field name="partyId" from="recordPartyId"><default-field><hidden/></default-field></field>
@@ -550,6 +591,11 @@ along with this software (see the LICENSE.md file). If not, see
                                                             <link url="contactInfoPurpose" link-type="hidden-form-link" icon="sym_o_delete" text="" tooltip="Remove" style="m-btn-flat"
                                                                     confirmation="Remove ${value}?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, currentPeriodIds:currentPeriodIds, remove:'true'}"/>
                                                         </container>
+                                                    </conditional-field><conditional-field condition="canEditIdentity &amp;&amp; expired &amp;&amp; !readOnly" title="">
+                                                        <link url="contactInfoRestore" link-type="hidden-form-link" icon="sym_o_restore" text="" tooltip="Restore"
+                                                                style="m-btn-flat" confirmation="Restore ${value}?"
+                                                                parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, partyContactMechId:purposeList.filter((p) =&gt; p.expired)
+                                                                    .sort((a, b) =&gt; (b.fromDate || 0) - (a.fromDate || 0))[0]?.partyContactMechId}"/>
                                                     </conditional-field><default-field title=""><display text=""/></default-field></field>
                                                     <form-list-column><field-ref name="value"/><field-ref name="detailText"/></form-list-column>
                                                     <form-list-column><field-ref name="rowActions"/></form-list-column>
@@ -574,7 +620,8 @@ along with this software (see the LICENSE.md file). If not, see
                                                             </entity-options></drop-down></default-field></field>
                                                         <field name="address1"><default-field title="Street"><text-line size="40"/></default-field></field>
                                                         <field name="address2"><default-field title="Street line 2"><text-line size="40"/></default-field></field>
-                                                        <field name="city"><default-field title="City"><text-line size="20"/></default-field></field>
+                                                        <field name="city"><default-field title="City"><text-line size="20" default-transition="contactPostalCity">
+                                                            <depends-on field="postalCode"/><depends-on field="countryGeoId"/></text-line></default-field></field>
                                                         <field name="postalCode"><default-field title="Postal code"><text-line size="10"/></default-field></field>
                                                         <field name="countryGeoId"><default-field title="Country">
                                                             <drop-down allow-empty="true" no-current-selected-key="USA"><entity-options key="${geoId}" text="${geoName}">
@@ -616,7 +663,8 @@ along with this software (see the LICENSE.md file). If not, see
                                                                     <field name="contactMechPurposeId" from="currentPurpose?.contactMechPurposeId"><default-field><hidden/></default-field></field>
                                                                     <field name="address1"><default-field title="Street"><text-line size="40"/></default-field></field>
                                                                     <field name="address2"><default-field title="Street line 2"><text-line size="40"/></default-field></field>
-                                                                    <field name="city"><default-field title="City"><text-line size="20"/></default-field></field>
+                                                                    <field name="city"><default-field title="City"><text-line size="20" default-transition="contactPostalCity">
+                                                                        <depends-on field="postalCode"/><depends-on field="countryGeoId"/></text-line></default-field></field>
                                                                     <field name="postalCode"><default-field title="Postal code"><text-line size="10"/></default-field></field>
                                                                     <field name="countryGeoId"><default-field title="Country">
                                                                         <drop-down allow-empty="true"><entity-options key="${geoId}" text="${geoName}">
@@ -638,6 +686,11 @@ along with this software (see the LICENSE.md file). If not, see
                                                             <link url="contactInfoPurpose" link-type="hidden-form-link" icon="sym_o_delete" text="" tooltip="Remove" style="m-btn-flat"
                                                                     confirmation="Remove this address?" parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, currentPeriodIds:currentPeriodIds, remove:'true'}"/>
                                                         </container>
+                                                    </conditional-field><conditional-field condition="canEditIdentity &amp;&amp; expired &amp;&amp; !readOnly" title="">
+                                                        <link url="contactInfoRestore" link-type="hidden-form-link" icon="sym_o_restore" text="" tooltip="Restore"
+                                                                style="m-btn-flat" confirmation="Restore the address ${oneLine}?"
+                                                                parameter-map="{partyId:recordPartyId, contactMechId:contactMechId, partyContactMechId:purposeList.filter((p) =&gt; p.expired)
+                                                                    .sort((a, b) =&gt; (b.fromDate || 0) - (a.fromDate || 0))[0]?.partyContactMechId}"/>
                                                     </conditional-field><conditional-field condition="!expired" title="">
                                                         <container style="row no-wrap justify-end items-center">
                                                             <dynamic-dialog id="LocalMapDialog" button-text="View map" icon="sym_o_map" title="${record.name}" width="760"
@@ -766,7 +819,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                             <drop-down><list-options list="bookOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
                                                         <field name="contactBookGroupIdList"><default-field title="Groups">
                                                             <drop-down allow-multiple="true" allow-empty="true">
-                                                                <dynamic-options transition="contactBookGroups" depends-optional="true"><depends-on field="contactBookId"/></dynamic-options>
+                                                                <dynamic-options transition="contactBookGroups" depends-optional="true" server-search="false"><depends-on field="contactBookId"/></dynamic-options>
                                                             </drop-down></default-field></field>
                                                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                                                     </form-single>
@@ -913,12 +966,14 @@ along with this software (see the LICENSE.md file). If not, see
                     </actions><widgets>
                         <section name="ConsentTabLink" condition="isConsentAdmin &amp;&amp; consentPageUrl"><widgets>
                             <container style="row justify-end q-mb-sm">
-                                <render-mode><text type="qvt"><![CDATA[<m-link href="${consentPageUrl}"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_history" label="${ec.l10n.localize('History and export in Comms Consent')}"></q-btn></m-link>]]></text></render-mode>
+                                <render-mode><text type="qvt"><![CDATA[<m-link href="${consentPageUrl}"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_history" label="${ec.l10n.localize('History and export in Comms Consent')}"></q-btn></m-link>]]></text>
+                                    <text type="tui"><![CDATA[${JSON.stringify({t: "link", text: ec.l10n.localize('History and export in Comms Consent'), url: consentPageUrl})}]]></text></render-mode>
                             </container>
                         </widgets></section>
                         <section name="ConsentTabMarketingLink" condition="marketingConsentUrl"><widgets>
                             <container style="row justify-end q-mb-sm">
-                                <render-mode><text type="qvt"><![CDATA[<m-link href="${marketingConsentUrl}"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_history" label="${ec.l10n.localize('History in Marketing Consent')}"></q-btn></m-link>]]></text></render-mode>
+                                <render-mode><text type="qvt"><![CDATA[<m-link href="${marketingConsentUrl}"><q-btn unelevated no-caps dense class="m-btn-tonal" icon="sym_o_history" label="${ec.l10n.localize('History in Marketing Consent')}"></q-btn></m-link>]]></text>
+                                    <text type="tui"><![CDATA[${JSON.stringify({t: "link", text: ec.l10n.localize('History in Marketing Consent'), url: marketingConsentUrl})}]]></text></render-mode>
                             </container>
                         </widgets></section>
                         <section-include name="ConsentRecordSection" location="component://mr-boss/template/ConsentRecord.xml"/>

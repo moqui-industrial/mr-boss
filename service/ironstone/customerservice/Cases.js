@@ -16,7 +16,7 @@ const openStatuses = ["ReqSubmitted", "ReqReviewed", "ReqInProgress", "ReqWaitin
 const dayMs = 86400000
 const recentDays = 90
 const factory = () => ec.entity.conditionFactory
-const blank = value => value == null || String(value).trim() === ""
+const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const listOf = value =>
     value == null
         ? []
@@ -343,7 +343,7 @@ function casesQuery(userScope, p) {
     if (term)
         query = query.condition(
             factory().makeCondition(
-                ["requestId", "requestName"].map(field => factory().makeCondition(field, "like", cs.likeText(term)).ignoreCase()),
+                ["requestId", "requestName"].map(field => factory().makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -539,7 +539,7 @@ function serviceCustomers(p) {
         .condition(
             factory().makeCondition(
                 ["partyId", "pseudoId", "organizationName", "firstName", "lastName"].map(field =>
-                    factory().makeCondition(field, "like", cs.likeText(term)).ignoreCase()
+                    factory().makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )
@@ -552,7 +552,7 @@ function serviceCustomers(p) {
     // by email or phone: the contact mechanisms' parties, kept to the customers the user serves
     const mechIds = Array.from(
         find("mantle.party.contact.ContactMech")
-            .condition(factory().makeCondition("infoString", "like", cs.likeText(term)).ignoreCase())
+            .condition(factory().makeCondition("infoString", "contains", term).ignoreCase())
             .selectField("contactMechId")
             .limit(limit)
             .list()
@@ -564,7 +564,7 @@ function serviceCustomers(p) {
             .condition(
                 factory().makeCondition(
                     [
-                        factory().makeCondition("contactNumber", "like", cs.likeText(term)),
+                        factory().makeCondition("contactNumber", "contains", term),
                         factory().makeCondition("contactNumber", "like", "%" + digits + "%")
                     ],
                     "or"
@@ -1050,7 +1050,85 @@ function slaMeasures(p) {
     return {configured: true, slaCompliance: measure("all"), firstResponse: measure("first"), resolution: measure("resolution")}
 }
 
+// ===== create#CaseLink (Big-Reviews1 6.11, Easy-Wins C2-11): a case's link for its customer =====
+// A bearer link to the case's page on the organization's Support app (Mantle's CaseView capability: whoever has it reads the
+// case as its customer does and may reply, ask to reopen or cancel it), for an agent who may change the case. It lasts
+// validDays, 1 to linkMaxDays (7 by default), is listed in Commons › Settings › Outside links, where its maker or an issuer of
+// the organization ends it, and its token is answered once. No site with the Support app makes no link.
+const linkMaxDays = 30
+function caseLink(p) {
+    const userScope = cs.required()
+    cs.requireCaseEdit(userScope, p.requestId)
+    const days = blank(p.validDays) ? 7 : Math.floor(Number(p.validDays))
+    if (!(days >= 1 && days <= linkMaxDays))
+        denied("EXPIRY_INVALID", ec.resource.expand("A case's link lasts 1 to ${max} days", "", {max: linkMaxDays}))
+    const theCase = one(REQUEST, {requestId: p.requestId})
+    const apps = ec.resource.script("component://mr-mantle/service/mantle/public/PublicApps.js")
+    if (!apps.sitesFor("support", theCase?.organizationPartyId).length)
+        denied("SITE_REQUIRED", "The organization has no published site with the Support app, so a case has no customer page")
+    const made = lib.call("mantle.party.ExternalAccessServices.create#AccessCapability", {
+        recordType: "Request",
+        recordId: p.requestId,
+        scopes: "CaseView",
+        validDays: days
+    })
+    return {capabilityId: made.capabilityId, url: made.url, thruDate: made.thruDate, thruText: dayText(made.thruDate)}
+}
+
+// ===== suggest#CaseType (Big-Reviews1 6.11, Easy-Wins B-8): a case's type as a model reads the customer's text =====
+// The case's subject and description (what the customer wrote, a mail's text for a case from mail) go to the install's set-up
+// model (ec.llm.classify on the classify binding, else the assist one) as untrusted text, with the case organization's
+// service-enabled types as the labels. The answer is a suggestion only: the agent sets it with the type's own change
+// (update#Case), or not. With no model set up nothing is sent and available is false; a model that fails suggests nothing.
+const modelSetUp = () =>
+    ec.factory.hasFeature("llm") &&
+    ec.llm.isEnabled() &&
+    find("moqui.llm.LlmFeatureBinding", {}).condition("featureId", "in", ["classify", "assist"]).count() > 0
+function suggestType(p) {
+    const userScope = cs.required()
+    cs.requireCaseEdit(userScope, p.requestId)
+    if (!modelSetUp()) return {available: false, suggestion: null}
+    const theCase = one(REQUEST, {requestId: p.requestId})
+    // only a type the case may take (Mantle's retypeRefusal: one its queue takes, never into or out of a warranty claim or a
+    // people case, which keep their own flows), and the type it has
+    const supportCases = ec.resource.script("component://mr-mantle/service/mantle/request/SupportCases.js")
+    const queue = supportCases.queueOf(theCase.requestCategoryId)?.queue || null
+    const fits = requestTypeEnumId =>
+        requestTypeEnumId === theCase.requestTypeEnumId ||
+        !supportCases.retypeRefusal(theCase.organizationPartyId, queue, theCase.requestTypeEnumId, requestTypeEnumId)
+    const types = rows("mantle.request.support.ServiceRequestType", {organizationPartyId: theCase.organizationPartyId})
+        .filter(row => row.serviceEnabled === "Y" && lib.rowInEffect([row]) && fits(row.requestTypeEnumId))
+        .map(row => ({
+            requestTypeEnumId: row.requestTypeEnumId,
+            label: row.customerLabel || cs.enumText(row.requestTypeEnumId)
+        }))
+        .filter((type, index, all) => all.findIndex(other => other.label === type.label) === index)
+    const text = [theCase.requestName, theCase.description].filter(Boolean).join("\n\n").slice(0, 8000)
+    if (types.length < 2 || !text.trim()) return {available: true, suggestion: null}
+    let label = null
+    try {
+        label = ec.llm.classify(
+            text,
+            types.map(type => type.label),
+            {allowInTransaction: true}
+        )
+    } catch (error) {
+        ec.logger.warn("Case " + p.requestId + ": no type was suggested: " + (error?.message ?? error))
+        return {available: true, suggestion: null}
+    }
+    const suggested = types.find(type => type.label === label) || null
+    return {
+        available: true,
+        suggestion: suggested && {
+            requestTypeEnumId: suggested.requestTypeEnumId,
+            label: suggested.label,
+            current: suggested.requestTypeEnumId === theCase.requestTypeEnumId
+        }
+    }
+}
+
 const operations = {
+    suggestType,
     findCases,
     queueCounts,
     myCounts,
@@ -1059,9 +1137,12 @@ const operations = {
     caseDetail,
     applyBatch,
     today,
-    slaMeasures
+    slaMeasures,
+    caseLink
 }
 ;({
+    // Big-Reviews1 6.11 (B-8): whether a model is set up to suggest a case's type (CaseDetail offers Suggest a type only then)
+    modelSetUp,
     openStatuses,
     bandRows,
     mappingsOf,

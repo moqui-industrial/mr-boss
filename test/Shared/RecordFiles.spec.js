@@ -526,6 +526,35 @@ feature("the record folder's versions and files: refused outside the record's fo
     },
 })
 
+// Big-Reviews1 6.4 (Joins A2-01, A2-06): a file of the record's folder previews by its kind after the record's check of its
+// path, an image's picture comes from thumb, a path outside the folder is refused; and the record's files as one zip
+feature("a record folder's file previews by its kind, a path outside the folder is refused, and the files download as one zip", {
+    allowMessageErrors: true,
+    when() {
+        const data = call_("filesData", request)
+        const text = call_("preview", Object.assign({ drivePath: fileNamed(data, "calendar-options.txt").drivePath }, request))
+        const picture = call_("thumb", Object.assign({ drivePath: fileNamed(data, "team-calendar.png").drivePath, size: "64" }, request))
+        const outside = call_("preview", Object.assign({ drivePath: "request/OTHER_REQUEST/content_X/x.txt" }, request))
+        const zip = call_("downloadZip", request)
+        const hidden = call_("downloadZip", { recordEntity: "mantle.party.Party", recordId: "BOSS_TEST_FILES_PRIVATE" })
+        return { text, picture, outside, zip, hidden }
+    },
+    then({ text, picture, outside, zip, hidden }) {
+        text.status == 200
+        text.json.kind == "text"
+        text.json.text.includes("Shared calendar in Commons")
+        text.json.previewLocation === undefined
+        picture.status == 200
+        picture.output.length > 0
+        !picture.output.startsWith("{")
+        outside.status == 400
+        outside.errors.includes("Not a file of this record")
+        zip.status == 200
+        zip.output.startsWith("PK")
+        hidden.status == 400
+    },
+})
+
 // ACC-UI-006: in the terminal a record screen's record-files element loads the app root's RecordFiles panel on its record, as the
 // qvt client does, rather than a placeholder whose browser key followed the focused link
 feature("a record's Files tab in the terminal loads the app's RecordFiles panel on that record", {
@@ -540,5 +569,24 @@ feature("a record's Files tab in the terminal loads the app's RecordFiles panel 
         /RecordFiles\?[^"]*recordEntity=mantle\.work\.effort\.WorkEffort/.test(output)
         /recordId=IRON/.test(output)
         !/"t":"placeholder"[^}]*record-files/.test(output)
+    }
+})
+
+// Big-Reviews1 small faults 6: the terminal twin (RecordFilesTui) offers what a terminal can of the browser's zip and previews,
+// as links that download: all the files as one zip, and a picture's or a PDF's preview (a file of the record's folder by its
+// thumb, another inline); one tui render of the demo request's files
+feature("the terminal's files have the zip and the previews as download links", {
+    when() {
+        const out = ec.screen.makeTest().rootScreen(commons).renderMode("tui").render("RecordFiles/RecordFilesTui", request, null)
+        ec.message.clearErrors()
+        return { status: out.status, output: String(out.output || "") }
+    },
+    then({ status, output }) {
+        status == 200
+        !output.includes("Error rendering") && !output.includes("Exception in render")
+        output.includes("team-calendar.png")
+        /RecordFiles\/downloadZip\?[^"]*recordId=BOSS_DEMO_REQUEST/.test(output)
+        /RecordFiles\/thumb\?[^"]*drivePath=[^"]*team-calendar\.png/.test(output)
+        !/RecordFiles\/thumb\?[^"]*calendar-options\.txt/.test(output)
     }
 })

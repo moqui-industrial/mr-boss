@@ -36,6 +36,8 @@ const capabilityPermissions = {
     policyManage: "STOCK_POLICY_MANAGE",
     // P13: carrier methods and gateway bindings (Carriers)
     carrierEdit: "SHIPPING_CARRIER_EDIT",
+    // Big-Reviews1 E:C1-6: taking a shipped shipment back to packed, or a delivered one to shipped (unship#Shipment)
+    unship: "SHIPMENT_UNSHIP",
     financialRead: "ACCOUNTING_VIEW"
 }
 
@@ -148,9 +150,7 @@ function facilityIds(userScope) {
 function facilityName(facility) {
     return facility ? facility.facilityName || facility.facilityId : ""
 }
-function statusText(statusId) {
-    return statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : ""
-}
+const {statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 
 // The selected facility: the user's preference when it is one of their facilities, else their only facility, else none.
 // The preference never widens the scope.

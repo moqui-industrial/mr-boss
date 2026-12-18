@@ -136,8 +136,7 @@ function required(userScope = scope()) {
 const owns = (userScope, partyId) => !userScope.ownerIds || (!!partyId && userScope.ownerIds.includes(partyId))
 const hasRole = (partyId, roleTypeId) => !!partyId && !!one("mantle.party.PartyRole", {partyId, roleTypeId})
 const isInternal = partyId => hasRole(partyId, "OrgInternal")
-const statusText = statusId => (statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : "")
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
+const {statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 // a party's name, another user's personal contact by its ID (EntityLib partyName)
 const partyName = partyId => lib.partyName(partyId)
 // The internal organizations a store may belong to: the user's (null for every one).
@@ -171,7 +170,7 @@ function storeOptions(userScope, term, limit) {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["productStoreId", "storeName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["productStoreId", "storeName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -419,7 +418,7 @@ function search(p) {
     const factory = ec.entity.conditionFactory
     const condition = fields =>
         factory.makeCondition(
-            fields.map(field => factory.makeCondition(field, "like", likeText(text)).ignoreCase()),
+            fields.map(field => factory.makeCondition(field, "contains", text).ignoreCase()),
             "or"
         )
     const found = new Map()
@@ -506,7 +505,7 @@ const choiceSources = {
             query = query.condition(
                 factory.makeCondition(
                     ["partyId", "pseudoId", "organizationName", "firstName", "lastName"].map(field =>
-                        factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                        factory.makeCondition(field, "contains", term).ignoreCase()
                     ),
                     "or"
                 )
@@ -786,7 +785,7 @@ function operationLinks() {
     }
 }
 // get#CallContext (Comms' ring bar and call, design §1.4): the caller's open store orders and carts in the user's stores,
-// the caller found by the number's last seven digits among current telephone numbers (as Customer Service's provider);
+// the caller found by the number among current telephone numbers (CallerParties.js);
 // nothing for a user without the order read.
 function callContext(p) {
     const recordList = []
@@ -794,25 +793,8 @@ function callContext(p) {
     if (digits.length < 7 || !ec.user.userId) return {contactList: [], recordList}
     const userScope = scope()
     if (!userScope.read || !userScope.capabilities.orderView) return {contactList: [], recordList}
-    const factory = ec.entity.conditionFactory
-    const last7 = digits.slice(-7)
-    const written = [last7, ...["-", " ", "."].map(separator => last7.slice(0, 3) + separator + last7.slice(3))]
-    const partyIds = Array.from(
-        new Set(
-            Array.from(
-                find("mantle.party.contact.PartyContactMechTelecomNumber")
-                    .condition(
-                        factory.makeCondition(
-                            written.map(form => factory.makeCondition("contactNumber", "like", "%" + form + "%")),
-                            "or"
-                        )
-                    )
-                    .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
-                    .limit(60)
-                    .list()
-            ).map(row => row.partyId)
-        )
-    )
+    // the parties of the number: CallerParties.js's lookup, which every app's call context shares (Big-Reviews1 6.11, D-10)
+    const partyIds = ec.resource.script("component://mr-boss/service/ironstone/shared/CallerParties.js").partiesOfNumber(p.number)
     if (!partyIds.length) return {contactList: [], recordList}
     const found = call("mantle.order.StoreOperationsServices.get#StoreCallRecords", {partyIds})
     for (const record of Array.from(found.records || [])) {
@@ -837,6 +819,77 @@ linkPaths.push("Integrations/Feeds", "Integrations/FeedDetail", "Reports/Channel
 
 // ===== P13: integrations and channel import (design §9) =====
 linkPaths.push("Integrations/Integrations", "Integrations/IntegrationDetail", "Integrations/ChannelImport", "Orders/LogNote")
+
+// ===== Big-Reviews1 (Easy-Wins A1-9): the Commerce today-source =====
+// The work of the user's stores that Commerce staff do, each a count opening its list, only for a user who may act on it: Shop
+// checkouts waiting for staff (COMMERCE_PLACEMENT_RESOLVE with the order read and the Orders area), reviews waiting for a
+// decision (COMMERCE_MERCHANDISE) and channel errors (COMMERCE_CHANNEL_OPERATE). Orders to approve, holds and fulfillment
+// are other apps' work, and Commerce only reads them. Each count is the Mantle service's, which checks the store scope again,
+// called as a probe: a source that fails is logged and the others are shown. Today asks for its own user; another userId gets
+// none.
+const todayBase = {
+    workEffortId: null,
+    requestId: null,
+    dueDate: null,
+    startDate: null,
+    endDate: null,
+    allDay: false,
+    priority: null,
+    statusId: null,
+    assignees: [],
+    canUpdate: false,
+    hasCallLink: false
+}
+const todaySources = {
+    placements: can =>
+        can.placementResolve && can.orderView && can.orders
+            ? {
+                  count: lib.probe("mantle.order.StoreOperationsServices.get#StoreWorkSummary", {}).counts?.stuckPlacements,
+                  title: "Shop checkouts waiting for staff",
+                  url: "/qapps/Commerce/Orders/Orders?attention=stuck"
+              }
+            : null,
+    reviews: can =>
+        can.merchandise
+            ? {
+                  count: lib.probe("mantle.product.StoreMerchandisingServices.find#Reviews", {
+                      statusId: "PrvwPending",
+                      pageIndex: 0,
+                      pageSize: 1
+                  }).reviewsCount,
+                  title: "Product reviews to decide",
+                  url: "/qapps/Commerce/Merchandising/Reviews?statusId=PrvwPending"
+              }
+            : null,
+    channel: can =>
+        can.channelOperate
+            ? {
+                  count: lib.probe("mantle.product.StoreChannelServices.get#ChannelHealth", {}).totals?.attention,
+                  title: "Channel errors in the last 30 days",
+                  url: can.reports ? "/qapps/Commerce/Reports/ChannelHealth" : "/qapps/Commerce/Integrations/Integrations"
+              }
+            : null
+}
+function todayItems(p) {
+    const items = []
+    if (p.userId && p.userId !== ec.user.userId) return {items, label: "Commerce"}
+    const userScope = scope()
+    if (!userScope.read) return {items, label: "Commerce"}
+    for (const [name, source] of Object.entries(todaySources)) {
+        try {
+            const found = source(userScope.capabilities)
+            const count = Number(found?.count || 0)
+            if (count > 0)
+                items.push(
+                    Object.assign({}, todayBase, {kind: "commerce" + name, title: count + " " + found.title, url: found.url})
+                )
+        } catch (error) {
+            ec.logger.error("Commerce Today source " + name + ": " + error.message)
+        }
+    }
+    return {items, label: "Commerce"}
+}
+Object.assign(operations, {todayItems})
 ;({
     recordLink,
     // the scope for a phase's own module and the shared mounts' Commerce branch: the user's scope, the same refusing a user

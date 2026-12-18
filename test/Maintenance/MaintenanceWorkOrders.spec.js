@@ -13,6 +13,7 @@
 const lib = ec.resource.script("component://mr-boss/test/Maintenance/MaintenanceSpecLib.js")
 const {ids, users, asUser, system, refusal, invoke, page} = lib
 const {linkTo} = ec.resource.script("component://mr-boss/test/LinksLib.js")
+const state = {}
 
 spec({
     setupSpec() {
@@ -31,9 +32,12 @@ feature("WorkOrderDetail shows the technician their assigned work order and thei
         const time = asUser(users.tech, () =>
             page("WorkOrders/WorkOrderDetail/Time", {workEffortId: ids.inProgressOrderId, lastStandalone: "true"})
         )
-        return {header, time}
+        const overview = asUser(users.tech, () =>
+            page("WorkOrders/WorkOrderDetail/Overview", {workEffortId: ids.inProgressOrderId, lastStandalone: "true"})
+        )
+        return {header, time, overview}
     },
-    then({header, time}) {
+    then({header, time, overview}) {
         header.errors.length == 0
         header.output.includes("Air handler coil leak")
         header.output.includes("In progress")
@@ -49,6 +53,10 @@ feature("WorkOrderDetail shows the technician their assigned work order and thei
         print.includes('target="_blank"')
         header.output.includes("Add to calendar (.ics)")
         header.output.includes("Add video call")
+        // the Overview: the requirements it meets (none), with Link requirement shown and disabled for the technician
+        overview.errors.length == 0
+        overview.output.includes("This work order meets no recorded requirement.")
+        overview.output.includes("Link requirement")
         time.errors.length == 0
         time.output.includes("Your time: 1.5 h")
         time.output.includes("Traced the leak to the coil header")
@@ -227,6 +235,11 @@ feature(
             // P13: its preventive plans
             equipment.output.includes("Preventive plans")
             equipment.output.includes("Compressor C-1 oil service every 250 hours")
+            // its requirements, each with the work order that is to meet it, and Add requirement for the planner
+            equipment.output.includes("Annual insulation resistance test of the motor")
+            equipment.output.includes("IEC 60204-1")
+            equipment.output.includes("Compressor 500-hour oil service (Tests, Approved)")
+            equipment.output.includes("Add requirement")
             facility.errors.length == 0
             facility.output.includes("Room 102 light flickers")
             facility.output.includes("Air handler coil leak") == false
@@ -282,5 +295,47 @@ feature("Assign and schedule ranks the team's technicians for the work's window:
         typed.some(option => option.value == ids.techPartyId) &&
             typed.every(option => String(option.label).startsWith("Maintenance"))
         planner.length <= 30
+    }
+})
+feature("the work order's project picker finds a project past the first 60 by name, ignoring case", {
+    when() {
+        // 61 open projects of the organization that sort before the one looked for
+        const projectIds = Array.from({length: 62}, (unused, index) => "BOSS_MNT_SPEC_PRJ_" + String(index).padStart(2, "0"))
+        state.projectIds = projectIds
+        const values = projectIds.map((workEffortId, index) =>
+            ec.entity.makeValue("mantle.work.effort.WorkEffort").setAll({
+                workEffortId,
+                workEffortTypeEnumId: "WetProject",
+                ownerPartyId: ids.organizationId,
+                statusId: "WeInPlanning",
+                workEffortName: index ? "AA spec project " + index : "Zz spec charge project"
+            })
+        )
+        system(() => ec.transaction.runRequireNew(60, "Error making the spec projects", () => ec.entity.createBulk(values)))
+        const found = asUser(users.planner, () =>
+            Array.from(
+                invoke("ironstone.maintenance.ContextServices.get#Choices", {
+                    appRoot: "Maintenance",
+                    choice: "projects",
+                    organizationPartyId: ids.organizationId,
+                    term: "zz spec charge"
+                }).options || []
+            ).map(option => option.value)
+        )
+        return {found}
+    },
+    then({found}) {
+        found.join(",") == "BOSS_MNT_SPEC_PRJ_00"
+    },
+    cleanup() {
+        system(() =>
+            ec.transaction.runRequireNew(60, "Error removing the spec projects", () =>
+                ec.entity
+                    .find("mantle.work.effort.WorkEffort")
+                    .condition("workEffortId", "in", state.projectIds)
+                    .disableAuthz()
+                    .deleteAll()
+            )
+        )
     }
 })

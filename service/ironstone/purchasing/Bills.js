@@ -40,9 +40,8 @@ const statusColors = {
     InvoiceCancelled: "grey-8"
 }
 const resultColors = {ImrMatched: "positive", ImrPartial: "warning", ImrException: "negative"}
-const blank = value => value == null || String(value).trim() === ""
+const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const dec = value => toDecimal(value ?? 0)
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
 const quantityText = value => (value == null ? "" : ec.l10n.format(dec(value), "#,##0.###"))
 const money = (value, currencyUomId) =>
     value == null ? "" : ec.l10n.formatCurrency(lib.money(value, currencyUomId), currencyUomId)
@@ -234,14 +233,16 @@ function findBills(p) {
             query = query.condition(
                 factory.makeCondition(
                     ["invoiceId", "referenceNumber", "description"].map(field =>
-                        factory.makeCondition(field, "like", likeText(String(p.text).trim())).ignoreCase()
+                        factory.makeCondition(field, "contains", String(p.text).trim()).ignoreCase()
                     ),
                     "or"
                 )
             )
         return query
     }
-    const paged = lib.page(build().orderBy("-invoiceDate").orderBy("-invoiceId"), p, "billRows", build().count())
+    const paged = lib.page(build().orderBy("-invoiceDate").orderBy("-invoiceId"), p, "billRows", build().count(), {
+        noLimitCap: purchasing.exportCap
+    })
     const result = Object.assign({}, paged, {
         billRows: billRows(paged.rows, userScope.capabilities),
         viewLabel: view ? view.label : "All"
@@ -790,7 +791,7 @@ function orderChoices(userScope, term, selected, p) {
         query = query.condition(
             factory.makeCondition(
                 ["orderId", "orderName", "otherPartyOrderId"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )

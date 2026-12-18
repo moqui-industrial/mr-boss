@@ -51,12 +51,12 @@ along with this software (see the LICENSE.md file). If not, see
             const agent = sri.isAgentRender()
             componentRows = Array.from(found?.components || []).map(row => agent && String(row.calculationText || '').startsWith('Fixed ')
                 ? Object.assign({}, row, {calculationText: 'Not shared with AI'}) : row)
-            componentsCount = found?.componentsCount || 0
-            componentsPageIndex = found?.componentsPageIndex || 0
-            componentsPageSize = found?.componentsPageSize || 20
-            componentsPageMaxIndex = found?.componentsPageMaxIndex || 0
-            componentsPageRangeLow = found?.componentsPageRangeLow || 0
-            componentsPageRangeHigh = found?.componentsPageRangeHigh || 0
+            componentRowsCount = found?.componentsCount || 0
+            componentRowsPageIndex = found?.componentsPageIndex || 0
+            componentRowsPageSize = found?.componentsPageSize || 20
+            componentRowsPageMaxIndex = found?.componentsPageMaxIndex || 0
+            componentRowsPageRangeLow = found?.componentsPageRangeLow || 0
+            componentRowsPageRangeHigh = found?.componentsPageRangeHigh || 0
             findValues = {term: term || null, componentKindEnumId: componentKindEnumId || null, state: state || null}
             stateColors = {current: 'positive', future: 'primary', draft: 'orange-9', waiting: 'warning', new: 'orange-9', ended: 'grey-8'}
             filtered = !!(term || componentKindEnumId || state)
@@ -168,12 +168,9 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="fromDateText"><default-field title="From"><display/></default-field></field>
                                     <field name="stateText">
                                         <default-field title="State">
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${stateColors[state] || 'grey-8'}">${
-                                            WebUtilities.encodeHtml(stateText + (hasDraft && state !== 'draft' ? ' · draft' : ''))}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: stateText + (hasDraft && state !== 'draft' ? ' · draft' : '')})}]]></text>
-                                                <text type="html">${stateText}${hasDraft &amp;&amp; state != 'draft' ? ' · draft' : ''}</text>
-                                            </render-mode>
+                                            <status-chip
+                                                text="${stateText + (hasDraft &amp;&amp; state !== 'draft' ? ' · draft' : '')}"
+                                                color="${stateColors[state] || 'grey-8'}"/>
                                         </default-field>
                                     </field>
                                     <columns type="mobile">

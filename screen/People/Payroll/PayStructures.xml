@@ -44,12 +44,12 @@ along with this software (see the LICENSE.md file). If not, see
             structuresFound = !!found?.structures
             canEdit = !!found?.canEdit
             structureRows = Array.from(found?.structures || [])
-            structuresCount = found?.structuresCount || 0
-            structuresPageIndex = found?.structuresPageIndex || 0
-            structuresPageSize = found?.structuresPageSize || 20
-            structuresPageMaxIndex = found?.structuresPageMaxIndex || 0
-            structuresPageRangeLow = found?.structuresPageRangeLow || 0
-            structuresPageRangeHigh = found?.structuresPageRangeHigh || 0
+            structureRowsCount = found?.structuresCount || 0
+            structureRowsPageIndex = found?.structuresPageIndex || 0
+            structureRowsPageSize = found?.structuresPageSize || 20
+            structureRowsPageMaxIndex = found?.structuresPageMaxIndex || 0
+            structureRowsPageRangeLow = found?.structuresPageRangeLow || 0
+            structureRowsPageRangeHigh = found?.structuresPageRangeHigh || 0
             findValues = {term: term || null, state: state || null}
             stateColors = {current: 'positive', future: 'primary', draft: 'orange-9', waiting: 'warning', ended: 'grey-8'}
             filtered = !!(term || state)
@@ -152,12 +152,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="fromDateText"><default-field title="From"><display/></default-field></field>
                                     <field name="stateText">
                                         <default-field title="State">
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${stateColors[state] || 'grey-8'}">${
-                                            WebUtilities.encodeHtml(stateText)}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: stateText})}]]></text>
-                                                <text type="html">${stateText}</text>
-                                            </render-mode>
+                                            <status-chip text="${stateText}" color="${stateColors[state] || 'grey-8'}"/>
                                         </default-field>
                                     </field>
                                     <columns type="mobile">

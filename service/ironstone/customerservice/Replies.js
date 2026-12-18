@@ -19,8 +19,7 @@ const BLOCK = "moqui.basic.email.EmailTextBlock",
     ACTION = "mantle.request.support.SavedReplyAction"
 const teamGroupPrefix = "SVT_",
     organizationGroupPrefix = "SVO_"
-const blank = value => value == null || String(value).trim() === ""
-const text = value => (blank(value) ? null : String(value).trim())
+const {blank, textOrNull: text} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const L = value => ec.l10n.localize(value)
 const listOf = value =>
     value == null
@@ -101,9 +100,7 @@ function findReplies(p) {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["title", "shortcut", "bodyHtml"].map(field =>
-                    factory.makeCondition(field, "like", cs.likeText(term)).ignoreCase()
-                ),
+                ["title", "shortcut", "bodyHtml"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -376,7 +373,57 @@ function previewBulk(p) {
     }
 }
 
-const operations = {findReplies, saveReply, previewBulk}
+// ===== draft#CaseReply (Big-Reviews1 6.11, Easy-Wins B-6): Use as reply =====
+// An Assist answer as the agent's reply draft on a case they may change (check#Record's caseEdit rule): a mail client draft in
+// their Drafts, from the account they send from, to the case's contact (else its customer; the address Send to customer
+// uses), its text the answer's. Nothing is sent: the agent opens it in Compose with the case as its record, edits it and sends
+// it, and the sent mail is filed on the case as any reply from Compose is. The answer is the model's text, so it goes in as
+// plain text, escaped.
+const escapeHtml = value =>
+    String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+function draftCaseReply(p) {
+    const userScope = cs.required()
+    cs.requireCaseEdit(userScope, p.requestId)
+    const replyText = String(p.replyText || "").trim()
+    if (!replyText) denied("TEXT_REQUIRED", "Write the reply first")
+    const theCase = one("mantle.request.Request", {requestId: p.requestId})
+    // the account a saved reply is sent from too (Mantle's SavedReplies.js senderAccount): the user's of the case's organization,
+    // else their default
+    const identities = call("org.moqui.comms.ComposeServices.get#Identities", {})
+    const identityList = Array.from(identities.identityList || [])
+    const ownedByCase = identityList.filter(
+        item =>
+            one("moqui.basic.email.EmailAccount", {emailAccountId: item.emailAccountId})?.ownerPartyId ===
+            theCase?.organizationPartyId
+    )
+    const identity =
+        ownedByCase.find(item => item.isDefault) ||
+        ownedByCase[0] ||
+        identityList.find(item => item.value === identities.defaultValue)
+    if (!identity) denied("SEND_ACCOUNT_REQUIRED", "You have no mail account to send from: a reply draft needs one")
+    const to = ec.resource
+        .script("component://mr-boss/service/ironstone/customerservice/Knowledge.js")
+        .customerAddress(p.requestId)
+    const body = replyText
+        .split(/\n\s*\n/)
+        .map(paragraph => "<p>" + escapeHtml(paragraph.trim()).replace(/\n/g, "<br>") + "</p>")
+        .join("")
+    const saved = call("org.moqui.mail.EmailClientServices.save#Draft", {
+        emailAccountId: identity.emailAccountId,
+        emailIdentityId: identity.emailIdentityId || null,
+        toAddresses: to || "",
+        subject: (theCase?.requestName || L("Case")) + " (" + p.requestId + ")",
+        body
+    })
+    const composeUrl =
+        "/qapps/Comms/Inbox/Compose?emailMessageId=" +
+        encodeURIComponent(saved.emailMessageId) +
+        "&recordEntity=mantle.request.Request&recordId=" +
+        encodeURIComponent(p.requestId)
+    return {emailMessageId: saved.emailMessageId, composeUrl, toAddress: to}
+}
+
+const operations = {findReplies, saveReply, previewBulk, draftCaseReply}
 ;({
     execute: (op, parameters) => {
         if (!operations[op]) throw new Error("Unknown Customer Service saved reply operation " + op)

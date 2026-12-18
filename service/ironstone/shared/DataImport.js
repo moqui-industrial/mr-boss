@@ -11,7 +11,7 @@
 // reads an import there). Any other root is refused.
 const L = text => ec.l10n.localize(text)
 const T = "org.moqui.admin.DataTransferServices."
-const text = value => String(value ?? "").trim()
+const {text} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 function call(name, parameters = {}) {
     const out = ec.service.sync().name(name).parameters(parameters).call() || {}
     if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
@@ -152,7 +152,8 @@ function context(p) {
         valueMappingRows: [],
         defaultRows: [],
         kindOptions: [],
-        ownerOptions: []
+        ownerOptions: [],
+        sheetOptions: []
     }
     if (!mounted.targetId) return out
     const target = call(T + "get#ImportTarget", {
@@ -202,6 +203,14 @@ function context(p) {
     out.organizationName =
         ownerOptions.find(option => option.value === found.organizationPartyId)?.label || found.organizationPartyId || ""
     out.canEdit = mounted.canRun && found.canEdit === true
+    // a workbook's sheets, for reading another of them as a new import
+    out.sheetOptions = Array.from(found.sheetNames || []).map(name => ({value: String(name), label: String(name)}))
+    out.sheetForm = {
+        sheetName: found.sheetName || null,
+        organizationPartyId: found.organizationPartyId || null,
+        kindId: found.kindId || null,
+        updateMode: found.updateMode || "upsert"
+    }
     out.mappingRows = Array.from(found.headers || []).map(sourceColumn => ({
         sourceColumn,
         targetField: found.mapping?.[sourceColumn] || "",

@@ -825,7 +825,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="message"/>
         </out-parameters>
         <actions><script><![CDATA[
-            const yes = (value) => value === 'Y' || value === true || value === 'true'
+            const {yes} = ec.resource.script('component://framework/service/org/moqui/ScriptLib.js')
             const reviewers = reviewerUserIds == null ? [] : (Array.isArray(reviewerUserIds) ? reviewerUserIds : (typeof reviewerUserIds === 'object' && reviewerUserIds.length != null
                     ? Array.from(reviewerUserIds) : String(reviewerUserIds).split(','))).map((id) => String(id).trim()).filter((id) => id)
             const out = ec.service.sync().name('org.moqui.git.GitReviewServices.create#MergeRequest').parameters({repositoryId, sourceRef, targetRef: targetRef || null,
@@ -1831,6 +1831,8 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="newLine" type="Integer"/>
             <parameter name="lineText"/>
             <parameter name="parentCommEventId"/>
+            <parameter name="operationKey"><description>The form's key: the same comment sent again is answered by the first
+                (create#ReviewComment), not posted twice and told no one again</description></parameter>
         </in-parameters>
         <out-parameters><parameter name="communicationEventId"/><parameter name="held" type="Boolean"/></out-parameters>
         <actions><script><![CDATA[
@@ -1841,7 +1843,8 @@ along with this software (see the LICENSE.md file). If not, see
             if (mr && !['GmrDraft', 'GmrOpen'].includes(mr.statusId)) { ec.message.addError(ec.l10n.localize('A merged or closed merge request takes no comments')); return }
             const made = ec.service.sync().name('mantle.work.GitServices.create#ReviewComment').parameters({mergeRequestId, body,
                 path: parentCommEventId ? null : (path || null), oldLine: parentCommEventId ? null : (oldLine ?? null), newLine: parentCommEventId ? null : (newLine ?? null),
-                lineText: parentCommEventId ? null : (lineText || null), parentCommEventId: parentCommEventId || null}).call()
+                lineText: parentCommEventId ? null : (lineText || null), parentCommEventId: parentCommEventId || null,
+                operationKey: operationKey || null}).call()
             communicationEventId = made?.communicationEventId || null
             // a post of a public conversation that the gate holds: Mantle's answer (held)
             held = !!made?.held

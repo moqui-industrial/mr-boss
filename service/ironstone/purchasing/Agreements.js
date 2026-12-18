@@ -32,15 +32,12 @@ const statusColors = {
     AgmStClosed: "grey-8",
     AgmStCancelled: "grey-8"
 }
-const blank = value => value == null || String(value).trim() === ""
+const {blank, quantityText, enumText, statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const dec = value => toDecimal(value ?? 0)
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
 const money = (value, currencyUomId) =>
     value == null ? "" : ec.l10n.formatCurrency(lib.money(value, currencyUomId), currencyUomId)
-const quantityText = value => (value == null || value === "" ? "" : ec.l10n.format(toDecimal(value), "#,##0.###"))
 const amountsVisible = can => !!(can.buy || can.approve || can.orderApprove || can.supplierPriceRead || can.financialRead)
 const internalIds = () => rows("mantle.party.PartyRole", {roleTypeId: "OrgInternal"}).map(row => row.partyId)
-const statusText = statusId => (statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : "")
 function buyersFor(userScope, organizationPartyId) {
     if (blank(organizationPartyId)) return userScope.ownerIds || internalIds()
     if (!purchasing.owns(userScope, organizationPartyId)) denied("RECORD_UNAVAILABLE", ec.l10n.localize("The organization is not available"))
@@ -138,7 +135,7 @@ function findAgreements(p) {
             query = query.condition(
                 factory.makeCondition(
                     ["agreementId", "description"].map(field =>
-                        factory.makeCondition(field, "like", likeText(String(p.text).trim())).ignoreCase()
+                        factory.makeCondition(field, "contains", String(p.text).trim()).ignoreCase()
                     ),
                     "or"
                 )
@@ -154,10 +151,10 @@ function findAgreements(p) {
             .filter(row =>
                 view.pending ? agreements().pending(row) : totalsOf(agreements().balanceOf(row.agreementId)).exhausted
             )
-        paged = lib.pageList(all, p, "agreementRows")
+        paged = lib.pageList(all, p, "agreementRows", {noLimitCap: purchasing.exportCap})
         found = paged.agreementRows
     } else {
-        const result = lib.page(build(), p, "agreementRows", build().count())
+        const result = lib.page(build(), p, "agreementRows", build().count(), {noLimitCap: purchasing.exportCap})
         found = Array.from(result.rows).filter(inScope)
         paged = Object.assign({}, result)
         delete paged.rows
@@ -168,7 +165,6 @@ function findAgreements(p) {
 }
 
 // ===== AgreementDetail =====
-const enumText = enumId => (enumId ? one("moqui.basic.Enumeration", {enumId})?.description || enumId : "")
 function decisionRows(agreementId) {
     return ec.resource
         .script("component://mr-mantle/service/mantle/order/PurchaseApprovals.js")
@@ -397,7 +393,7 @@ function agreementQuery(userScope, term) {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["agreementId", "description"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["agreementId", "description"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -473,7 +469,7 @@ function itemChoices(userScope, term, selected, p) {
 function termTypeChoices(term) {
     let query = find("moqui.basic.Enumeration", {enumTypeId: "TermType"}).orderBy("description").limit(100)
     if (term)
-        query = query.condition(ec.entity.conditionFactory.makeCondition("description", "like", likeText(term)).ignoreCase())
+        query = query.condition(ec.entity.conditionFactory.makeCondition("description", "contains", term).ignoreCase())
     return Array.from(query.list()).map(row => ({value: row.enumId, label: row.description || row.enumId}))
 }
 function settlementTermChoices() {
@@ -508,7 +504,7 @@ function signerChoices(userScope, term, selected, p) {
         query = query.condition(
             factory.makeCondition(
                 ["firstName", "lastName", "partyId"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )
@@ -523,7 +519,7 @@ function currencyChoices(term, selected) {
         query = query.condition(
             ec.entity.conditionFactory.makeCondition(
                 ["uomId", "description"].map(field =>
-                    ec.entity.conditionFactory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    ec.entity.conditionFactory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )

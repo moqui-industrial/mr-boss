@@ -257,14 +257,20 @@ function run(op, parameters) {
             )
         ]
         if (!ids.length || ids.length > 1000) throw new Error(ec.l10n.localize("Select 1–1000 product IDs"))
+        // Apply gives each product the category or feature (a new row ending at the Through date), End existing row ends
+        // the one each product has in effect (at the Through date, now when empty) and refuses a product without it
+        const service = {store: "ensure", expire: "end"}[p.operation || "store"]
         const results = []
         for (const id of ids) {
             ec.message.pushErrors()
             try {
-                const data = Object.assign({}, p, {productId: id, kind: p.kind, productIds: null})
-                if (!["category", "feature"].includes(p.kind)) throw new Error(ec.l10n.localize("Choose a category or feature bulk action"))
+                if (!["category", "feature"].includes(p.kind))
+                    throw new Error(ec.l10n.localize("Choose a category or feature bulk action"))
+                if (!service) throw new Error(ec.l10n.localize("Choose Apply or End existing row"))
                 record(id, "catalogEdit")
-                callNew("mantle.product.CatalogRecordServices.ensure#CatalogAssignment", data)
+                const data = fields(p, "kind,productCategoryId,productFeatureId,thruDate")
+                if (service === "ensure") Object.assign(data, fields(p, "applTypeEnumId"))
+                callNew("mantle.product.CatalogRecordServices." + service + "#CatalogAssignment", {...data, productId: id})
                 if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
                 results.push({productId: id, status: "success"})
             } catch (err) {
@@ -800,4 +806,62 @@ function run(op, parameters) {
     }
     return execute(op, parameters)
 }
-;({execute: run})
+// ===== Big-Reviews1 (Easy-Wins A1-9): the Products today-source =====
+// The catalog work of the user's organizations that a Products user may do, each a count opening its list, as Home's cards
+// count it: products missing a required field to a catalog editor (PRODUCT_CATALOG_EDIT), and active products with no price to
+// a price editor (PRICE_EDIT). Each count is Mantle's validate#Catalog, which keeps to the user's organizations itself,
+// called as a probe: a source that fails is logged and the others are shown. Today asks for its own user; another userId
+// gets none.
+const {probe} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
+const todayBase = {
+    workEffortId: null,
+    requestId: null,
+    dueDate: null,
+    startDate: null,
+    endDate: null,
+    allDay: false,
+    priority: null,
+    statusId: null,
+    assignees: [],
+    canUpdate: false,
+    hasCallLink: false
+}
+const todaySources = {
+    incomplete: can =>
+        can.catalogEdit
+            ? {
+                  count: probe("mantle.product.CatalogCheckServices.validate#Catalog", {checkIds: ["requiredFields"]})
+                      .incompleteCount,
+                  title: "Products missing a required field",
+                  url: "/qapps/Products/CatalogChecks?runChecks=true&checkIds=requiredFields&severity=error"
+              }
+            : null,
+    missingPrice: can =>
+        can.priceRead && can.priceEdit
+            ? {
+                  count: probe("mantle.product.CatalogCheckServices.validate#Catalog", {checkIds: ["prices"]}).missingPriceCount,
+                  title: "Active products with no price",
+                  url: "/qapps/Products/Products?list=missingPrice"
+              }
+            : null
+}
+function todayItems(p) {
+    const items = []
+    if (p.userId && p.userId !== ec.user.userId) return {items, label: "Products"}
+    const can = ec.service.sync().name("ironstone.products.CatalogServices.get#CatalogAccess").call()?.capabilities || {}
+    if (!can.read) return {items, label: "Products"}
+    for (const [name, source] of Object.entries(todaySources)) {
+        try {
+            const found = source(can)
+            const count = Number(found?.count || 0)
+            if (count > 0)
+                items.push(
+                    Object.assign({}, todayBase, {kind: "products" + name, title: count + " " + found.title, url: found.url})
+                )
+        } catch (error) {
+            ec.logger.error("Products Today source " + name + ": " + error.message)
+        }
+    }
+    return {items, label: "Products"}
+}
+;({execute: (op, parameters) => (op === "todayItems" ? todayItems(parameters || {}) : run(op, parameters))})

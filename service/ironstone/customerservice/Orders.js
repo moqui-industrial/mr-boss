@@ -20,7 +20,7 @@ const openOrderStatuses = ["OrderPlaced", "OrderProcessing", "OrderApproved", "O
 const caseOpenStatuses = ["ReqSubmitted", "ReqReviewed", "ReqInProgress", "ReqWaitingCustomer", "ReqOnHold"]
 const findCap = 200
 const factory = () => ec.entity.conditionFactory
-const blank = value => value == null || String(value).trim() === ""
+const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const L = text => ec.l10n.localize(text)
 const textOf = value => (value == null || value === "" ? "" : ec.l10n.format(new Date(ms(value)), "d MMM yyyy HH:mm"))
 const dayText = value => (value == null || value === "" ? "" : ec.l10n.format(new Date(ms(value)), "d MMM yyyy"))
@@ -153,7 +153,7 @@ function serviceOrders(p) {
             .distinct(true)
         if (term) {
             const customers = customersMatching(userScope, term)
-            const byTerm = [factory().makeCondition("orderName", "like", cs.likeText(term)).ignoreCase()]
+            const byTerm = [factory().makeCondition("orderName", "contains", term).ignoreCase()]
             if (customers.length) byTerm.push(factory().makeCondition("customerPartyId", "in", customers))
             query = query.condition(factory().makeCondition(byTerm, "or"))
         }
@@ -659,7 +659,9 @@ function invoiceDetail(p) {
         caseRows: casesOf(userScope, "mantle.account.invoice.Invoice", invoiceId),
         canSendCopy:
             !!userScope.capabilities.invoiceCredit &&
-            ["InvoiceFinalized", "InvoiceSent", "InvoicePmtRecvd"].includes(invoice.statusId)
+            ec.resource
+                .script("component://mr-mantle/service/mantle/ledger/InvoiceBalances.js")
+                .issuedStatuses.includes(invoice.statusId)
     }
 }
 

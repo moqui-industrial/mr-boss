@@ -1468,14 +1468,14 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
     </service>
     <service verb="store" noun="FlowTransition">
-        <description>Adds or renames a move of a flow between WorkEffort statuses (StatusFlowTransition), or with remove Y
+        <description>Adds or renames a move of a flow between WorkEffort statuses (StatusFlowTransition), or with remove (Y or true)
             takes it out. For the Projects managers.</description>
         <in-parameters>
             <parameter name="statusFlowId" required="true"/>
             <parameter name="statusId" required="true"/>
             <parameter name="toStatusId" required="true"/>
             <parameter name="transitionName"/>
-            <parameter name="remove"/>
+            <parameter name="remove" type="Boolean"/>
         </in-parameters>
         <out-parameters><parameter name="message"/></out-parameters>
         <actions><script><![CDATA[
@@ -1488,7 +1488,7 @@ along with this software (see the LICENSE.md file). If not, see
             if (ec.entity.find('moqui.basic.StatusFlow').condition('statusFlowId', statusFlowId).one() == null) { ec.message.addError(ec.resource.expand('No flow ${statusFlowId}', '', {statusFlowId})); return }
             const pk = {statusFlowId: statusFlowId, statusId: statusId, toStatusId: toStatusId}
             const existing = ec.entity.find('moqui.basic.StatusFlowTransition').condition(pk).one()
-            if (remove === 'Y') {
+            if (remove) {
                 if (existing != null) existing.delete()
                 message = ec.resource.expand('${from} to ${to} taken out', '', {from: from.description, to: to.description})
                 return
@@ -1696,5 +1696,17 @@ along with this software (see the LICENSE.md file). If not, see
             if (ec.message.hasError()) return
             message = ec.resource.expand('${title} linked to the project', '', {title})
         ]]></script></actions>
+    </service>
+    <service verb="get" noun="CallContext" allow-remote="false" read-only="true">
+        <implements service="org.moqui.comms.ProviderInterfaces.call#Context"/>
+        <description>Projects's call-context provider (Projects.xml shell-providers; Big-Reviews1 6.11, D-10): for the number ringing,
+            the active projects of the client it is, or of the organization a contact who rings speaks for, among those find#Projects shows the user, each with its Projects link; at most 20 (ironstone/shared/CallContexts.js, the callers by
+            ironstone/shared/CallerParties.js). A caller id can be faked, so it answers only what the user reads anyway. Comms' own
+            provider answers the contacts.</description>
+        <actions>
+            <set field="found" from="ec.resource.script('component://mr-boss/service/ironstone/shared/CallContexts.js').execute('projects', context)"/>
+            <set field="contactList" from="found.contactList"/>
+            <set field="recordList" from="found.recordList"/>
+        </actions>
     </service>
 </services>

@@ -132,7 +132,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="inspectionContextEnumId">
                                 <default-field title="Context">
                                     <drop-down allow-empty="true">
-                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'contexts'}"/>
+                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'contexts'}" server-search="false"/>
                                     </drop-down>
                                 </default-field>
                             </field>
@@ -158,7 +158,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </conditional-field>
                                 <default-field title="Stage" tooltip="In-process gates an operation; final holds the output">
                                     <drop-down allow-empty="false">
-                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'stages'}"/>
+                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'stages'}" server-search="false"/>
                                     </drop-down>
                                 </default-field>
                             </field>
@@ -168,7 +168,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </conditional-field>
                                 <default-field title="Sample basis">
                                     <drop-down allow-empty="false">
-                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'sampleBases'}"/>
+                                        <dynamic-options transition="inspectionChoices" parameter-map="{choice:'sampleBases'}" server-search="false"/>
                                     </drop-down>
                                 </default-field>
                             </field>
@@ -176,7 +176,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <default-field title="Sample">
                                     <drop-down allow-empty="false">
                                         <dynamic-options transition="inspectionChoices"
-                                                parameter-map="{choice:'samplePolicies'}"/>
+                                                parameter-map="{choice:'samplePolicies'}" server-search="false"/>
                                     </drop-down>
                                 </default-field>
                             </field>
@@ -241,17 +241,11 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="statusId">
                         <header-field title="State">
                             <drop-down allow-empty="true">
-                                <dynamic-options transition="inspectionChoices" parameter-map="{choice:'templateStatuses'}"/>
+                                <dynamic-options transition="inspectionChoices" parameter-map="{choice:'templateStatuses'}" server-search="false"/>
                             </drop-down>
                         </header-field>
                         <default-field title="State">
-                            <render-mode>
-                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${
-                                    statusColor}">${WebUtilities.encodeHtml(statusText)}</q-chip>]]></text>
-                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", style: "strong",
-                                    text: statusText})}]]></text>
-                                <text type="html">${statusText}</text>
-                            </render-mode>
+                            <status-chip text="${statusText}" color="${statusColor}"/>
                         </default-field>
                     </field>
                     <field name="publishedDateText">
@@ -293,13 +287,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     detail.asOfText].filter(Boolean).join(' · ')}" type="p" style="text-caption q-mb-none"/>
                         </container>
                         <container style="col-12 col-md-auto m-record-status">
-                            <render-mode>
-                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${
-                                    template.statusColor}">${WebUtilities.encodeHtml(template.statusText)}</q-chip>]]></text>
-                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", id: "TemplateState",
-                                    style: "strong", text: template.statusText})}]]></text>
-                                <text type="html">${template.statusText}</text>
-                            </render-mode>
+                            <status-chip id="TemplateState" text="${template.statusText}" color="${template.statusColor}"/>
                         </container>
                     </container>
                     <container style="row items-center q-gutter-sm m-record-actions">
@@ -345,7 +333,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <default-field title="Check">
                                         <drop-down allow-empty="false">
                                             <dynamic-options transition="inspectionChoices"
-                                                    parameter-map="{choice:'readingTypes'}"/>
+                                                    parameter-map="{choice:'readingTypes'}" server-search="false"/>
                                         </drop-down>
                                     </default-field>
                                 </field>
@@ -426,7 +414,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <default-field title="Context" tooltip="Empty applies in every context">
                                             <drop-down allow-empty="true">
                                                 <dynamic-options transition="inspectionChoices"
-                                                        parameter-map="{choice:'contexts'}"/>
+                                                        parameter-map="{choice:'contexts'}" server-search="false"/>
                                             </drop-down>
                                         </default-field>
                                     </field>
@@ -467,7 +455,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <default-field title="Sample">
                                             <drop-down allow-empty="false">
                                                 <dynamic-options transition="inspectionChoices"
-                                                        parameter-map="{choice:'samplePolicies'}"/>
+                                                        parameter-map="{choice:'samplePolicies'}" server-search="false"/>
                                             </drop-down>
                                         </default-field>
                                     </field>
@@ -489,7 +477,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                 tooltip="In-process gates an operation and those after it; final holds the output">
                                             <drop-down allow-empty="false">
                                                 <dynamic-options transition="inspectionChoices"
-                                                        parameter-map="{choice:'stages'}"/>
+                                                        parameter-map="{choice:'stages'}" server-search="false"/>
                                             </drop-down>
                                         </default-field>
                                     </field>
@@ -500,7 +488,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <default-field title="Sample basis">
                                             <drop-down allow-empty="false">
                                                 <dynamic-options transition="inspectionChoices"
-                                                        parameter-map="{choice:'sampleBases'}"/>
+                                                        parameter-map="{choice:'sampleBases'}" server-search="false"/>
                                             </drop-down>
                                         </default-field>
                                     </field>
@@ -688,7 +676,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                 <default-field title="Check">
                                                     <drop-down allow-empty="false">
                                                         <dynamic-options transition="inspectionChoices"
-                                                                parameter-map="{choice:'readingTypes'}"/>
+                                                                parameter-map="{choice:'readingTypes'}" server-search="false"/>
                                                     </drop-down>
                                                 </default-field>
                                             </field>

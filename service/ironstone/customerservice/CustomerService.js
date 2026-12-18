@@ -162,9 +162,17 @@ function required(userScope = scope()) {
 const owns = (userScope, partyId) => !userScope.ownerIds || (!!partyId && userScope.ownerIds.includes(partyId))
 const hasRole = (partyId, roleTypeId) => !!partyId && !!one("mantle.party.PartyRole", {partyId, roleTypeId})
 const isInternal = partyId => hasRole(partyId, "OrgInternal")
-const statusText = statusId => (statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : "")
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
-const enumText = enumId => (enumId ? one("moqui.basic.Enumeration", {enumId})?.description || enumId : "")
+const {enumText, statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
+// A picker's term in its find, before the limit: any of the fields contains it, ignoring case (no condition without a term)
+const termCondition = (term, fields) => {
+    const factory = ec.entity.conditionFactory
+    return term
+        ? factory.makeCondition(
+              fields.map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
+              "or"
+          )
+        : null
+}
 const queueName = requestCategoryId =>
     requestCategoryId ? one("mantle.request.RequestCategory", {requestCategoryId})?.description || requestCategoryId : ""
 const queueOwner = requestCategoryId =>
@@ -641,7 +649,7 @@ const searchFinds = [
                 .condition(
                     ec.entity.conditionFactory.makeCondition(
                         [
-                            ec.entity.conditionFactory.makeCondition("contactNumber", "like", likeText(text)),
+                            ec.entity.conditionFactory.makeCondition("contactNumber", "contains", text),
                             ec.entity.conditionFactory.makeCondition(
                                 "contactNumber",
                                 "like",
@@ -710,7 +718,7 @@ function search(p) {
     const factory = ec.entity.conditionFactory
     const condition = fields =>
         factory.makeCondition(
-            fields.map(field => factory.makeCondition(field, "like", likeText(text)).ignoreCase()),
+            fields.map(field => factory.makeCondition(field, "contains", text).ignoreCase()),
             "or"
         )
     const found = new Map()
@@ -756,7 +764,7 @@ const choiceSources = {
             query = query.condition(
                 factory.makeCondition(
                     ["partyId", "pseudoId", "organizationName", "firstName", "lastName"].map(field =>
-                        factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                        factory.makeCondition(field, "contains", term).ignoreCase()
                     ),
                     "or"
                 )
@@ -780,7 +788,7 @@ const choiceSources = {
         const factory = ec.entity.conditionFactory
         let query = find("mantle.party.PartyDetailAndRole", {roleTypeId: "OrgTeam"}).selectField("partyId").limit(choiceLimit)
         query = query.condition("ownerPartyId", "in", vendorIds(userScope))
-        if (term) query = query.condition(factory.makeCondition("organizationName", "like", likeText(term)).ignoreCase())
+        if (term) query = query.condition(factory.makeCondition("organizationName", "contains", term).ignoreCase())
         const options = Array.from(query.list()).map(row => ({value: row.partyId, label: partyName(row.partyId)}))
         if (
             selected &&
@@ -869,7 +877,7 @@ const choiceSources = {
             query = query.condition(
                 factory.makeCondition(
                     ["productId", "pseudoId", "productName"].map(field =>
-                        factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                        factory.makeCondition(field, "contains", term).ignoreCase()
                     ),
                     "or"
                 )
@@ -906,6 +914,7 @@ const choiceSources = {
         for (const row of find("mantle.request.support.CaseRequest")
             .condition("requestId", "in", requestIds)
             .condition("statusId", "in", ["ReqSubmitted", "ReqReviewed", "ReqInProgress", "ReqWaitingCustomer", "ReqOnHold"])
+            .condition(termCondition(term, ["requestId", "requestName"]))
             .orderBy("-requestDate")
             .limit(choiceLimit)
             .list()) {
@@ -914,8 +923,7 @@ const choiceSources = {
             } catch (error) {
                 continue
             }
-            const label = row.requestId + " · " + (row.requestName || "")
-            if (!term || label.toLowerCase().includes(term.toLowerCase())) options.push({value: row.requestId, label})
+            options.push({value: row.requestId, label: row.requestId + " · " + (row.requestName || "")})
         }
         return options
     },
@@ -939,14 +947,13 @@ choiceSources.customerOrders = (userScope, term, selected, p) => {
     for (const row of find("mantle.order.OrderHeaderAndPart")
         .condition("customerPartyId", p.customerPartyId)
         .condition("vendorPartyId", "in", vendorIds(userScope))
+        .condition(termCondition(term, ["orderId", "orderName"]))
         .selectField("orderId,orderName")
         .distinct(true)
         .orderBy("-orderId")
         .limit(choiceLimit)
-        .list()) {
-        const label = row.orderId + (row.orderName ? " · " + row.orderName : "")
-        if (!term || label.toLowerCase().includes(term.toLowerCase())) options.push({value: row.orderId, label})
-    }
+        .list())
+        options.push({value: row.orderId, label: row.orderId + (row.orderName ? " · " + row.orderName : "")})
     return options
 }
 // P10: an order's lines for a proposed change, after the order's check: each with its product and quantities in words
@@ -1023,7 +1030,7 @@ choiceSources.cases = (userScope, term, selected) => {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["requestId", "requestName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["requestId", "requestName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -1059,14 +1066,13 @@ choiceSources.returnOrders = (userScope, term, selected, p) => {
         .condition("customerPartyId", p.customerPartyId)
         .condition("vendorPartyId", "in", vendorIds(userScope))
         .condition("partStatusId", "in", ["OrderApproved", "OrderSent", "OrderCompleted"])
+        .condition(termCondition(term, ["orderId", "orderName"]))
         .selectField("orderId,orderName,placedDate")
         .orderBy("-placedDate")
         .limit(choiceLimit)
-        .list()) {
-        const label = row.orderId + (row.orderName ? " · " + row.orderName : "")
-        if ((!term || label.toLowerCase().includes(term.toLowerCase())) && !options.some(option => option.value === row.orderId))
-            options.push({value: row.orderId, label})
-    }
+        .list())
+        if (!options.some(option => option.value === row.orderId))
+            options.push({value: row.orderId, label: row.orderId + (row.orderName ? " · " + row.orderName : "")})
     return options
 }
 choiceSources.returnAssignees = (userScope, term, selected) => {
@@ -1096,7 +1102,7 @@ choiceSources.orderStores = (userScope, term, selected) => {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["productStoreId", "storeName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["productStoreId", "storeName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -1112,7 +1118,7 @@ choiceSources.orderStores = (userScope, term, selected) => {
 choiceSources.returnCategories = (userScope, term) => {
     const factory = ec.entity.conditionFactory
     let query = find("mantle.product.category.ProductCategory").orderBy("categoryName").limit(choiceLimit)
-    if (term) query = query.condition(factory.makeCondition("categoryName", "like", likeText(term)).ignoreCase())
+    if (term) query = query.condition(factory.makeCondition("categoryName", "contains", term).ignoreCase())
     return Array.from(query.list()).map(row => ({value: row.productCategoryId, label: row.categoryName || row.productCategoryId}))
 }
 choiceSources.returnCustomerGroups = () =>
@@ -1128,20 +1134,24 @@ choiceSources.returnFacilities = (userScope, term, selected, p) =>
 // customer's service agreements with the user's organizations; and their invoices, for a warranty claim's evidence
 choiceSources.customerAssets = (userScope, term, selected, p) => {
     if (!p.customerPartyId || !customerOf(userScope, p.customerPartyId)) return []
-    const orderIds = Array.from(
-        find("mantle.order.OrderHeaderAndPart")
+    // one find of the issuances on the user's organizations' sales orders to the customer, with the term on the serial and
+    // lot, the order and the product's name; every order of the customer's, however many
+    const issued = Array.from(
+        find("mantle.product.issuance.AssetIssuanceAndOrderPart")
             .condition("customerPartyId", p.customerPartyId)
             .condition("vendorPartyId", "in", vendorIds(userScope))
-            .selectField("orderId")
-            .distinct(true)
-            .limit(500)
-            .list()
-    ).map(row => row.orderId)
-    if (!orderIds.length) return []
-    const issued = Array.from(
-        find("mantle.product.issuance.AssetIssuance")
-            .condition("orderId", "in", orderIds)
             .condition("assetId", "is-not-null", null)
+            .condition(
+                ec.entity.conditionFactory.makeCondition(
+                    [
+                        ec.entity.conditionFactory.makeCondition("serialNumber", "is-not-null", null),
+                        ec.entity.conditionFactory.makeCondition("lotId", "is-not-null", null)
+                    ],
+                    "or"
+                )
+            )
+            .condition(termCondition(term, ["serialNumber", "lotId", "orderId", "productName"]))
+            .selectField("assetId,serialNumber,lotId,productId,productName,orderId,issuedDate")
             .orderBy("-issuedDate")
             .limit(200)
             .list()
@@ -1149,16 +1159,13 @@ choiceSources.customerAssets = (userScope, term, selected, p) => {
     const options = []
     for (const issuance of issued) {
         if (options.some(option => option.value === issuance.assetId)) continue
-        const asset = one("mantle.product.asset.Asset", {assetId: issuance.assetId})
-        if (!asset || (!asset.serialNumber && !asset.lotId)) continue
-        const product = asset.productId ? one("mantle.product.Product", {productId: asset.productId}) : null
         const label =
-            (asset.serialNumber ? "Serial " + asset.serialNumber : "Lot " + asset.lotId) +
+            (issuance.serialNumber ? "Serial " + issuance.serialNumber : "Lot " + issuance.lotId) +
             " · " +
-            (product?.productName || asset.productId || "") +
+            (issuance.productName || issuance.productId || "") +
             " · order " +
             issuance.orderId
-        if (!term || label.toLowerCase().includes(term.toLowerCase())) options.push({value: asset.assetId, label})
+        options.push({value: issuance.assetId, label})
         if (options.length >= choiceLimit) break
     }
     return options
@@ -1168,15 +1175,14 @@ choiceSources.serviceAgreements = (userScope, term, selected, p) => {
     return Array.from(
         find("mantle.party.agreement.Agreement", {agreementTypeEnumId: "AgrService", otherPartyId: p.customerPartyId})
             .condition("organizationPartyId", "in", vendorIds(userScope))
+            .condition(termCondition(term, ["agreementId", "description"]))
             .orderBy("-fromDate")
             .limit(choiceLimit)
             .list()
-    )
-        .map(row => ({
-            value: row.agreementId,
-            label: row.agreementId + (row.description ? " · " + row.description : "") + " · " + statusText(row.statusId)
-        }))
-        .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
+    ).map(row => ({
+        value: row.agreementId,
+        label: row.agreementId + (row.description ? " · " + row.description : "") + " · " + statusText(row.statusId)
+    }))
 }
 choiceSources.customerInvoices = (userScope, term, selected, p) => {
     if (!p.customerPartyId || !customerOf(userScope, p.customerPartyId)) return []
@@ -1184,12 +1190,11 @@ choiceSources.customerInvoices = (userScope, term, selected, p) => {
         find("mantle.account.invoice.InvoiceAndOrganization", {toPartyId: p.customerPartyId, direction: "receivable"})
             .condition("organizationPartyId", "in", vendorIds(userScope))
             .condition("fromPartyId", "in", vendorIds(userScope))
+            .condition(termCondition(term, ["invoiceId", "description"]))
             .orderBy("-invoiceDate")
             .limit(choiceLimit)
             .list()
-    )
-        .map(row => ({value: row.invoiceId, label: "Invoice " + row.invoiceId + " · " + statusText(row.statusId)}))
-        .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
+    ).map(row => ({value: row.invoiceId, label: "Invoice " + row.invoiceId + " · " + statusText(row.statusId)}))
 }
 // P14: the queues and teams a report may be filtered by: those the user reports on (Reporting.js reportQueues; a manager's,
 // the queues of the teams they manage), of the organization chosen
@@ -1258,7 +1263,6 @@ const operations = {sharedContext, checkRecord, search, choices}
     queueOwner,
     vendorIds,
     ofOrganizations,
-    likeText,
     // whether a kind has its Customer Service screen yet (get#RecordLink leaves a customer to Commons until it has)
     hasScreen: kind => !!recordKinds[kind]?.destination,
     // P3: the kind of a linked record's entity, and the shared reads of the customer and order modules

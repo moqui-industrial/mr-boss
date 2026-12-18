@@ -454,6 +454,27 @@ feature("john.doe edits his personal contact Mary: an email with a purpose, a ch
     },
 })
 
+// Big-Reviews1 6.11 (Easy-Wins C2-8): an expired purpose of Mary's email comes back by its period, for her owner; another user
+// is refused with the same parameters, and a period that is current is refused as changed
+feature("john.doe restores Mary's expired billing email by its period; joe.developer may not; a current period is refused", {
+    when() {
+        const link = "mantle.party.contact.PartyContactMech"
+        const billing = { partyId: MARY, contactMechId: "BOSS_DEMO_PC_MARY_EM", contactMechPurposeId: "EmailBilling" }
+        const ended = sys(() => Array.from(ec.entity.find(link).condition(billing).orderBy("-fromDate").list()))[0]
+        const restore = { partyId: MARY, contactMechId: billing.contactMechId, partyContactMechId: ended.partyContactMechId }
+        const other = as("joe.developer", () => post("Contacts/ContactDetail/contactInfoRestore", restore))
+        const restored = post("Contacts/ContactDetail/contactInfoRestore", restore)
+        const again = post("Contacts/ContactDetail/contactInfoRestore", { ...restore, partyContactMechId: current(link, billing)[0]?.partyContactMechId })
+        return { other, restored, again, back: current(link, billing) }
+    },
+    then({ other, restored, again, back }) {
+        other.errors != ""
+        restored.errors == ""
+        back.length == 1
+        again.errors.includes("Contact information changed")
+    },
+})
+
 feature("the contact info shows each kind's primary first, as Mantle's get#PartyContactInfo has it, with a phone of the primary address; never to another user", {
     when() {
         const ID = "BOSS_TEST_PRIMARY"
@@ -514,16 +535,28 @@ feature("the contact info shows each kind's primary first, as Mantle's get#Party
 })
 
 // the record's contact info has a qvt link template and its tui twin (template/ContactRecord.xml): the terminal shows the
-// address, not the kind and purpose alone (its one tui render)
-feature("in the terminal the contact info shows each address beside its kind", {
+// address, not the kind and purpose alone; and the personal contact's banner is a box it shows, not a placeholder
+// (R:C2-3), and the header's actions and the tabs are there too (small faults 8) (its one tui render)
+feature("in the terminal the contact info shows each address beside its kind, and the Private banner", {
     when() {
         const str = ec.screen.makeTest().rootScreen(webroot).renderMode("tui").render("apps/Commons/Contacts/ContactDetail", { partyId: MARY }, null)
         ec.message.clearErrors()
-        return { output: String(str.output || "") }
+        const output = String(str.output || "")
+        const walk = (node) => !node || typeof node !== "object" ? [] : [node].concat(...(Array.isArray(node) ? node : node.c || []).map(walk))
+        const banner = walk(JSON.parse(output)).find((node) => node.t === "box" && node.type === "info"
+            && walk(node).some((inner) => inner.t === "text" && inner.text === "Private · in My Contacts"))
+        return { output, banner }
     },
-    then({ output }) {
+    then({ output, banner }) {
         !/Error rendering|Exception in render/.test(output)
         output.includes('"t":"text","text":"mary.doe@example.com"')
+        banner != null
+        // the header's actions and the tabs the browser draws have their terminal twins (small faults 8): the open tab as text,
+        // the others as links, Email and Quick create's New event on the contact
+        output.includes('"t":"text","text":"[Overview]"')
+        /"t":"link","text":"Activity","url":"[^"]*tab=activity/.test(output)
+        /"t":"link","text":"Email","url":"[^"]*Compose\?to=mary\.doe%40example\.com/.test(output)
+        /"t":"link","text":"New event","url":"[^"]*QuickCreate\?kind=event&recordEntity=mantle\.party\.Party/.test(output)
     },
 })
 
@@ -853,5 +886,33 @@ feature("a settings manager of the organization, not ADMIN, changes an internal 
         own.errors == ""
         other.errors != ""
         one("mantle.party.Organization", { partyId: "ORG_ZIZI_HR" }).organizationName != "Ziziwork HR renamed"
+    },
+})
+
+// Big-Reviews1 6.11 (Easy-Wins D-13): an address form's city from its postal code, from the local Geo data (public reference
+// data any signed-in user reads): a code with one place fills it, a code with two places or none leaves the city as typed
+feature("the city of a postal code with one place comes back for the address form; two places or none give nothing", {
+    when() {
+        const make = (entityName, fields) => sys(() => ec.entity.makeValue(entityName).setAll(fields).createOrUpdate())
+        const code = (geoId, normalizedCode, places) => {
+            make("moqui.basic.Geo", { geoId, geoTypeEnumId: "GEOT_POSTAL_CODE", geoName: normalizedCode })
+            make("moqui.basic.GeoPostalCode", { geoId, countryGeoId: "USA", normalizedCode, displayCode: normalizedCode, granularityEnumId: "GPG_FULL",
+                sourceKey: "CENSUS_ZCTA" })
+            make("moqui.basic.GeoPoint", { geoPointId: geoId + "_P", geoPointTypeEnumId: "GPT_GEO_REFERENCE", latitude: 40.76, longitude: -111.89 })
+            make("moqui.basic.GeoPointAssoc", { geoId, geoPointId: geoId + "_P", pointRoleEnumId: "GPR_REPRESENTATIVE", precisionEnumId: "GPP_POSTAL_AREA",
+                dataSetId: "CENSUS_ZCTA", edition: "2026", priority: 10, fromDate: ec.user.nowTimestamp })
+            for (const [index, placeName] of places.entries())
+                make("moqui.basic.GeoPostalCodePlace", { geoId, sourceKey: "GN_POSTAL", placeName, sequenceNum: index + 1 })
+        }
+        code("USA_Z_SPEC_84199", "84199", ["Salt Lake City"])
+        code("USA_Z_SPEC_84198", "84198", ["Murray", "Midvale"])
+        sys(() => ec.cache.getCache("maps.postal.lookup").clear())
+        const city = postalCode => as("joe.developer", () => post("Contacts/ContactDetail/contactPostalCity", { countryGeoId: "USA", postalCode }).output)
+        return { one: city("84199"), two: city("84198"), none: city("84197") }
+    },
+    then({ one, two, none }) {
+        one == "Salt Lake City"
+        two == ""
+        none == ""
     },
 })

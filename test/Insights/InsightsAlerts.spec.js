@@ -482,10 +482,11 @@ feature(
             deleted,
             left
         }) {
-            // the shipped business rules: Mantle's daily sales floor, Customer Service's breaches, Commerce's three, Maintenance's overdue PM and resource down (impl-maintenance P17; its generation failure reads the server log) People's qualifications expiring (impl-people P29), Sales' expiring quotes and stalled deals (impl-sales P19, P20) and Marketing's bounces, complaints and uncertain backlog (impl-marketing P20); not
+            // the shipped business rules: Accounting's overdue sales invoices (Big-Reviews1 D-1), Mantle's daily sales floor, Customer Service's breaches, Commerce's three, Maintenance's overdue PM and resource down (impl-maintenance P17; its generation failure reads the server log) People's qualifications expiring (impl-people P29), Warehouse's stock expiring (Big-Reviews1 E:D-5), Sales' expiring quotes and stalled deals (impl-sales P19, P20) and Marketing's bounces, complaints and uncertain backlog (impl-marketing P20); not
             // Tools' telemetry rules, nor Admin's over the job runs' spans
             templates.map(template => template.definitionId).sort() ==
                 [
+                    "boss-accounting-overdue",
                     "boss-commerce-checkout-failures",
                     "boss-commerce-feed-build-failures",
                     "boss-commerce-payment-unresolved",
@@ -498,6 +499,7 @@ feature(
                     "boss-sales-quotes-expiring",
                     "boss-sales-stalled-deals",
                     "boss-service-sla-breach",
+                    "boss-warehouse-stock-expiring",
                     "mantle-sales-daily-floor"
                 ]
             templates.find(template => template.definitionId == "boss-service-sla-breach").available == true

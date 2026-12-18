@@ -243,12 +243,14 @@ feature("each group holds exactly the capabilities of its permissions, the admin
             problems.push(`the administrator gets the other organization's run: ${admin.other}`)
         if (!admin.plants.includes(ids.plantId) || admin.plants.includes(ids.otherPlantId))
             problems.push(`the administrator's plants: ${admin.plants}`)
-        // the plant display holds no production permission
+        // the plant display reads production (its wall display's queue) and holds nothing else
         const display = asUser(users.display, () => [
             ec.user.hasPermission("PRODUCTION_VIEW"),
-            ec.user.hasPermission("METHOD_VIEW")
+            ec.user.hasPermission("METHOD_VIEW"),
+            ec.user.hasPermission("PRODUCTION_OPERATE"),
+            ec.user.hasPermission("PRODUCTION_SUPERVISE")
         ])
-        if (display.some(held => held)) problems.push(`the plant display holds a production permission: ${display}`)
+        if (display.join() !== "true,false,false,false") problems.push(`the plant display's production permissions: ${display}`)
         // the Manufacturing context of Products' shared method screens: the tabs and capabilities by group
         for (const {user, costs, edit} of [
             {user: users.read, costs: false, edit: false},
@@ -387,6 +389,10 @@ feature("another organization's or a forged record is refused like a missing one
                 calendar: invoke(workCenters + "get#ResourceCalendarEvents", {start: "2026-11-23", end: "2026-11-30"})
                     .eventList.map(row => row.title)
                     .some(title => title.includes("Assembly line A")),
+                // Big-Reviews1 3.8: the work calendars of the user's organizations, line A's with its center
+                workCalendars: invoke(workCenters + "get#WorkCalendars", {}).calendarList.some(
+                    row => row.calendarId === "BOSS_MFG_CAL_LINE_A" && row.centersText.includes("Assembly line A")
+                ),
                 search: invoke(access + "search#Records", {text: "pilot", limit: 10}).rows.some(row =>
                     String(row.url).includes(ids.methodId)
                 ),
@@ -407,12 +413,23 @@ feature("another organization's or a forged record is refused like a missing one
         if (!other.equipment.includes("RECORD_UNAVAILABLE")) problems.push(`services reads the equipment: ${other.equipment}`)
         if (!retail.forged.includes("RECORD_UNAVAILABLE"))
             problems.push(`Retail lists the other line's equipment: ${retail.forged}`)
-        for (const name of ["calendar", "search", "boms"]) {
+        for (const name of ["calendar", "workCalendars", "search", "boms"]) {
             if (!retail[name]) problems.push(`Retail's user does not see its ${name}`)
             if (other[name]) problems.push(`the other organization sees Retail's ${name}`)
         }
         if (!retail.list.includes(ids.equipmentId) || other.list.includes(ids.equipmentId))
             problems.push(`the equipment lists: ${retail.list} / ${other.list}`)
+        // a work center's calendar's Holidays is the resource administrator's (METHOD_RESOURCES; small faults 10), but never the
+        // organization's own working-hours calendar: Retail keeps its own (BOSS_ZIRET_HOURS, its oldest resource calendar), so
+        // line A's calendar is the line's and its holidays are the resource administrator's
+        const calendarRow = (user, calendarId) =>
+            asUser(user, () =>
+                invoke(workCenters + "get#WorkCalendars", {}).calendarList.find(row => row.calendarId === calendarId)
+            )
+        if (calendarRow(users.resource, "BOSS_MFG_CAL_LINE_A")?.canChange !== true)
+            problems.push("the resource administrator may not set the holidays of line A's calendar")
+        if (calendarRow(users.resource, "BOSS_ZIRET_HOURS")?.canChange === true)
+            problems.push("the resource administrator may set the holidays of Retail's working-hours calendar")
         return {problems}
     },
     then({problems}) {
@@ -705,5 +722,39 @@ feature("Manufacturing's record panels serve its own records of the user's plant
         !r.equipment.includes("RECORD_PANEL_UNAVAILABLE") && !r.method.includes("RECORD_PANEL_UNAVAILABLE")
         r.otherRun.includes("RECORD_PANEL_UNAVAILABLE")
         r.party.includes("RECORD_PANEL_UNAVAILABLE") && r.invoice.includes("RECORD_PANEL_UNAVAILABLE")
+    }
+})
+
+// Big-Reviews1 Joins, the plant display: manufacturing.display opens the wall display alone (the floor of its organization's
+// plants, read only) and no other Manufacturing screen; another organization's plant is not available to it
+feature("the plant display opens the wall display alone, with its own organization's floor", {
+    when() {
+        const webroot = (path, parameters = {}) =>
+            asUser(users.display, () => {
+                const result = ec.screen
+                    .makeTest()
+                    .rootScreen("component://webroot/screen/webroot.xml")
+                    .render(path, parameters, null)
+                const output = String(result.output || "")
+                const errors = Array.from(result.errorMessages || []).concat(
+                    output.match(/(Error rendering|Exception in render)[^\n<]*/g) || []
+                )
+                ec.message.clearErrors()
+                return {status: result.status, output, errors: errors.join(" | ")}
+            })
+        return {
+            wall: webroot("apps/Manufacturing/WallDisplay"),
+            otherPlant: webroot("apps/Manufacturing/WallDisplay", {facilityId: ids.otherPlantId}),
+            // the queue is the screen's: the service alone is not the plant display's
+            direct: asUser(users.display, () => refusal("mantle.work.ProductionServices.get#ShopFloorQueue", {})),
+            home: screenRefusal(users.display, "Home"),
+            stations: screenRefusal(users.display, "ShopFloor/Station")
+        }
+    },
+    then({wall, otherPlant, home, stations, direct}) {
+        wall.status == 200 && wall.errors == "" && wall.output.includes("Read at") && wall.output.includes("Work center")
+        otherPlant.output.includes("This plant is not available to you")
+        unauthorized(direct)
+        unauthorized(home) && unauthorized(stations)
     }
 })

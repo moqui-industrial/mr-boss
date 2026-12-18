@@ -40,6 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{appRoot:appRoot, recordType:'case', recordId:requestId, capability:'caseEdit'}"/>
             <service-call name="mantle.request.SupportCaseServices.update#Case"
                     in-map="{requestId:requestId, requestCategoryId:(requestCategoryId || null), priority:(priority || null),
+                        requestTypeEnumId:(requestTypeEnumId || null),
                         assigneePartyId:(caseAction == 'assign' ? (assigneePartyId ?? '') : null), caseRevision:(caseRevision || null)}"/>
             <message type="success">Saved case ${requestId}</message>
         </actions>
@@ -62,9 +63,50 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="ironstone.customerservice.AccessServices.check#Record"
                     in-map="{appRoot:appRoot, recordType:'case', recordId:requestId, capability:'caseEdit'}"/>
+            <!-- Big-Reviews1 6.11 (C2-5): the drop-down offers no retired tag, so a retired tag the case has is kept, never ended by
+                its absence from the form -->
+            <script><![CDATA[
+                const kept = Array.from(ec.resource.script('component://mr-mantle/service/mantle/record/RecordTags.js')
+                        .active('mantle.request.Request', {recordId: requestId}).disableAuthz().list())
+                    .map((row) => row.recordTagDefinitionId)
+                    .filter((id) => !!ec.entity.find('mantle.record.RecordTagDefinition').condition('recordTagDefinitionId', id).disableAuthz().one()?.retiredDate)
+                const chosen = recordTagDefinitionIds == null ? [] : (Array.isArray(recordTagDefinitionIds) || typeof recordTagDefinitionIds !== 'string'
+                    ? Array.from(recordTagDefinitionIds) : String(recordTagDefinitionIds).split(','))
+                tagIdsToSave = Array.from(new Set(chosen.map(String).filter(Boolean).concat(kept)))
+            ]]></script>
             <service-call name="mantle.request.SupportCaseServices.set#CaseTags"
-                    in-map="{requestId:requestId, recordTagDefinitionIds:(recordTagDefinitionIds || []), mode:'replace'}"/>
+                    in-map="{requestId:requestId, recordTagDefinitionIds:tagIdsToSave, mode:'replace'}"/>
             <message type="success">Saved the tags of case ${requestId}</message>
+        </actions>
+        <default-response url="."><parameter name="requestId"/><parameter name="tab"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <!-- Big-Reviews1 6.11 (Easy-Wins B-8): a type suggested by the set-up model from what the customer wrote (CaseServices
+        suggest#CaseType), shown for the agent to set with updateCase, or not; nothing is set here -->
+    <transition name="suggestCaseType">
+        <actions>
+            <service-call name="ironstone.customerservice.CaseServices.suggest#CaseType" out-map="suggestOut"
+                    in-map="{appRoot:appRoot, requestId:requestId}"/>
+            <set field="suggestedTypeEnumId" from="suggestOut?.suggestion?.requestTypeEnumId || null"/>
+            <if condition="!ec.message.hasError() &amp;&amp; !suggestedTypeEnumId">
+                <message type="info">${suggestOut?.available ? 'No type was suggested for this case' : 'No model is set up to suggest a type'}</message>
+            </if>
+            <!-- the suggestion goes to the page after the redirect in the session, never in the URL, so a link cannot pass off a type
+                as the model's -->
+            <script>if (suggestedTypeEnumId) ec.web.sessionAttributes.caseTypeSuggested = JSON.stringify({requestId: requestId,
+                    requestTypeEnumId: suggestedTypeEnumId})</script>
+        </actions>
+        <default-response url="."><parameter name="requestId"/><parameter name="tab"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <!-- Big-Reviews1 6.11 (Easy-Wins C2-11): a link for the case's customer (CaseServices create#CaseLink: the agent's case, 1 to 30
+        days, listed in Outside links), its address shown once on the page after the redirect, never in a message -->
+    <transition name="caseCustomerLink">
+        <actions>
+            <service-call name="ironstone.customerservice.CaseServices.create#CaseLink" out-map="linkOut"
+                    in-map="{appRoot:appRoot, requestId:requestId, validDays:(validDays || null)}"/>
+            <script>if (!ec.message.hasError()) ec.web.sessionAttributes.caseLinkShown = JSON.stringify({requestId: requestId,
+                    url: linkOut.url, thruText: linkOut.thruText})</script>
         </actions>
         <default-response url="."><parameter name="requestId"/><parameter name="tab"/></default-response>
         <error-response url="."/>
@@ -120,6 +162,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="csTab" from="tab == 'reply' &amp;&amp; cd?.canEdit ? 'reply' : csTab"/>
                 <script>if (cd?.canEdit) csTabs.splice(1, 0, {key: 'reply', label: 'Saved reply'}); for (const csTabEntry of csTabs) csTabEntry.current = csTabEntry.key == csTab</script>
                 <set field="csValues" from="Object.assign({}, csValues, {tab: csTab})"/>
+                <!-- Big-Reviews1 6.11 (B-8): whether a model is set up to suggest a type, and the type it suggested, to confirm -->
+                <set field="csModelSetUp" from="!!cd?.canEdit &amp;&amp; ec.resource.script('component://mr-boss/service/ironstone/customerservice/Cases.js').modelSetUp()"/>
+                <set field="suggestedTypeEnumId" from="(() =&gt; { try { const kept = JSON.parse(ec.web?.sessionAttributes?.remove('caseTypeSuggested') || 'null');
+                        return kept &amp;&amp; kept.requestId == requestId ? kept.requestTypeEnumId : null } catch (err) { return null } })()"/>
+                <set field="csSuggestedType" from="cd?.canEdit &amp;&amp; suggestedTypeEnumId &amp;&amp; suggestedTypeEnumId != sc.requestTypeEnumId
+                        ? {requestTypeEnumId: suggestedTypeEnumId, label: ec.l10n.localize(ec.entity.find('moqui.basic.Enumeration')
+                            .condition('enumId', suggestedTypeEnumId).condition('enumTypeId', 'RequestType').disableAuthz().one()?.description || '')} : null"/>
+                <!-- Big-Reviews1 6.11 (C2-11): the customer link just made, read once (removed as it is read) -->
+                <set field="csLinkShown" from="(() =&gt; { try { const kept = JSON.parse(ec.web?.sessionAttributes?.remove('caseLinkShown') || 'null');
+                        return kept &amp;&amp; kept.requestId == requestId ? kept : null } catch (err) { return null } })()"/>
                 <!-- P10: Request order change, for the case's linked order the user may work with -->
                 <set field="csChangeOrderId" from="(cd?.links || []).find((link) =&gt; link.recordEntityName == 'mantle.order.OrderHeader'
                         &amp;&amp; link.url)?.recordId || null"/>
@@ -160,12 +212,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             style="text-caption text-warning" condition="sc.senderUnverified"/>
                                 </container>
                                 <container style="col-12 col-md-auto m-record-status">
-                                    <render-mode>
-                                        <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${sc.statusColor}">${
-                                            WebUtilities.encodeHtml(sc.statusLabel)}</q-chip>]]></text>
-                                        <text type="tui"><![CDATA[${JSON.stringify({t: "text", id: "CaseStatus", style: "strong", text: sc.statusLabel})}]]></text>
-                                        <text type="html">${sc.statusLabel}</text>
-                                    </render-mode>
+                                    <status-chip id="CaseStatus" text="${sc.statusLabel}" color="${sc.statusColor}"/>
                                     <label text="The customer sees: ${sc.customerStatusLabel}" type="div" style="text-caption m-muted"/>
                                 </container>
                             </container>
@@ -342,6 +389,26 @@ along with this software (see the LICENSE.md file). If not, see
                                                 <field name="submitButton"><default-field title="Save tags"><submit/></default-field></field>
                                             </form-single>
                                         </container-dialog>
+                                        <!-- Big-Reviews1 6.11 (B-8): a type suggested by the set-up model, which the agent then sets or not -->
+                                        <link url="suggestCaseType" text="Suggest a type" link-type="hidden-form-link" icon="sym_o_auto_awesome"
+                                                parameter-map="{requestId:requestId, tab:csTab}" condition="cd.canEdit &amp;&amp; csModelSetUp"
+                                                tooltip="A model reads what the customer wrote and suggests a type; you set it or not"/>
+                                        <!-- Big-Reviews1 6.11 (C2-11): a link for the customer, said for what it is: a bearer link -->
+                                        <container-dialog id="CaseCustomerLink" button-text="Customer link" icon="sym_o_link" width="560"
+                                                title="A link to case ${requestId} for its customer" condition="cd.canEdit">
+                                            <label type="p" text="Anyone who has this link sees the case as its customer does, with its messages to the customer and the files shared with them, and may reply on it, ask to reopen it or cancel it, without signing in. Send it only to the customer."/>
+                                            <label type="p" style="text-caption m-muted" text="It works until the day you choose. End it sooner in Commons › Settings › Outside links."/>
+                                            <form-single name="CaseCustomerLinkForm" transition="caseCustomerLink" map="{requestId:requestId, tab:csTab, validDays:'7'}">
+                                                <field name="requestId"><default-field><hidden/></default-field></field>
+                                                <field name="tab"><default-field><hidden/></default-field></field>
+                                                <field name="validDays">
+                                                    <default-field title="Works for">
+                                                        <radio><option key="1" text="1 day"/><option key="7" text="7 days"/><option key="30" text="30 days"/></radio>
+                                                    </default-field>
+                                                </field>
+                                                <field name="submitButton"><default-field title="Make the link"><submit/></default-field></field>
+                                            </form-single>
+                                        </container-dialog>
                                         <!-- P16: the case summary, customer-visible or internal, to print or send (Cases/CaseSummary) -->
                                         <link url="${sharedLinks['Cases/CaseSummary']}" text="Case summary" link-type="anchor"
                                                 icon="sym_o_summarize" parameter-map="{requestId:requestId}" condition="cd.canEdit &amp;&amp; sharedLinks['Cases/CaseSummary']"/>
@@ -360,6 +427,37 @@ along with this software (see the LICENSE.md file). If not, see
                                 </container>
                             </container>
                         </container>
+                        <!-- Big-Reviews1 6.11 (B-8): the suggested type, set only when the agent says so -->
+                        <section name="CaseTypeSuggested" condition="csSuggestedType &amp;&amp; csSuggestedType.label">
+                            <widgets>
+                                <container-box type="info">
+                                    <box-header title="Suggested type: ${csSuggestedType.label}"/>
+                                    <box-body>
+                                        <label type="p" text="A model read what the customer wrote and suggests this type in place of ${sc.typeText || 'none'}. It may be wrong: set it only if it fits."/>
+                                        <form-single name="CaseTypeSuggestedForm" transition="updateCase"
+                                                map="{requestId:requestId, tab:csTab, caseRevision:sc.caseRevision, requestTypeEnumId:csSuggestedType.requestTypeEnumId}">
+                                            <field name="requestId"><default-field><hidden/></default-field></field>
+                                            <field name="tab"><default-field><hidden/></default-field></field>
+                                            <field name="caseRevision"><default-field><hidden/></default-field></field>
+                                            <field name="requestTypeEnumId"><default-field><hidden/></default-field></field>
+                                            <field name="submitButton"><default-field title="Set the type ${csSuggestedType.label}"><submit/></default-field></field>
+                                        </form-single>
+                                    </box-body>
+                                </container-box>
+                            </widgets>
+                        </section>
+                        <!-- Big-Reviews1 6.11 (C2-11): the customer link just made, shown this once; its address is a bearer token -->
+                        <section name="CaseLinkShown" condition="csLinkShown">
+                            <widgets>
+                                <container-box type="info">
+                                    <box-header title="The customer's link to case ${requestId}"/>
+                                    <box-body>
+                                        <label type="p" text="Copy it now: it is shown once. Anyone who has it sees the case as its customer does and may reply, reopen or cancel it, until ${csLinkShown.thruText}. End it in Commons › Settings › Outside links."/>
+                                        <section name="CaseLinkValue" ai-opt-out="true"><widgets><label type="pre" text="${csLinkShown.url}"/></widgets></section>
+                                    </box-body>
+                                </container-box>
+                            </widgets>
+                        </section>
                         <!-- ===== P4: the clocks (first response, the current resolution) ===== -->
                         <container style="row q-col-gutter-sm q-mb-sm">
                             <section-iterate name="CaseClocks" list="csClockCards" entry="csClock">
@@ -507,12 +605,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                     </field>
                                                     <field name="stateText">
                                                         <default-field title="State">
-                                                            <render-mode>
-                                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${color}">${
-                                                                    WebUtilities.encodeHtml(stateText)}</q-chip>]]></text>
-                                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: stateText})}]]></text>
-                                                                <text type="html">${stateText}</text>
-                                                            </render-mode>
+                                                            <status-chip text="${stateText}" color="${color}"/>
                                                         </default-field>
                                                     </field>
                                                     <field name="startText"><default-field title="Started"><display/></default-field></field>

@@ -10,14 +10,11 @@ const policy = ec.resource.script("component://mr-mantle/service/mantle/order/Pu
 const {find, one, rows, ms, denied} = lib
 
 const PROFILE = "mantle.party.supplier.SupplierProfile"
-const blank = value => value == null || String(value).trim() === ""
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
+const {blank, enumText, statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const current = (row, at) => (ms(row.fromDate) ?? -Infinity) <= at && (ms(row.thruDate) ?? Infinity) > at
 const statusColors = {SupaPending: "warning", SupaApproved: "positive", SupaRejected: "negative", SupaSuspended: "negative"}
 // a party's name, another user's personal contact by its ID (EntityLib partyName)
 const partyName = partyId => lib.partyName(partyId)
-const statusText = statusId => (statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : "")
-const enumText = enumId => (enumId ? one("moqui.basic.Enumeration", {enumId})?.description || enumId : "")
 
 // The buying organization of a read: the given one if it is the user's, else the active one, else the user's first.
 function organizationOf(userScope, organizationPartyId) {
@@ -126,7 +123,7 @@ function findSuppliers(p) {
         conditions.push(
             factory.makeCondition(
                 ["partyId", "pseudoId", "externalId", "organizationName", "firstName", "lastName"].map(field =>
-                    factory.makeCondition(field, "like", likeText(text)).ignoreCase()
+                    factory.makeCondition(field, "contains", text).ignoreCase()
                 ),
                 "or"
             )
@@ -163,7 +160,7 @@ function findSuppliers(p) {
         for (const condition of conditions) built = built.condition(condition)
         return built.selectField("partyId").selectField("pseudoId").selectField("ownerPartyId").distinct(true)
     }
-    const paged = lib.page(query().orderBy("partyId"), p, "supplierRows", query().count())
+    const paged = lib.page(query().orderBy("partyId"), p, "supplierRows", query().count(), {noLimitCap: purchasing.exportCap})
     const ids = paged.rows.map(row => row.partyId)
     const profiles = profilesOf(organizationPartyId, ids, at),
         buyers = buyersOf(organizationPartyId, ids, at),
@@ -180,7 +177,7 @@ function findSuppliers(p) {
                 buyerPartyId: buyer?.fromPartyId || null,
                 buyerName: buyer ? partyName(buyer.fromPartyId) : "",
                 categoryText: categories.get(row.partyId)?.text || "",
-                emailText: contactValue(row.partyId, "CmtEmailAddress")
+                emailText: emailOf(row.partyId)
             },
             profileDisplay(profile, at)
         )
@@ -188,19 +185,9 @@ function findSuppliers(p) {
     delete paged.rows
     return Object.assign(paged, {organizationPartyId, organizationName: partyName(organizationPartyId)})
 }
-// The supplier's primary contact value of a kind (an email), else its first.
-function contactValue(partyId, contactMechTypeEnumId) {
-    const at = ms(ec.user.nowTimestamp)
-    const mechs = rows("mantle.party.contact.PartyContactMech", {partyId}).filter(row => current(row, at))
-    const ordered = mechs.sort(
-        (a, b) => (b.contactMechPurposeId === "EmailPrimary") - (a.contactMechPurposeId === "EmailPrimary")
-    )
-    for (const row of ordered) {
-        const mech = one("mantle.party.contact.ContactMech", {contactMechId: row.contactMechId})
-        if (mech?.contactMechTypeEnumId === contactMechTypeEnumId) return mech.infoString || ""
-    }
-    return ""
-}
+// The supplier's primary email, else its newest current one (Mantle get#PrimaryEmailAddress; Big-Reviews1 3.7).
+const emailOf = partyId =>
+    lib.call("mantle.party.ContactServices.get#PrimaryEmailAddress", {partyId, anyPurpose: true}).emailAddress || ""
 
 // get#SupplierContext: Supplier360's Purchasing context of a supplier in scope: its contact (as Products' supplier detail),
 // the organization's profile in effect and its rows newest first (history), the buyer in effect and the buyers before, the

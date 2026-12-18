@@ -70,7 +70,7 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="payrollGroupId &amp;&amp; timePeriodId">
             <service-call name="mantle.humanres.PayrollInputServices.get#Reconciliation" out-map="found" transaction="force-new" ignore-error="true"
                     in-map="{payrollGroupId:payrollGroupId, timePeriodId:timePeriodId, partyRelationshipId:(partyRelationshipId || null),
-                        state:(state || null), term:(term || null), pageIndex:(pageIndex || 0)}"/>
+                        state:(state || null), term:(term || null), pageIndex:(pageIndex || 0), pageSize:(pageSize || null)}"/>
             <script>ec.message.clearErrors()</script>
         </if>
         <script><![CDATA[
@@ -79,12 +79,12 @@ along with this software (see the LICENSE.md file). If not, see
             canPrepare = !!found?.canPrepare
             stateColors = {ready: 'primary', blocked: 'negative', prepared: 'positive', changed: 'orange-9', nothing: 'grey-8', failed: 'negative'}
             employmentRows = Array.from(found?.employments || [])
-            employmentsCount = found?.employmentsCount || 0
-            employmentsPageIndex = found?.employmentsPageIndex || 0
-            employmentsPageSize = found?.employmentsPageSize || 20
-            employmentsPageMaxIndex = found?.employmentsPageMaxIndex || 0
-            employmentsPageRangeLow = found?.employmentsPageRangeLow || 0
-            employmentsPageRangeHigh = found?.employmentsPageRangeHigh || 0
+            employmentRowsCount = found?.employmentsCount || 0
+            employmentRowsPageIndex = found?.employmentsPageIndex || 0
+            employmentRowsPageSize = found?.employmentsPageSize || 20
+            employmentRowsPageMaxIndex = found?.employmentsPageMaxIndex || 0
+            employmentRowsPageRangeLow = found?.employmentsPageRangeLow || 0
+            employmentRowsPageRangeHigh = found?.employmentsPageRangeHigh || 0
             group = found?.group || null
             period = found?.period || null
             counts = found?.counts || {}
@@ -219,12 +219,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="differenceText"><default-field title="Other stream"><display/></default-field></field>
                                     <field name="stateText">
                                         <default-field title="State">
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${stateColors[state] || 'grey-8'}">${
-                                            WebUtilities.encodeHtml(stateText)}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: stateText})}]]></text>
-                                                <text type="html">${stateText}</text>
-                                            </render-mode>
+                                            <status-chip text="${stateText}" color="${stateColors[state] || 'grey-8'}"/>
                                         </default-field>
                                     </field>
                                     <field name="problemsText"><default-field title="What stops it"><display/></default-field></field>

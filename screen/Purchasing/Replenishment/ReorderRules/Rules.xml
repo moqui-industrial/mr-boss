@@ -218,18 +218,18 @@ along with this software (see the LICENSE.md file). If not, see
                                 </default-field>
                             </field>
                             <field name="availableQuantity" align="right">
-                                <default-field title="Available">
+                                <default-field title="Available" tooltip="Available to promise of the facility's owner: below the minimum is below it">
+                                    <display format="#,##0.###"/>
+                                </default-field>
+                            </field>
+                            <field name="quantityOnHand" align="right">
+                                <default-field title="On hand" tooltip="The facility owner's stock on hand, held stock included">
                                     <display format="#,##0.###"/>
                                 </default-field>
                             </field>
                             <field name="stateText">
                                 <default-field title="State">
-                                    <render-mode>
-                                        <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${stateColor}">${
-                                            stateText}</q-chip>]]></text>
-                                        <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: stateText})}]]></text>
-                                        <text type="html">${stateText}</text>
-                                    </render-mode>
+                                    <status-chip text="${stateText}" color="${stateColor}"/>
                                 </default-field>
                             </field>
                             <field name="snoozeText">

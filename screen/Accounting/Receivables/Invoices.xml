@@ -251,6 +251,14 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-box>
                     </widgets>
                 </section>
+                <section name="InvoicesOverdueIncomplete" condition="incomplete">
+                    <widgets>
+                        <label type="p"
+                                style="text-warning"
+                                text="More open invoices than this list reads could be overdue by an instalment or, with no due date, by
+                                    their invoice day. Choose a customer or narrow the find to see the rest."/>
+                    </widgets>
+                </section>
                 <section name="InvoiceListView" condition="!summary">
                     <widgets>
                         <container-box>
@@ -410,15 +418,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="statusDescription">
                                         <header-field title="Status"/>
                                         <default-field>
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${
-                                                    statusColor}">${
-                                            WebUtilities.encodeHtml(statusDescription)}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text",
-                                                    text: statusDescription})}]]></text>
-                                                <text type="html">${statusDescription}</text>
-                                                <text type="html-print">${statusDescription}</text>
-                                            </render-mode>
+                                            <status-chip text="${statusDescription}" color="${statusColor}"/>
                                         </default-field>
                                     </field>
                                     <field name="sdiXml">

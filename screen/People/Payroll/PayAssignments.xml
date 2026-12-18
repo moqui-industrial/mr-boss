@@ -131,12 +131,12 @@ along with this software (see the LICENSE.md file). If not, see
             canEdit = !!found?.canEdit
             readinessColors = {ready: 'positive', warning: 'orange-9', failed: 'negative', unavailable: 'grey-8'}
             assignmentRows = Array.from(found?.assignments || [])
-            assignmentsCount = found?.assignmentsCount || 0
-            assignmentsPageIndex = found?.assignmentsPageIndex || 0
-            assignmentsPageSize = found?.assignmentsPageSize || 20
-            assignmentsPageMaxIndex = found?.assignmentsPageMaxIndex || 0
-            assignmentsPageRangeLow = found?.assignmentsPageRangeLow || 0
-            assignmentsPageRangeHigh = found?.assignmentsPageRangeHigh || 0
+            assignmentRowsCount = found?.assignmentsCount || 0
+            assignmentRowsPageIndex = found?.assignmentsPageIndex || 0
+            assignmentRowsPageSize = found?.assignmentsPageSize || 20
+            assignmentRowsPageMaxIndex = found?.assignmentsPageMaxIndex || 0
+            assignmentRowsPageRangeLow = found?.assignmentsPageRangeLow || 0
+            assignmentRowsPageRangeHigh = found?.assignmentsPageRangeHigh || 0
             findValues = {organizationPartyId: organizationPartyId || null, readiness: readiness || null, term: term || null}
             employment = opened?.employment || null
             historyRows = Array.from(opened?.history || [])
@@ -299,12 +299,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="rateText" ai-opt-out="true"><default-field title="Pay rate"><display/></default-field></field>
                                     <field name="readinessText">
                                         <default-field title="Readiness">
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${readinessColors[readinessState] || 'grey-8'}">${
-                                            WebUtilities.encodeHtml(readinessText)}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: readinessText})}]]></text>
-                                                <text type="html">${readinessText}</text>
-                                            </render-mode>
+                                            <status-chip text="${readinessText}"
+                                                color="${readinessColors[readinessState] || 'grey-8'}"/>
                                         </default-field>
                                     </field>
                                     <columns type="mobile">

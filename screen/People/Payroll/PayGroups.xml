@@ -84,12 +84,12 @@ along with this software (see the LICENSE.md file). If not, see
             canEdit = !!found?.canEdit
             groupRows = Array.from(found?.groups || []).map(row => Object.assign({}, row, {readinessState: row.readiness?.state,
                 readinessText: row.readiness?.message}))
-            groupsCount = found?.groupsCount || 0
-            groupsPageIndex = found?.groupsPageIndex || 0
-            groupsPageSize = found?.groupsPageSize || 20
-            groupsPageMaxIndex = found?.groupsPageMaxIndex || 0
-            groupsPageRangeLow = found?.groupsPageRangeLow || 0
-            groupsPageRangeHigh = found?.groupsPageRangeHigh || 0
+            groupRowsCount = found?.groupsCount || 0
+            groupRowsPageIndex = found?.groupsPageIndex || 0
+            groupRowsPageSize = found?.groupsPageSize || 20
+            groupRowsPageMaxIndex = found?.groupsPageMaxIndex || 0
+            groupRowsPageRangeLow = found?.groupsPageRangeLow || 0
+            groupRowsPageRangeHigh = found?.groupsPageRangeHigh || 0
             group = opened?.group || null
             periods = Array.from(opened?.periods || [])
             nextPeriods = Array.from(previewed?.periods || [])
@@ -241,12 +241,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="localizationName"><default-field title="Localization"><display/></default-field></field>
                                     <field name="readinessText">
                                         <default-field title="Readiness">
-                                            <render-mode>
-                                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${readinessColors[readinessState] || 'grey-8'}">${
-                                            WebUtilities.encodeHtml(readinessText)}</q-chip>]]></text>
-                                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: readinessText})}]]></text>
-                                                <text type="html">${readinessText}</text>
-                                            </render-mode>
+                                            <status-chip text="${readinessText}"
+                                                color="${readinessColors[readinessState] || 'grey-8'}"/>
                                         </default-field>
                                     </field>
                                     <columns type="mobile">

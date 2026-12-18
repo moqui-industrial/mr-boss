@@ -47,10 +47,7 @@ const statusColors = {
     OrderCancelled: "grey-8",
     OrderRejected: "negative"
 }
-const blank = value => value == null || String(value).trim() === ""
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
-const statusText = statusId => (statusId ? one("moqui.basic.StatusItem", {statusId})?.description || statusId : "")
-const enumText = enumId => (enumId ? one("moqui.basic.Enumeration", {enumId})?.description || enumId : "")
+const {blank, enumText, statusText} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const quantityText = value => (value == null ? "" : ec.l10n.format(toDecimal(value), "#,##0.###"))
 const dec = value => toDecimal(value ?? 0)
 const sumBy = (list, key, value) => {
@@ -147,14 +144,16 @@ function findOrders(p) {
             query = query.condition(
                 factory.makeCondition(
                     ["orderId", "orderName", "otherPartyOrderId", "externalId"].map(field =>
-                        factory.makeCondition(field, "like", likeText(String(p.text).trim())).ignoreCase()
+                        factory.makeCondition(field, "contains", String(p.text).trim()).ignoreCase()
                     ),
                     "or"
                 )
             )
         return query
     }
-    const paged = lib.page(build().orderBy("-entryDate").orderBy("-orderId"), p, "orderRows", build().count())
+    const paged = lib.page(build().orderBy("-entryDate").orderBy("-orderId"), p, "orderRows", build().count(), {
+        noLimitCap: purchasing.exportCap
+    })
     const pageRows = paged.rows
     const orderIds = pageRows.map(row => row.orderId)
     const names = lib.partyNames(pageRows.flatMap(row => [row.vendorPartyId, row.customerPartyId]))
@@ -625,7 +624,7 @@ function productChoices(userScope, term, selected) {
         query = query.condition(
             factory.makeCondition(
                 ["productId", "pseudoId", "productName"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )
@@ -668,7 +667,50 @@ function costCenterChoices(userScope, term, selected) {
 const contentReadable = content =>
     content?.orderContentTypeEnumId !== "OctPurchaseOrderIssued" || amountsVisible(purchasing.required().capabilities)
 
-const operations = {findOrders, detail, bulk}
+// call-context (get#CallContext, org.moqui.comms.ProviderInterfaces.call#Context; Big-Reviews1 6.3, D-10): a supplier's open purchase
+// orders when the supplier, or one of its contacts, rings: the open view of findOrders for each of the caller's parties as the
+// supplier, with all of its checks (a user without the buying lists gets none, amounts are not shown), each with its OrderDetail
+// link, at most 20. Comms' own provider answers who the caller is.
+const callRecordLimit = 20
+function callContext(p) {
+    const empty = {contactList: [], recordList: []}
+    if (!ec.user.userId) return empty
+    let userScope = null
+    try {
+        userScope = purchasing.required()
+    } catch (error) {
+        return empty
+    }
+    if (!userScope.capabilities.listRead) return empty
+    const callers = ec.resource
+        .script("component://mr-boss/service/ironstone/shared/CallerParties.js")
+        .callerParties(p.number, 10)
+    const recordList = []
+    for (const vendorPartyId of callers) {
+        if (recordList.length >= callRecordLimit) break
+        let found = {}
+        try {
+            found = findOrders({view: "open", vendorPartyId, pageSize: callRecordLimit})
+        } catch (error) {
+            ec.logger.warn("Purchasing call context, the orders of " + vendorPartyId + ": " + error.message)
+            continue
+        }
+        for (const row of Array.from(found.orderRows || [])) {
+            if (recordList.length >= callRecordLimit) break
+            recordList.push({
+                title: ec.resource.expand("Purchase order ${orderId} · ${supplierName}", "", {
+                    orderId: row.orderId + (row.orderName ? " " + row.orderName : ""),
+                    supplierName: row.supplierName
+                }),
+                status: row.statusText + (row.dueText ? " · " + ec.resource.expand("due ${day}", "", {day: row.dueText}) : ""),
+                url: purchasing.recordUrl("order", row.orderId)
+            })
+        }
+    }
+    return {contactList: [], recordList}
+}
+
+const operations = {findOrders, detail, bulk, callContext}
 ;({
     contentReadable,
     homeCounts,

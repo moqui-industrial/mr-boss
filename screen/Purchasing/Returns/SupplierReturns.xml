@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
                 ignore-error="true"
                 in-map="{appRoot:appRoot, view:view, vendorPartyId:vendorPartyId, orderId:orderId, assetReceiptId:assetReceiptId,
                     statusId:statusId, organizationPartyId:organizationPartyId, text:text, pageIndex:pageIndex,
-                    pageSize:pageSize}"/>
+                    pageSize:pageSize, pageNoLimit:ec.context.pageNoLimit}"/>
         <set field="returnRows" from="found?.returnRows || []"/>
         <set field="returnRowsCount" from="found?.returnRowsCount"/>
         <set field="returnRowsPageIndex" from="found?.returnRowsPageIndex"/>
@@ -135,7 +135,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <default-field title="Reason">
                                 <drop-down allow-empty="false">
                                     <dynamic-options transition="choices" min-length="0"
-                                            parameter-map="{choice:'returnReasons'}"/>
+                                            parameter-map="{choice:'returnReasons'}" server-search="false"/>
                                 </drop-down>
                             </default-field>
                         </field>
@@ -143,7 +143,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <default-field title="Asked for">
                                 <drop-down allow-empty="false">
                                     <dynamic-options transition="choices" min-length="0"
-                                            parameter-map="{choice:'returnResponses'}"/>
+                                            parameter-map="{choice:'returnResponses'}" server-search="false"/>
                                 </drop-down>
                             </default-field>
                         </field>
@@ -201,7 +201,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-box>
             <box-body-nopad>
                 <form-list name="SupplierReturnList" list="returnRows" skip-form="true" paginate="true" header-dialog="true"
-                        saved-finds="true" select-columns="true">
+                        saved-finds="true" select-columns="true" show-csv-button="true">
                     <field name="returnId">
                         <header-field title="Return" show-order-by="false"/>
                         <default-field title="Return">
@@ -260,12 +260,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </drop-down>
                         </header-field>
                         <default-field title="Status">
-                            <render-mode>
-                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${statusColor}">${
-                                    WebUtilities.encodeHtml(statusText)}</q-chip>]]></text>
-                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: statusText})}]]></text>
-                                <text type="html">${statusText}</text>
-                            </render-mode>
+                            <status-chip text="${statusText}" color="${statusColor}"/>
                         </default-field>
                     </field>
                     <field name="authorizedText" align="right">

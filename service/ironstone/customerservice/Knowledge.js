@@ -18,7 +18,7 @@ const K = "mantle.request.KnowledgeServices."
 const L = text => ec.l10n.localize(text)
 const textOf = value => (value == null ? "" : ec.l10n.format(new Date(ms(value)), "d MMM yyyy HH:mm"))
 const dayText = value => (value == null ? "" : ec.l10n.format(new Date(ms(value)), "d MMM yyyy"))
-const blank = value => value == null || String(value).trim() === ""
+const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const enumText = enumId => cs.enumText(enumId)
 const spaceName = wikiSpaceId => (wikiSpaceId ? one(SPACE, {wikiSpaceId})?.description || wikiSpaceId : "")
 const pageTitle = page => {
@@ -174,13 +174,7 @@ function prepareSend(p) {
     if (!userScope.capabilities.caseEdit) denied("PERMISSION_DENIED", "SUPPORT_CASE_EDIT is required")
     cs.recordOf(userScope, "case", p.requestId)
     const link = mantle("get#ArticlePublicLink", {wikiPageId: p.wikiPageId, requestId: p.requestId})
-    const parties = rows("mantle.request.RequestParty", {requestId: p.requestId}).filter(row => lib.active(row))
-    // the contact, else the customer; never an agent who filed the case (its Reporter, F-P12-6)
-    const to = ["Reporter", "Customer"]
-        .map(roleTypeId => parties.find(row => row.roleTypeId === roleTypeId)?.partyId)
-        .filter(partyId => partyId && !mantleKnowledge.isStaff(partyId))
-        .map(emailOf)
-        .find(Boolean)
+    const to = customerAddress(p.requestId)
     const encode = value =>
         String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
     const body =
@@ -199,13 +193,20 @@ function prepareSend(p) {
             .join("&")
     return {send: {composeUrl, url: link.url, title: link.title, to: to || null}}
 }
-// A party's current email address, the primary one first.
-function emailOf(partyId) {
-    const mechs = rows("mantle.party.contact.PartyContactMechInfo", {partyId, contactMechTypeEnumId: "CmtEmailAddress"}).filter(
-        row => lib.active(row)
+// A party's current email address, the primary one first (Mantle get#PrimaryEmailAddress; Big-Reviews1 3.7).
+const emailOf = partyId =>
+    lib.call("mantle.party.ContactServices.get#PrimaryEmailAddress", {partyId, anyPurpose: true}).emailAddress || null
+// The address a reply to a case's customer goes to: its contact's, else its customer's; never an agent who filed the case
+// (its Reporter, F-P12-6). Null when neither has one. The caller has checked the case.
+function customerAddress(requestId) {
+    const parties = rows("mantle.request.RequestParty", {requestId}).filter(row => lib.active(row))
+    return (
+        ["Reporter", "Customer"]
+            .map(roleTypeId => parties.find(row => row.roleTypeId === roleTypeId)?.partyId)
+            .filter(partyId => partyId && !mantleKnowledge.isStaff(partyId))
+            .map(emailOf)
+            .find(Boolean) || null
     )
-    mechs.sort((a, b) => (b.contactMechPurposeId === "EmailPrimary") - (a.contactMechPurposeId === "EmailPrimary"))
-    return mechs[0]?.infoString || null
 }
 
 // ===== find#ArticleFeedback =====
@@ -458,6 +459,8 @@ function findSources(p) {
 
 const operations = {knowledgeContext, caseKnowledge, prepareSend, findFeedback, prepareArticle, findSources}
 ;({
+    // Big-Reviews1 6.11 (B-6): Replies.js's Use as reply drafts to the same address as Send to customer
+    customerAddress,
     execute: (op, parameters) => {
         if (!operations[op]) throw new Error("Unknown Customer Service knowledge operation " + op)
         return operations[op](parameters)

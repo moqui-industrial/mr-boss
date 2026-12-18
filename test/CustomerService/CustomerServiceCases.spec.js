@@ -295,6 +295,8 @@ feature("the settings reads: readiness, the queue tree and the teams, a team's c
         // P4: the Support team's working hours, which its queue's clocks count on
         teams.find(row => row.teamPartyId == ids.supportTeamId).hoursText == "Mon-Fri 09:00-17:00 (America/Chicago)"
         settings.readiness.find(row => row.key == "levels").ready
+        // Big-Reviews1 6.11 (C2-5): the organization's case tags for CaseTags, the five defaults before any is used
+        settings.tags.map(row => row.tagCode).includes("RtgVip") && settings.tags.every(row => row.stateText)
     }
 })
 
@@ -448,5 +450,219 @@ feature("the service administrator can see queue creation and editing with popul
         result.output.includes("New queue")
         result.output.includes("EditQueue")
         result.output.includes("Support")
+    }
+})
+
+// Big-Reviews1 6.3 (Easy-Wins B-6): Assist's Log as note on a case files an internal note through the case check, and refuses
+// another organization's case with the same parameters
+feature("Log as note files an Assist answer on the agent's case, and not on another organization's", {
+    allowMessageErrors: true,
+    when() {
+        const post = (requestId, noteText) =>
+            asUser(users.agent, () => {
+                const result = ec.screen
+                    .makeTest()
+                    .rootScreen("component://mr-boss/screen/CustomerService.xml")
+                    .render("LogNote/logNote", {entityName: "mantle.request.Request", recordId: requestId, noteText}, "post")
+                return {status: result.status, errors: Array.from(result.errorMessages || []).join(" | ")}
+            })
+        const notes = requestId =>
+            system(() =>
+                Array.from(ec.entity.find("mantle.request.RequestCommEvent").condition("requestId", requestId).list()).map(
+                    row =>
+                        ec.entity
+                            .find("mantle.party.communication.CommunicationEvent")
+                            .condition("communicationEventId", row.communicationEventId)
+                            .one()?.body
+                )
+            )
+        // a case of its own: a note on a demo case would change what later specs count on it (CaseToArticle's notes)
+        const ownCaseId = asUser(
+            users.agent,
+            () =>
+                invoke("mantle.request.SupportCaseServices.create#Case", {
+                    organizationPartyId: ids.organizationId,
+                    customerPartyId: ids.customerId,
+                    requestTypeEnumId: "RqtSupport",
+                    requestCategoryId: ids.supportQueueId,
+                    requestName: "Log as note regression"
+                }).requestId,
+            false
+        )
+        const own = post(ownCaseId, "Assist: the thermostat was replaced, waiting for the customer")
+        const other = post(ids.otherCaseId, "Assist: not theirs")
+        return {own, other, ownNotes: notes(ownCaseId), otherNotes: notes(ids.otherCaseId)}
+    },
+    then({own, other, ownNotes, otherNotes}) {
+        own.errors == ""
+        ownNotes.some(body => String(body).includes("the thermostat was replaced"))
+        other.errors.includes("RECORD_UNAVAILABLE") || other.errors.includes("not available")
+        !otherNotes.some(body => String(body).includes("not theirs"))
+    }
+})
+
+// Big-Reviews1 6.11 (Easy-Wins B-6): Use as reply saves an Assist answer as the agent's reply draft on their case, escaped and
+// never sent, and refuses another organization's case with the same parameters
+feature("Use as reply drafts an answer to the case's customer and sends nothing; another organization's case is refused", {
+    when() {
+        const replyText = "Assist: <b>the thermostat</b> ships tomorrow"
+        const parameters = requestId => ({appRoot: "CustomerService", requestId, replyText})
+        const drafted = asUser(users.agent, () => ({
+            out: invoke("ironstone.customerservice.ReplyServices.draft#CaseReply", parameters(ids.thermostatCaseId)),
+            refused: refusal("ironstone.customerservice.ReplyServices.draft#CaseReply", parameters(ids.otherCaseId))
+        }))
+        const draft = system(() =>
+            ec.entity.find("moqui.basic.email.EmailMessage").condition("emailMessageId", drafted.out.emailMessageId).one()
+        )
+        return {drafted, draft}
+    },
+    then({drafted, draft}) {
+        drafted.out.composeUrl.includes("recordId=" + ids.thermostatCaseId)
+        draft.statusId == "ES_DRAFT"
+        draft.emailAccountId == ids.serviceMailAccountId
+        draft.body.includes("&lt;b&gt;the thermostat&lt;/b&gt; ships tomorrow")
+        drafted.refused.includes("RECORD_UNAVAILABLE") || drafted.refused.includes("not available")
+    }
+})
+
+// Big-Reviews1 6.11 (Easy-Wins C2-11): a case's customer link is a CaseView capability of the case alone, for at most 30 days,
+// listed among the agent's outside links and ended there; another organization's case and a longer life are refused
+feature("a case's customer link is scoped to the case, lasts at most 30 days and is ended in Outside links", {
+    when() {
+        const service = "ironstone.customerservice.CaseServices.create#CaseLink"
+        const parameters = (requestId, validDays) => ({appRoot: "CustomerService", requestId, validDays})
+        return asUser(users.agent, () => {
+            const made = invoke(service, parameters(ids.thermostatCaseId, 7))
+            // as Commons › Settings › Outside links calls them (under its screen's grant), which check the issuer themselves
+            const links = "mantle.party.ExternalAccessServices."
+            const listed = system(() => Array.from(invoke(links + "find#AccessCapabilities", {}).capabilityList || [])).find(
+                row => row.capabilityId === made.capabilityId
+            )
+            // the link's token works until it is revoked, then no more
+            const token = decodeURIComponent(String(made.url).split("token=")[1] || "")
+            const tokenValid = () => system(() => invoke(links + "check#AccessToken", {token}).valid)
+            const validBefore = tokenValid()
+            const revoked = system(() => invoke(links + "revoke#AccessCapability", {capabilityId: made.capabilityId}))
+            const validAfter = tokenValid()
+            return {
+                made,
+                listed,
+                revoked,
+                validBefore,
+                validAfter,
+                tooLong: refusal(service, parameters(ids.thermostatCaseId, 90)),
+                other: refusal(service, parameters(ids.otherCaseId, 7))
+            }
+        })
+    },
+    then({made, listed, revoked, validBefore, validAfter, tooLong, other}) {
+        validBefore == true && validAfter == false
+        made.url.includes("/CustomerCase?token=")
+        Number(made.thruDate) <= Date.now() + 7 * 86400000 + 60000
+        listed.recordType == "Request" && listed.recordId == ids.thermostatCaseId && listed.scopes == "CaseView"
+        revoked.revoked == true
+        tooLong.includes("EXPIRY_INVALID")
+        other.includes("RECORD_UNAVAILABLE") || other.includes("not available")
+    }
+})
+
+// Big-Reviews1 6.11 (Easy-Wins B-8): a case's type suggested by the set-up model (a stub: the scripted fake, which answers the
+// first label) changes nothing; with no model set up nothing is asked; another organization's case is refused
+feature("a type suggested by the set-up model changes nothing; no model, nothing asked; another organization's case refused", {
+    when() {
+        const service = "ironstone.customerservice.CaseServices.suggest#CaseType"
+        const parameters = requestId => ({appRoot: "CustomerService", requestId})
+        const typeOf = () =>
+            system(() => ec.entity.find("mantle.request.Request").condition("requestId", ids.thermostatCaseId).one())
+        const before = typeOf()
+        const unset = asUser(users.agent, () => invoke(service, parameters(ids.thermostatCaseId)))
+        const rows = [
+            ["moqui.llm.LlmEndpoint", {llmEndpointId: "CS_SPEC_FAKE", protocol: "fake", baseUrl: "https://fake.invalid"}],
+            ["moqui.llm.LlmModel", {modelId: "CS_SPEC_MODEL", llmEndpointId: "CS_SPEC_FAKE", providerModel: "fake"}],
+            ["moqui.llm.LlmFeatureBinding", {featureId: "classify", modelId: "CS_SPEC_MODEL", reasoningLevel: "none"}]
+        ]
+        system(() => rows.forEach(([entity, fields]) => ec.entity.makeValue(entity).setAll(fields).create()))
+        try {
+            const out = asUser(users.agent, () => ({
+                suggested: invoke(service, parameters(ids.thermostatCaseId)),
+                other: refusal(service, parameters(ids.otherCaseId))
+            }))
+            const typeIds = ["RqtSupport", "RqtPrivacy", "RqtWarranty"]
+            const fits = typeIds.includes(out.suggested.suggestion?.requestTypeEnumId)
+            return Object.assign({before: before.requestTypeEnumId, after: typeOf().requestTypeEnumId, unset, fits}, out)
+        } finally {
+            system(() => rows.reverse().forEach(([entity, fields]) => ec.entity.makeValue(entity).setAll(fields).delete()))
+        }
+    },
+    then({before, after, unset, suggested, fits, other}) {
+        unset.available == false && unset.suggestion == null
+        suggested.available == true
+        fits
+        after == before
+        other.includes("RECORD_UNAVAILABLE") || other.includes("not available")
+    }
+})
+
+// Big-Reviews1 6.11 (Easy-Wins C2-5): CaseDetail's Tags form offers no retired tag, so its save (replace) keeps a retired tag the
+// case has rather than ending it
+feature("CaseDetail's tags save keeps a retired tag the case has, though its form offers none", {
+    allowMessageErrors: true,
+    when() {
+        const S = "mantle.request.SupportCaseServices."
+        // a case of its own, so the demo cases' tags stay as other specs count them
+        const caseId = asUser(
+            users.agent,
+            () =>
+                invoke(S + "create#Case", {
+                    organizationPartyId: ids.organizationId,
+                    customerPartyId: ids.customerId,
+                    requestTypeEnumId: "RqtSupport",
+                    requestCategoryId: ids.supportQueueId,
+                    requestName: "Retired tag regression"
+                }).requestId,
+            false
+        )
+        // the Mantle services check their own permission, as the screens call them
+        const tagId = asUser(
+            users.admin,
+            () =>
+                invoke(S + "save#CaseTagDefinition", {
+                    organizationPartyId: ids.organizationId,
+                    tagCode: "SpecRetired",
+                    description: "Spec retired"
+                }).recordTagDefinitionId,
+            false
+        )
+        asUser(users.agent, () => invoke(S + "set#CaseTags", {requestId: caseId, recordTagDefinitionIds: [tagId]}), false)
+        asUser(
+            users.admin,
+            () => invoke(S + "retire#CaseTagDefinition", {organizationPartyId: ids.organizationId, recordTagDefinitionId: tagId}),
+            false
+        )
+        const saved = asUser(users.agent, () => {
+            const result = ec.screen
+                .makeTest()
+                .rootScreen("component://mr-boss/screen/CustomerService.xml")
+                .render("Cases/CaseDetail/setCaseTags", {requestId: caseId, recordTagDefinitionIds: ""}, "post")
+            return Array.from(result.errorMessages || []).join(" | ")
+        })
+        const current = system(() =>
+            Array.from(
+                ec.resource
+                    .script("component://mr-mantle/service/mantle/record/RecordTags.js")
+                    .active("mantle.request.Request", {recordId: caseId})
+                    .list()
+            ).map(row => row.recordTagDefinitionId)
+        )
+        asUser(
+            users.agent,
+            () => invoke(S + "set#CaseTags", {requestId: caseId, recordTagDefinitionIds: [tagId], mode: "remove"}),
+            false
+        )
+        return {saved, kept: current.includes(tagId)}
+    },
+    then({saved, kept}) {
+        saved == ""
+        kept
     }
 })

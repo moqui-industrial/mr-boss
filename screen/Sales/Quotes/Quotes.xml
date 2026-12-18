@@ -81,7 +81,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </widgets>
                     </section-iterate>
                 </container>
-                <form-list name="QuoteList" list="quoteList" skip-form="true" paginate="true" header-dialog="true" select-columns="true">
+                <form-list name="QuoteList" list="quoteList" skip-form="true" paginate="true" header-dialog="true" saved-finds="true" select-columns="true">
                     <!-- P10: QuoteBatch (design §5): each quote on its own; one refused (not proposed, changed, not yours) is named -->
                     <row-selection id-field="selectionKey" parameter="selectedKeys" list-mode="true" condition="can.quoteEdit">
                         <action>
@@ -166,10 +166,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="customerName"><default-field title="Customer"><display/></default-field></field>
                     <field name="statusText">
                         <default-field title="State">
-                            <render-mode>
-                                <text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none m-tonal text-${statusId == 'OrderOpen' ? 'secondary' : statusId == 'OrderCancelled' ? 'grey' : 'primary'}">${statusText}</q-chip>]]></text>
-                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: String(statusText ?? "")})}]]></text>
-                            </render-mode>
+                            <status-chip text="${statusText}"
+                                color="${statusId == 'OrderOpen' ? 'secondary' : statusId == 'OrderCancelled' ? 'grey' : 'primary'}"/>
                         </default-field>
                     </field>
                     <field name="totalText" align="right">

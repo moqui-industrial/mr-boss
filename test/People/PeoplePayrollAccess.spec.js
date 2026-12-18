@@ -48,7 +48,13 @@ const {ids, users, asUser, system, refusal, invoke, page, screenRefusal} = lib
 // a refusal of a user without People: the service is not authorized for them, or it refuses them
 const refused = message => /PEOPLE_UNAVAILABLE|is not authorized/.test(message)
 const unauthorized = message => /^40[13] |is not authorized/.test(message)
-// P26: the payslip case's group, made in its feature
+// A paged People list opened as the user a row a page: "" when it opens with its page bar, else what is wrong. Its page keys are
+// named for the list shown, which the bar reads (Big-Reviews1 1.10); the bar is drawn for one row too.
+const pagedRefusal = (user, path) => {
+    const rendered = asUser(user, () => page(path, {pageSize: 1}, "html"))
+    if (rendered.status !== 200 || rendered.errors.length) return rendered.status + " " + rendered.errors.join(" | ")
+    return rendered.output.includes('class="pagination"') ? "" : "no page bar"
+}
 const state26 = {}
 // P31: a spec-local payroll finance user of Accounting (BOSS_ACCOUNTING_PAYROLL: PAYROLL_VIEW with the finance permissions), an agent
 // of Retail, so the rule is met at an employer that has employees (finance.payroll is Accounting's organization's agent)
@@ -172,8 +178,35 @@ feature(
             codes.payrollDecides = as(users.payroll, "decide#Publication", {payrollComponentId: retail})
             codes.hrDecides = as(users.hr, "decide#Publication", {payrollComponentId: retail})
             codes.approverDecides = as(users.payApprover, "decide#Publication", {payrollComponentId: retail})
+            // a structure and a pay group of Retail, made as data, so each list has a row for its page bar whatever other
+            // specs left in the database (the spec alone has none)
+            system(() => {
+                call("create#mantle.humanres.payroll.PayrollStructure", {
+                    payrollStructureId: "PPL_SPEC_ACC22_S",
+                    organizationPartyId: ids.organizationId,
+                    structureName: "Access spec list structure",
+                    currencyUomId: "USD",
+                    payBasisEnumId: "PpbHourly",
+                    statusId: "PtsPublished",
+                    fromDate: 0
+                })
+                call("create#mantle.humanres.payroll.PayrollGroup", {
+                    payrollGroupId: "PPL_SPEC_ACC22_G",
+                    organizationPartyId: ids.organizationId,
+                    groupName: "Access spec list group",
+                    currencyUomId: "USD",
+                    timePeriodTypeId: "PayrollMonth",
+                    firstPeriodFromDay: "2026-01-01",
+                    periodsPerYear: 12,
+                    payDateOffsetDays: 0,
+                    prorationEnumId: "PprCalendarDays",
+                    timeBasisEnumId: "PtbSchedule",
+                    liveEnabled: "N",
+                    fromDate: 0
+                })
+            })
             for (const path of ["Payroll/PayComponents", "Payroll/PayStructures", "Payroll/PayGroups"]) {
-                const opened = screenRefusal(users.payroll, path)
+                const opened = pagedRefusal(users.payroll, path)
                 if (opened) problems.push(`the payroll operator's ${path}: ${opened}`)
                 const refusedScreen = screenRefusal(users.hr, path)
                 if (!unauthorized(refusedScreen)) problems.push(`${users.hr} opens ${path}: ${refusedScreen || "opened"}`)
@@ -271,7 +304,7 @@ feature(
                 hrAsksPayChange: as(users.hr, "mantle.humanres.PeopleServices.preview#EmploymentChange", payChange),
                 payrollPreviewsPayChange: as(users.payroll, "mantle.humanres.PeopleServices.preview#EmploymentChange", payChange)
             }
-            const opened = screenRefusal(users.payroll, "Payroll/PayAssignments")
+            const opened = pagedRefusal(users.payroll, "Payroll/PayAssignments")
             if (opened) problems.push(`the payroll operator's PayAssignments: ${opened}`)
             const refusedScreen = screenRefusal(users.hr, "Payroll/PayAssignments")
             if (!unauthorized(refusedScreen)) problems.push(`${users.hr} opens PayAssignments: ${refusedScreen || "opened"}`)

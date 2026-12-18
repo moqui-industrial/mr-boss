@@ -258,7 +258,7 @@ const access = ec.service.sync().name('mantle.work.ResourceServices.get#Allocati
         <description>Allocations' rows (design-projects.md §9 Allocations) over mantle.work.ResourceServices.find#Allocations: the list
             (requested, the default for one who approves; unstaffed; mine, the default for others; allocated; all), the find (project,
             person, and the allocations overlapping the range from fromDate to thruDate), each row with its texts, status color and links;
-            counts of each list.</description>
+            counts of each list. At most rowLimit (500) rows, by first day; capped says the list has more (Big-Reviews1 4.8).</description>
         <in-parameters>
             <parameter name="list"/>
             <parameter name="rootWorkEffortId"/>
@@ -272,8 +272,11 @@ const access = ec.service.sync().name('mantle.work.ResourceServices.get#Allocati
             <parameter name="rowList" type="List"/>
             <parameter name="counts" type="Map"/>
             <parameter name="isApprover" type="Boolean"/>
+            <parameter name="capped" type="Boolean"/>
+            <parameter name="rowLimit" type="Integer"/>
         </out-parameters>
         <actions><script><![CDATA[
+            rowLimit = 500
             isApprover = !!ec.user.userId && ec.user.hasPermission('ALLOCATION_APPROVE')
             if (!['requested', 'unstaffed', 'mine', 'allocated', 'all'].includes(list)) list = isApprover ? 'requested' : 'mine'
             // Mantle's find takes days, thru inclusive: the day of the range's start, and the day before its end
@@ -281,9 +284,12 @@ const access = ec.service.sync().name('mantle.work.ResourceServices.get#Allocati
             const fromDay = fromDate == null ? null : ec.l10n.format(fromDate, 'yyyy-MM-dd')
             const thruDay = thruDate == null ? null : ec.l10n.format(new Date(millis(thruDate) - 1), 'yyyy-MM-dd')
             const out = ec.service.sync().name('mantle.work.ResourceServices.find#Allocations').parameters({list: list, rootWorkEffortId: rootWorkEffortId || null,
-                partyId: partyId || null, fromDate: fromDay, thruDate: thruDay}).call() || {}
+                partyId: partyId || null, fromDate: fromDay, thruDate: thruDay, limit: rowLimit}).call() || {}
             counts = out.counts || {}
-            rowList = ec.service.sync().name('ironstone.projects.ResourceServices.decorate#AllocationRows').parameters({rowList: Array.from(out.rowList || [])}).call()?.rowList || []
+            const rows = Array.from(out.rowList || [])
+            // the list's count is of every row it has, so a list cut at the limit says so
+            capped = Number(counts[list] || 0) > rows.length
+            rowList = ec.service.sync().name('ironstone.projects.ResourceServices.decorate#AllocationRows').parameters({rowList: rows}).call()?.rowList || []
         ]]></script></actions>
     </service>
     <service verb="decorate" noun="AllocationRows" allow-remote="false">
@@ -308,16 +314,20 @@ const access = ec.service.sync().name('mantle.work.ResourceServices.get#Allocati
     <service verb="get" noun="StaffCandidates">
         <description>StaffAllocation (design-projects.md §9): the allocation and its candidates (mantle.work.ResourceServices
             find#StaffingCandidates, the rates for those who manage money), each with its texts: the skill, the free hours, the
-            short weeks, the current projects and the cost rate.</description>
+            short weeks, the current projects and the cost rate; and, where the placeholder names a skill or a job class and the
+            caller's People scope admits the person, its qualification state (check#Qualifications; a caller with no People reach
+            gets none, and no error).</description>
         <in-parameters><parameter name="workEffortAllocationId" required="true"/></in-parameters>
         <out-parameters>
             <parameter name="allocation" type="Map"/>
             <parameter name="candidateList" type="List"/>
             <parameter name="canStaff" type="Boolean"/>
             <parameter name="ratesShown" type="Boolean"/>
+            <parameter name="qualificationsShown" type="Boolean"/>
         </out-parameters>
         <actions><script><![CDATA[
             const L = (text) => ec.l10n.localize(text)
+            qualificationsShown = false
             const access = ec.service.sync().name('mantle.work.ResourceServices.get#AllocationAccess').parameters({workEffortAllocationId: workEffortAllocationId,
                 need: 'view'}).call() || {}
             if (ec.message.hasError()) return
@@ -337,6 +347,37 @@ const access = ec.service.sync().name('mantle.work.ResourceServices.get#Allocati
                 projectsText: Array.from(one.currentProjects || []).join(', ') || L('No current projects'),
                 rateText: ratesShown && one.costRate != null ? ec.l10n.format(one.costRate, '#,##0.00') + (one.costCurrencyUomId ? ' ' + one.costCurrencyUomId : '') + ' / h' : '',
                 personUrl: '/qapps/Projects/Resources/PersonDetail?partyId=' + encodeURIComponent(one.partyId)}))
+            // Big-Reviews1 (Easy-Wins C2-7): each candidate's qualification for the placeholder's skill (else its job class) at its
+            // start, People's staffing answer (mantle.humanres.DevelopmentServices.check#Qualifications), which checks the
+            // caller's People scope itself: a caller with no People reach is refused and gets no badge and no error, and a person
+            // their scope does not admit (state unavailable) gets none either. Only the state and its words, never a reference
+            const placeholder = access.allocation || {}
+            if (candidateList.length && (placeholder.skillTypeEnumId || placeholder.emplPositionClassId)) {
+                const colors = {qualified: 'positive', expiring: 'warning', missing: 'negative', expired: 'negative'}
+                ec.message.pushErrors()
+                try {
+                    const checked = ec.service.sync().name('mantle.humanres.DevelopmentServices.check#Qualifications').parameters({
+                        partyIdList: candidateList.map((one) => one.partyId).slice(0, 500),
+                        skillTypeEnumId: placeholder.skillTypeEnumId || null,
+                        emplPositionClassId: placeholder.skillTypeEnumId ? null : placeholder.emplPositionClassId,
+                        asOfDate: placeholder.fromDate || null}).disableAuthz().requireNewTransaction(true).call() || {}
+                    if (!ec.message.hasError()) {
+                        const byParty = {}
+                        for (const result of Array.from(checked.results || [])) if (colors[result.state]) byParty[result.partyId] = result
+                        for (const one of candidateList) {
+                            const result = byParty[one.partyId]
+                            one.qualificationText = result ? result.stateText : ''
+                            one.qualificationColor = result ? colors[result.state] : 'grey-7'
+                        }
+                        qualificationsShown = Object.keys(byParty).length > 0
+                    }
+                } catch (error) {
+                    ec.logger.info('Staffing qualifications of allocation ' + workEffortAllocationId + ' not shown: ' + (error.message || error))
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            }
         ]]></script></actions>
     </service>
 

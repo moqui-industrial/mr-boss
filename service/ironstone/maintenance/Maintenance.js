@@ -65,7 +65,16 @@ function required(userScope = scope()) {
     if (!userScope.read) denied("MAINTENANCE_UNAVAILABLE", L("Maintenance is not available"))
     return userScope
 }
-const likeText = text => "%" + String(text).replace(/[\\%_]/g, character => "\\" + character) + "%"
+// A picker's term in its find, before the limit: any of the fields contains it, ignoring case (no condition without a term)
+const termCondition = (term, fields) => {
+    const factory = ec.entity.conditionFactory
+    return term
+        ? factory.makeCondition(
+              fields.map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
+              "or"
+          )
+        : null
+}
 function organizationName(partyId) {
     const organization = partyId ? one("mantle.party.Organization", {partyId}) : null
     return organization?.organizationName || partyId || ""
@@ -91,7 +100,7 @@ function organizationOptions(partyIds, term, limit) {
         const factory = ec.entity.conditionFactory
         query = query.condition(
             factory.makeCondition(
-                ["partyId", "organizationName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["partyId", "organizationName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -365,7 +374,7 @@ function enumOptions(enumTypeId, term, selected, filter = null, onlyIds = null) 
         .orderBy("sequenceNum")
         .orderBy("description")
         .limit(choiceLimit * 2)
-    if (term) query = query.condition(factory.makeCondition("description", "like", likeText(term)).ignoreCase())
+    if (term) query = query.condition(factory.makeCondition("description", "contains", term).ignoreCase())
     if (onlyIds) {
         if (!onlyIds.length) return withSelected([], selected, enumId => !!oneWith("moqui.basic.Enumeration", {enumId}, {enumTypeId}), enumId => one("moqui.basic.Enumeration", {enumId})?.description || enumId)
         query = query.condition("enumId", "in", onlyIds)
@@ -405,7 +414,7 @@ function organizationPartyOptions(userScope, term, selected) {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["partyId", "organizationName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["partyId", "organizationName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
@@ -433,7 +442,7 @@ function custodianOptions(userScope, term, selected) {
         query = query.condition(
             factory.makeCondition(
                 ["fromPartyId", "firstName", "lastName"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )
@@ -557,7 +566,7 @@ function workPeopleOptions(userScope, term, selected, p) {
         query = query.condition(
             factory.makeCondition(
                 ["fromPartyId", "firstName", "lastName"].map(field =>
-                    factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                    factory.makeCondition(field, "contains", term).ignoreCase()
                 ),
                 "or"
             )
@@ -631,7 +640,7 @@ const choiceSources = {
             query = query.condition(
                 factory.makeCondition(
                     ["facilityId", "facilityName"].map(field =>
-                        factory.makeCondition(field, "like", likeText(term)).ignoreCase()
+                        factory.makeCondition(field, "contains", term).ignoreCase()
                     ),
                     "or"
                 )
@@ -682,7 +691,7 @@ const choiceSources = {
         if (term)
             query = query.condition(
                 factory.makeCondition(
-                    ["productId", "productName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                    ["productId", "productName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                     "or"
                 )
             )
@@ -898,23 +907,15 @@ const choiceSources = {
             ? one("mantle.work.measurement.MeasurementType", {measurementTypeId: p.measurementTypeId})
             : null
         let query = find("moqui.basic.Uom")
+            .condition(termCondition(term, ["uomId", "description", "abbreviation"]))
             .orderBy("description")
-            .limit(choiceLimit * 4)
+            .limit(choiceLimit)
         if (type?.uomTypeEnumId) query = query.condition("uomTypeEnumId", type.uomTypeEnumId)
         else query = query.condition("uomTypeEnumId", "not-in", ["UT_CURRENCY_MEASURE", "UT_TIME_FREQ_MEASURE"])
-        const rows = Array.from(query.list()).filter(
-            row =>
-                !term ||
-                String(row.description || row.uomId)
-                    .toLowerCase()
-                    .includes(term.toLowerCase())
-        )
-        const options = rows
-            .slice(0, choiceLimit)
-            .map(row => ({
-                value: row.uomId,
-                label: (row.description || row.uomId) + (row.abbreviation ? " (" + row.abbreviation + ")" : "")
-            }))
+        const options = Array.from(query.list()).map(row => ({
+            value: row.uomId,
+            label: (row.description || row.uomId) + (row.abbreviation ? " (" + row.abbreviation + ")" : "")
+        }))
         return withSelected(
             options,
             selected,
@@ -967,7 +968,7 @@ const choiceSources = {
             )
             .orderBy("description")
             .limit(choiceLimit)
-        if (term) query = query.condition(factory.makeCondition("description", "like", likeText(term)).ignoreCase())
+        if (term) query = query.condition(factory.makeCondition("description", "contains", term).ignoreCase())
         const options = Array.from(query.list()).map(row => ({
             value: row.workEffortCategoryId,
             label: row.description || row.workEffortCategoryId
@@ -1017,12 +1018,11 @@ const choiceSources = {
         const options = Array.from(
             find("mantle.facility.Facility", {ownerPartyId: organizationPartyId})
                 .condition("facilityTypeEnumId", "in", ["FcTpWarehouse", "FcTpWarehouseRoom", "FcTpRetailStore", "FcTpPlant"])
+                .condition(termCondition(term, ["facilityId", "facilityName"]))
                 .orderBy("facilityName")
                 .limit(choiceLimit * 2)
                 .list()
-        )
-            .filter(row => !term || String(row.facilityName || row.facilityId).toLowerCase().includes(term.toLowerCase()))
-            .map(row => ({value: row.facilityId, label: row.facilityName || row.facilityId}))
+        ).map(row => ({value: row.facilityId, label: row.facilityName || row.facilityId}))
         return withSelected(
             options,
             selected,
@@ -1045,16 +1045,19 @@ function chargeOptions(userScope, term, selected, p, kind) {
                     .list()
             ).map(row => row.fromPartyId)
         )
-        options = ids.map(partyId => ({value: partyId, label: partyLabel(partyId)}))
+        options = ids
+            .map(partyId => ({value: partyId, label: partyLabel(partyId)}))
+            .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
     } else
         options = Array.from(
             find("mantle.work.effort.WorkEffort", {workEffortTypeEnumId: "WetProject", ownerPartyId: organizationPartyId})
                 .condition("statusId", "not-in", ["WeClosed", "WeCancelled", "WeComplete"])
+                .condition(termCondition(term, ["workEffortId", "workEffortName"]))
                 .orderBy("workEffortName")
-                .limit(choiceLimit * 2)
+                .limit(choiceLimit)
                 .list()
         ).map(row => ({value: row.workEffortId, label: row.workEffortName || row.workEffortId}))
-    options = options.filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase())).slice(0, choiceLimit)
+    options = options.slice(0, choiceLimit)
     return withSelected(
         options,
         selected,
@@ -1071,7 +1074,7 @@ function productOptions(term, selected, assetTypeEnumId) {
     if (term)
         query = query.condition(
             factory.makeCondition(
-                ["productId", "productName"].map(field => factory.makeCondition(field, "like", likeText(term)).ignoreCase()),
+                ["productId", "productName"].map(field => factory.makeCondition(field, "contains", term).ignoreCase()),
                 "or"
             )
         )
