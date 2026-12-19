@@ -31,6 +31,8 @@ along with this software (see the LICENSE.md file). If not, see
         mutators or the /mantle REST paths (impl-commerce §2, F9). -->
     <artifactGroups artifactGroupId="BOSS_COMMERCE" description="IronStone Commerce App (via root screen)">
         <artifacts artifactName="ironstone\.commerce\..*" artifactTypeEnumId="AT_SERVICE" nameIsPattern="Y" inheritAuthz="Y"/>
+        <!-- Shared merchandising mounts ask only for the caller's own Products capabilities and organizations. -->
+        <artifacts artifactName="ironstone.products.CatalogServices.get#CatalogAccess" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_COMMERCE_ROOT" userGroupId="BOSS_COMMERCE" authzTypeEnumId="AUTHZT_ALLOW"
                 authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
@@ -252,6 +254,47 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
         <filters entityFilterId="COMMERCE_STORE_PS" entityName="mantle.product.store.ProductStore"
                 filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <!-- Store configuration follows the parent store. -->
+        <filters entityFilterId="COMMERCE_AssetPoolStore" entityName="mantle.product.asset.AssetPoolStore"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreApprove" entityName="mantle.product.store.ProductStoreApprove"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreCategory" entityName="mantle.product.store.ProductStoreCategory"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreDataDocument" entityName="mantle.product.store.ProductStoreDataDocument"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreEmail" entityName="mantle.product.store.ProductStoreEmail"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreFacility" entityName="mantle.product.store.ProductStoreFacility"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreFeed" entityName="mantle.product.store.ProductStoreFeed"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreFeedBuild" entityName="mantle.product.store.ProductStoreFeedBuild"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreGroupMember" entityName="mantle.product.store.ProductStoreGroupMember"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreParty" entityName="mantle.product.store.ProductStoreParty"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStorePaymentGateway" entityName="mantle.product.store.ProductStorePaymentGateway"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreProduct" entityName="mantle.product.store.ProductStoreProduct"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStorePromotion" entityName="mantle.product.store.ProductStorePromotion"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreSetting" entityName="mantle.product.store.ProductStoreSetting"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreShipOption" entityName="mantle.product.store.ProductStoreShipOption"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreShippingGateway" entityName="mantle.product.store.ProductStoreShippingGateway"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreShippingRate" entityName="mantle.product.store.ProductStoreShippingRate"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreWikiContent" entityName="mantle.product.store.ProductStoreWikiContent"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_ProductStoreWikiSpace" entityName="mantle.product.store.ProductStoreWikiSpace"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
+        <filters entityFilterId="COMMERCE_StoreRecurringOffer" entityName="mantle.product.subscription.StoreRecurringOffer"
+                filterMap="({productStoreId: ec.user.context.commerceStoreIds || ['_NA_']})"/>
     </moqui.security.EntityFilterSet>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_COMMERCE_ADMIN" entityFilterSetId="COMMERCE_STORE"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_COMMERCE_APPADMIN" entityFilterSetId="COMMERCE_STORE"/>
@@ -275,10 +318,6 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_COM_SETTINGS_ADMIN" entityFilterSetId="COMMERCE_STORE"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_COM_RECORD_LINK" entityFilterSetId="COMMERCE_STORE"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_COM_RECORD_LINK_ADMIN" entityFilterSetId="COMMERCE_STORE"/>
-    <!-- Commerce P6 review (F-P6-3): the administrator, whose authorizations carry the active organization filter, works every
-        organization's stores (the active one's when one is active) in Mantle's store services too, as in Commerce.js -->
-    <moqui.security.UserGroupPermission userGroupPermissionId="SEED_UGP_0395" userGroupId="BOSS_COMMERCE_ADMIN" userPermissionId="COMMERCE_ALL_ORGANIZATIONS"
-            fromDate="0"/>
     <!-- Shop P8 (impl-commerce F108): resolving a stuck Shop placement (retry it, or release or refund its kept payment) is the
         Commerce administrator's; the store operators read it in CartDetail -->
     <moqui.security.UserGroupPermission userGroupPermissionId="SEED_UGP_0399" userGroupId="BOSS_COMMERCE_ADMIN" userPermissionId="COMMERCE_PLACEMENT_RESOLVE"
@@ -323,7 +362,7 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_ADM_OPERATIONS_DENY" userGroupId="BOSS_ADMIN"
                 authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
         <authz artifactAuthzId="BOSS_ADM_OPERATIONS_READ" userGroupId="BOSS_ADMIN_READ"
-                authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+                authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_ADM_OPERATIONS_OPERATIONS" userGroupId="BOSS_ADMIN_OPERATIONS"

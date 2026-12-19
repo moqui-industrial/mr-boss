@@ -79,10 +79,9 @@ spec({
         system(() => {
             ec.entity.find("moqui.security.UserGroupPermission").condition("userGroupId", targetGroup).deleteAll()
             ec.entity.find("moqui.security.UserGroupMember").condition("userGroupId", sealGroup).deleteAll()
-            ec.entity
-                .find("moqui.security.UserGroupMember")
-                .condition({userGroupId: ids.accessGroupId, userId: ids.sharedUserId})
-                .deleteAll()
+            // Only a member of this privileged group may remove the test membership.
+            asUser(users.access, () => system(() => ec.entity.find("moqui.security.UserGroupMember")
+                .condition({userGroupId: ids.accessGroupId, userId: ids.sharedUserId}).deleteAll()))
             ec.entity.find("moqui.security.ArtifactAuthz").condition("artifactAuthzId", sealGroup).deleteAll()
             ec.entity.find("moqui.security.ArtifactGroupMember").condition("artifactGroupId", sealGroup).deleteAll()
             ec.entity.find("moqui.security.ArtifactGroup").condition("artifactGroupId", sealGroup).deleteAll()
@@ -291,8 +290,7 @@ feature("each group holds exactly the capabilities of its permissions and areas;
             if (shared.capabilities.read !== true) problems.push(`${user} does not read`)
         }
         const scope = user => asUser(user, () => invoke(context + "get#SharedContext", {}))
-        // the administrator works in its own organizations: every one only with ADMIN_ALL_ORGANIZATIONS (SEC-BAP-86)
-        if (scope(users.admin).allOrganizations !== false) problems.push("the administrator is in every organization")
+        if (scope(users.admin).allOrganizations !== true) problems.push("the administrator lacks access across organizations")
         const identity = scope(users.identity)
         // Retail and its own child organizations (Mantle's PrtOrgRollup: Retail's returns warehouse), not Services
         if (
@@ -422,10 +420,9 @@ feature("an administrative bundle is proposed by an access administrator, never 
             asUser(user, () => invoke("org.moqui.admin.AccessServices.check#GrantProposal", {bundleGroupIdList}))
         const operatorAdmin = proposal(users.identity, adminBundles)
         const operatorPlain = proposal(users.identity, ["BOSS_ACCOUNTING_READ"])
-        // the People administrator carries PEOPLE_ALL_ORGANIZATIONS, sealed (SEC-BOS-84): an access administrator of one
-        // organization proposes the other administrative bundles, not that one
-        const accessAdmin = proposal(users.access, adminBundles.filter(id => id !== "BOSS_PEOPLE_ADMIN"))
-        const accessEveryOrganization = proposal(users.access, ["BOSS_PEOPLE_ADMIN"])
+        // Both Accounting and People carry a protected organization grant. Delegated access alone gives neither.
+        const accessAdmin = proposal(users.access, adminBundles.slice(0, 2))
+        const accessEveryOrganization = proposal(users.access, adminBundles.slice(2))
         const unnamed = system(() =>
             Array.from(ec.entity.find("moqui.security.CapabilityBundle").list())
                 .filter(row => /^BOSS_ADMIN(_|$)|^BOSS_(ACCOUNTING|COMMERCE|COMMONS|COMMS|CUSTOMER_SERVICE|INSIGHTS|MAINTENANCE|MANUFACTURING|MARKETING|PEOPLE|PRODUCTS|PROJECTS|PURCHASING|SALES|WAREHOUSE)_ADMIN$/.test(row.userGroupId))
@@ -439,7 +436,7 @@ feature("an administrative bundle is proposed by an access administrator, never 
         operatorPlain.allowed === true
         accessAdmin.allowed === true
         accessEveryOrganization.allowed === false
-        accessEveryOrganization.bundleList.every(row => row.reasonCode === "SEALED_PERMISSION")
+        accessEveryOrganization.bundleList.every(row => row.reasonCode === "SEALED_GRANT")
         unnamed.length == 0
     }
 })
@@ -501,11 +498,11 @@ feature(
             if (!identityChoices.includes(ids.organizationId) || identityChoices.includes(ids.otherOrganizationId))
                 problems.push(`the identity operator's organizations: ${identityChoices}`)
             // the choice list is a page: other specs add organizations in a full run, so each is asked for by its selection
-            // the administrator's are its own organizations, Retail's, not Services' (SEC-BAP-86)
+            // the administrator also sees Services
             if (!choices(users.admin, ids.organizationId).includes(ids.organizationId))
                 problems.push("the administrator's organizations lack Retail")
-            if (choices(users.admin, ids.otherOrganizationId).includes(ids.otherOrganizationId))
-                problems.push("the administrator's organizations include Services")
+            if (!choices(users.admin, ids.otherOrganizationId).includes(ids.otherOrganizationId))
+                problems.push("the administrator's organizations lack Services")
             return {problems}
         },
         then({problems}) {

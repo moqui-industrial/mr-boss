@@ -103,8 +103,10 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Commons and Comms are opened by the BOSS users group (every internal user), not ALL_USERS. Ordinary users carry
         MANTLE_USER_ORG and private-contact filters. App administrators and framework ADMIN carry MANTLE_ACTIVE_ORG and
         private-contact filters. Every service still verifies its own owner, organization and action capability. -->
-    <artifactGroups artifactGroupId="BOSS_COMMONS" description="IronStone Commons App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_COMMONS" authorizationArea="COMMONS" description="IronStone Commons App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Commons.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
+        <!-- Header badges are requested outside a screen. The service limits an ordinary caller to their own counts. -->
+        <artifacts artifactName="mantle.party.PartyServices.get#ShellCounts" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_COMMONS_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
@@ -114,8 +116,10 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_COMMONS_APPADMIN" userGroupId="BOSS_COMMONS_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_COMMS" description="IronStone Comms App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_COMMS" authorizationArea="COMMS" description="IronStone Comms App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Comms.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
+        <!-- The shell checks menu visibility outside Comms. The action and the forum still require moderation rights. -->
+        <artifacts artifactName="ironstone.comms.ModerationServices.check#ModerationShown" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_COMMS_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
@@ -128,12 +132,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- App administrators have root access; business capabilities are still checked by domain services. Sales' root user group,
         its ironstone.sales service pattern and its areas are in data/BossSetupSalesData.xml (impl-sales P1). -->
-    <artifactGroups artifactGroupId="BOSS_SALES" description="IronStone Sales App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_SALES" authorizationArea="SALES" description="IronStone Sales App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Sales.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_SALES_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_SALES"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_SALES_APPADMIN" userGroupId="BOSS_SALES_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_SALES"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
     <!-- CalcGrid's sales access profile (mr-mantle data/10-seed/Sales.xml; mr-moqui docs/tools/Database.md, CalcGrid and
@@ -148,12 +154,12 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.ArtifactAuthz artifactAuthzId="BOSS_SALES_CALC_PROFILE" userGroupId="BOSS_SALES_ADMIN" artifactGroupId="CALC_PROFILE_SALES"
             authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_SALES_CALC_PROFILE" entityFilterSetId="MANTLE_USER_ORG"/>
-    <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_SALES_CALC_PROFILE" entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+    <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_SALES_CALC_PROFILE" entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_SALES_CALC_PROFILE" entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
     <moqui.security.ArtifactAuthzFilter artifactAuthzId="BOSS_SALES_CALC_PROFILE" entityFilterSetId="CALC_NO_PAYROLL"/>
     <moqui.security.ArtifactAuthz artifactAuthzId="BOSS_SALES_CALC_AUTHOR" userGroupId="BOSS_SALES_ADMIN" artifactGroupId="CALC_GRID_AUTHOR"
             authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
-    <artifactGroups artifactGroupId="BOSS_MARKETING" description="IronStone Marketing App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_MARKETING" authorizationArea="MARKETING" description="IronStone Marketing App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Marketing.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_MARKETING_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -161,7 +167,7 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_MARKETING_APPADMIN" userGroupId="BOSS_MARKETING_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_CUSTOMER_SERVICE" description="IronStone Customer Service App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_CUSTOMER_SERVICE" authorizationArea="CUSTOMER_SERVICE" description="IronStone Customer Service App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/CustomerService.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <!-- the app's access, context and choices; the Mantle request, order and return services check their own permissions
             and are not here, nor are the raw Mantle request, return and order mutators or the /mantle REST paths
@@ -178,7 +184,7 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_CUSTOMER_SERVICE_APPADMIN" userGroupId="BOSS_CUSTOMER_SERVICE_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_COMMERCE" description="IronStone Commerce App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_COMMERCE" authorizationArea="COMMERCE" description="IronStone Commerce App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Commerce.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_COMMERCE_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -186,7 +192,7 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_COMMERCE_APPADMIN" userGroupId="BOSS_COMMERCE_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_PURCHASING" description="IronStone Purchasing App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_PURCHASING" authorizationArea="PURCHASING" description="IronStone Purchasing App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Purchasing.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <!-- the app's access, context and choices; the Mantle order, request, agreement and return services check their own
             permissions and are not here, nor are the raw Mantle mutators, change#OrderPartsStatus or the /mantle REST
@@ -203,15 +209,16 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_PURCHASING_APPADMIN" userGroupId="BOSS_PURCHASING_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_WAREHOUSE" description="IronStone Warehouse App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_WAREHOUSE" authorizationArea="WAREHOUSE" description="IronStone Warehouse App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Warehouse.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <!-- the app's access, context and choices; the Mantle stock services check their own permissions and are not here
             (impl-warehouse F3) -->
         <artifacts artifactName="ironstone\.warehouse\..*" artifactTypeEnumId="AT_SERVICE" nameIsPattern="Y" inheritAuthz="Y"/>
-        <!-- the root user group (impl-warehouse §4): MANTLE_USER_ORG's Facility filter is the facility scope -->
+        <!-- the root user group (impl-warehouse §4): MANTLE_STOCK_FACILITY is the facility scope -->
         <authz artifactAuthzId="BOSS_WAREHOUSE_ROOT" userGroupId="BOSS_WAREHOUSE" authzTypeEnumId="AUTHZT_ALLOW"
                 authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_STOCK_FACILITY"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_WAREHOUSE_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -219,16 +226,17 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_WAREHOUSE_APPADMIN" userGroupId="BOSS_WAREHOUSE_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_MANUFACTURING" description="IronStone Manufacturing App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_MANUFACTURING" authorizationArea="MANUFACTURING" description="IronStone Manufacturing App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Manufacturing.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <!-- the app's access, context and choices; the Mantle production, method and stock services check their own
             permissions and are not here, nor are the raw ManufacturingServices verbs, update#WorkEffort or the /mantle
             REST run paths (impl-manufacturing F3, F9, F10) -->
         <artifacts artifactName="ironstone\.manufacturing\..*" artifactTypeEnumId="AT_SERVICE" nameIsPattern="Y" inheritAuthz="Y"/>
-        <!-- the root user group (impl-manufacturing §4): MANTLE_USER_ORG's Facility filter is the plant scope -->
+        <!-- the root user group (impl-manufacturing §4): MANTLE_STOCK_FACILITY is the plant scope -->
         <authz artifactAuthzId="BOSS_MANUFACTURING_ROOT" userGroupId="BOSS_MANUFACTURING" authzTypeEnumId="AUTHZT_ALLOW"
                 authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_STOCK_FACILITY"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_MANUFACTURING_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -236,35 +244,43 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="BOSS_MANUFACTURING_APPADMIN" userGroupId="BOSS_MANUFACTURING_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_MAINTENANCE" description="IronStone Maintenance App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_MAINTENANCE" authorizationArea="MAINTENANCE" description="IronStone Maintenance App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Maintenance.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_MAINTENANCE_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_MAINTENANCE"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_MAINTENANCE_APPADMIN" userGroupId="BOSS_MAINTENANCE_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_MAINTENANCE"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_ACCOUNTING" description="IronStone Accounting App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_ACCOUNTING" authorizationArea="ACCOUNTING" description="IronStone Accounting App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Accounting.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_ACCOUNTING_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_ACCOUNTING_APPADMIN" userGroupId="BOSS_ACCOUNTING_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
-    <artifactGroups artifactGroupId="BOSS_PEOPLE" description="IronStone People App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_PEOPLE" authorizationArea="PEOPLE" description="IronStone People App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/People.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_PEOPLE_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PEOPLE"/>
+            <filters entityFilterSetId="MANTLE_HR_ORG" applyCond="activeOrgId"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="BOSS_PEOPLE_APPADMIN" userGroupId="BOSS_PEOPLE_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PEOPLE"/>
+            <filters entityFilterSetId="MANTLE_HR_ORG" applyCond="activeOrgId"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
 
     <!-- Insights (impl-insights P1, F1; impl-admin F34): ADMIN and the Insights administrator open the root; the root user group and
         the ordinary groups are below (Insights P1). The administrator's grant is ALLOW, not ALWAYS: an inheritable ALWAYS would
         override the denies a later phase puts on the framework screens it mounts under the root (Tools' Dashboards, P2). -->
-    <artifactGroups artifactGroupId="BOSS_INSIGHTS" description="IronStone Insights App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_INSIGHTS" authorizationArea="INSIGHTS" description="IronStone Insights App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Insights.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_INSIGHTS_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -276,7 +292,7 @@ along with this software (see the LICENSE.md file). If not, see
         groups are below (Admin P1). The administrator's grant is ALLOW, not ALWAYS: an inheritable ALWAYS skips the checks of
         every screen below it (authz.rs is_permitted), so the Tools System screens mounted at Admin › System would open to
         BOSS_ADMIN_ADMIN, which Tools' SYSTEM_APP keeps to ADMIN (BOSS_ADM_SYSTEM below denies them). -->
-    <artifactGroups artifactGroupId="BOSS_ADMIN" description="IronStone Admin App (via root screen)">
+    <artifactGroups artifactGroupId="BOSS_ADMIN" authorizationArea="ADMIN" description="IronStone Admin App (via root screen)">
         <artifacts artifactName="component://mr-boss/screen/Admin.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_ADMIN_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
@@ -285,13 +301,21 @@ along with this software (see the LICENSE.md file). If not, see
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
     <!-- Products P1: grants compose. Services independently check the action and owner. -->
-    <artifactGroups artifactGroupId="BOSS_PRODUCTS" description="IronStone Products">
+    <artifactGroups artifactGroupId="BOSS_PRODUCTS" authorizationArea="PRODUCTS" description="IronStone Products">
         <artifacts artifactName="component://mr-boss/screen/Products.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_PRODUCTS_ADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
-        <authz artifactAuthzId="BOSS_PRODUCTS_READER" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+        <authz artifactAuthzId="BOSS_PRODUCTS_READER" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_EDITOR" userGroupId="BOSS_PRODUCTS_CATALOG_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
         <authz artifactAuthzId="BOSS_PRODUCTS_APPADMIN" userGroupId="BOSS_PRODUCTS_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
     </artifactGroups>
     <artifactGroups artifactGroupId="BOSS_PRODUCTS_SERVICES" description="Guarded catalog services">
@@ -301,70 +325,138 @@ along with this software (see the LICENSE.md file). If not, see
         <artifacts artifactName="ironstone.commons.PaletteServices.get#RecordLink" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
         <artifacts artifactName="ironstone\.products\..*" nameIsPattern="Y" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_SYSADMIN" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
         <!-- the services' own frame takes this record's filter sets (SEC-BOS-104), so it carries the root's -->
-        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_READ" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_READ" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_CATALOG_EDIT" userGroupId="BOSS_PRODUCTS_CATALOG_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_PRICE_EDIT" userGroupId="BOSS_PRODUCTS_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRD_SVC_SUPPLIER_PRICE_EDIT" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_COST_ESTIMATE" userGroupId="BOSS_PRODUCTS_COST_ESTIMATE" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_COST_APPROVE" userGroupId="BOSS_PRODUCTS_COST_APPROVE" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
     <authz artifactAuthzId="BOSS_PRODUCTS_SERVICES_APPADMIN" userGroupId="BOSS_PRODUCTS_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-        <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+        <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
         <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
     </authz></artifactGroups>
+    <!-- The post-commit notice rechecks the originating service without a screen frame.
+         PricePolicy checks the direction, scope and agreement separately for each row. -->
+    <artifactGroups artifactGroupId="BOSS_PRODUCTS_PRICE_WRITES" description="Change individual prices">
+        <artifacts artifactName="mantle.product.PriceServices.store#ProductPrice" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
+        <artifacts artifactName="mantle.product.PriceServices.replace#ProductPrice" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
+        <artifacts artifactName="mantle.product.PriceServices.expire#ProductPrice" artifactTypeEnumId="AT_SERVICE" inheritAuthz="Y"/>
+        <authz artifactAuthzId="BOSS_PRODUCTS_WRITE_PRICE_SYSTEM" userGroupId="ADMIN" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_WRITE_PRICE_ADMIN" userGroupId="BOSS_PRODUCTS_ADMIN" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_WRITE_PRICE_SALES" userGroupId="BOSS_PRODUCTS_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+        <authz artifactAuthzId="BOSS_PRODUCTS_WRITE_PRICE_PURCHASE" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
+            <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
+        </authz>
+    </artifactGroups>
     <artifactGroups artifactGroupId="BOSS_PRODUCTS_PRICES" description="Products Prices capabilities">
         <artifacts artifactName="component://mr-boss/screen/Products/Prices.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
-        <artifacts artifactName="component://mr-boss/screen/Shared/Prices.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_SUPPLIER_READ" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-    <filters entityFilterSetId="MANTLE_USER_ORG"/>
+        <artifacts artifactName="component://mr-boss/screen/Shared/Prices.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_SUPPLIER_READ" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
+    <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
     <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
 </authz><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_SUPPLIER_EDIT" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-    <filters entityFilterSetId="MANTLE_USER_ORG"/>
+    <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
     <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
 </authz><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_DENY" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
-        <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_PRICE_READ" userGroupId="BOSS_PRODUCTS_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+        <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_PRICE_READ" userGroupId="BOSS_PRODUCTS_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
         <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_PRICE_EDIT" userGroupId="BOSS_PRODUCTS_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
-        <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_COST_READ" userGroupId="BOSS_PRODUCTS_COST_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+        <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_COST_READ" userGroupId="BOSS_PRODUCTS_COST_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
         <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_COST_ESTIMATE" userGroupId="BOSS_PRODUCTS_COST_ESTIMATE" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
         <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_COST_APPROVE" userGroupId="BOSS_PRODUCTS_COST_APPROVE" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
     <authz artifactAuthzId="BOSS_PRODUCTS_PRICES_APPADMIN" userGroupId="BOSS_PRODUCTS_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-        <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+        <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
         <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
-    </authz><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_FIN_0" userGroupId="BOSS_ACCOUNTING_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-    <filters entityFilterSetId="MANTLE_USER_ORG"/>
+    </authz><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_FIN_0" userGroupId="BOSS_ACCOUNTING_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
+    <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
     <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
 </authz><authz artifactAuthzId="BOSS_PRODUCTS_PRICES_FIN_1" userGroupId="BOSS_ACCOUNTING_GL" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-    <filters entityFilterSetId="MANTLE_USER_ORG"/>
+    <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_USER_ORG"/>
     <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
 </authz></artifactGroups>
     <artifactGroups artifactGroupId="BOSS_PRODUCTS_SUPPLIERPRICES" description="Products SupplierPrices capabilities">
         <artifacts artifactName="component://mr-boss/screen/Products/SupplierPrices.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="BOSS_PRODUCTS_SUPPLIERPRICES_DENY" userGroupId="BOSS_PRODUCTS" authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
-        <authz artifactAuthzId="BOSS_PRODUCTS_SUPPLIER_READ" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+        <authz artifactAuthzId="BOSS_PRODUCTS_SUPPLIER_READ" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_READ" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_VIEW">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
         <authz artifactAuthzId="BOSS_PRODUCTS_SUPPLIER_EDIT" userGroupId="BOSS_PRODUCTS_SUPPLIER_PRICE_EDIT" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_PRICES"/>
             <filters entityFilterSetId="MANTLE_USER_ORG"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </authz>
     <authz artifactAuthzId="BOSS_PRODUCTS_SUPPLIERPRICES_APPADMIN" userGroupId="BOSS_PRODUCTS_ADMIN" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-        <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+        <filters entityFilterSetId="MANTLE_PRICES"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
         <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
     </authz></artifactGroups>
     <artifactGroups artifactGroupId="BOSS_PRODUCTS_SETTINGS" description="Products Settings capabilities">

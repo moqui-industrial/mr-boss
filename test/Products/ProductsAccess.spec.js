@@ -317,6 +317,14 @@ feature("catalog writes need the editor grant over the owner, and shared records
             ec.message.clearErrors()
             return out
         }
+        // a file only the record's folder holds, which no content row names
+        setup(() => {
+            const folder = call("ironstone.commons.DriveServices.get#RecordFolder", {
+                recordEntityName: "mantle.product.Product",
+                recordId: "BOSS_PRD_OWN"
+            })
+            ec.resource.getLocationReference(folder.rootLocation + "/" + folder.folderPath + "/reader-folder.txt").putText("folder only")
+        })
         const editor = as("catalog.edit", () => ({
             own: access("BOSS_PRD_OWN", "catalogEdit"),
             other: access("BOSS_PRD_OTHER", "catalogEdit"),
@@ -335,42 +343,42 @@ feature("catalog writes need the editor grant over the owner, and shared records
                 [
                     CATALOG + "store#Product",
                     {productId: "BOSS_PRD_OWN", productName: "Denied"},
-                    "Catalog editor authority is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     "mantle.product.CatalogRecordServices.transition#ProductStatus",
                     {productId: "BOSS_PRD_OWN", statusId: "PrdDiscontinued"},
-                    "Catalog edit authority is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     CATALOG + "store#CatalogRow",
                     {kind: "identifier", productId: "BOSS_PRD_OWN", productIdTypeEnumId: "PidtSku", idValue: "DENIED"},
-                    "is not available for this action"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     CATALOG + "store#ProductContent",
                     {productId: "BOSS_PRD_OWN", productContentTypeEnumId: "PcntDescription", contentText: "Denied"},
-                    "Catalog edit access is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     CATALOG + "clone#Product",
                     {baseProductId: "BOSS_PRD_OWN", productId: "DENIED_CLONE"},
-                    "Catalog editor authority is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     "mantle.product.CatalogRecordServices.delete#UnusedDraft",
                     {productId: "BOSS_PRD_DRAFT"},
-                    "Catalog edit authority is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     "ironstone.products.CategoryServices.store#Category",
                     {productCategoryId: "BOSS_PRD_CAT", categoryName: "Denied"},
-                    "Catalog editor authority over the owner is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     "ironstone.products.VariantServices.create#VariantProducts",
                     {productId: "BOSS_PRD_VIRT", selectedFeatureSets: []},
-                    "is not available for this action"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     CATALOG + "store#ProductPrice",
@@ -381,7 +389,7 @@ feature("catalog writes need the editor grant over the owner, and shared records
                         priceUomId: "USD",
                         price: 1
                     },
-                    "Sales-price authority is required"
+                    "is not authorized for AT_SERVICE"
                 ],
                 [
                     "mantle.product.ProductServices.store#ProductPackaging",
@@ -417,10 +425,11 @@ feature("catalog writes need the editor grant over the owner, and shared records
         editor.files.data.canUpload == true
         reader.files.data.visible == true
         reader.files.data.canUpload == false
-        reader.upload.includes("You may not add files")
+        reader.files.data.extraList.some(file => file.name === "reader-folder.txt")
+        reader.upload.includes("is not authorized for AT_XML_SCREEN_TRANS")
         reader.commons.includes("You may not add files")
         editor.stage == ""
-        reader.stage.includes("needs its own edit authority")
+        reader.stage.includes("is not authorized for AT_SERVICE")
         reader.writes == ""
     }
 })

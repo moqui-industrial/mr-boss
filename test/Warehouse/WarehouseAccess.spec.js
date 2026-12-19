@@ -1,7 +1,7 @@
 // Warehouse access (impl-warehouse §2, §4, P1): one feature per access rule, each run once with artifact authorization
 // on. Who may open Warehouse, the capabilities its groups' Mantle permissions give, the facility scope from the root
 // grants' organization filters and what may not widen it, another organization's records refused like missing ones, a
-// write refused for its permission, the Mantle entry points and REST stock paths reached only through the screens (F3),
+// write refused for its permission, the distinct writer and REST stock grants (F3),
 // and the record links of a Warehouse-only user. Each area's lists and screens are checked by that area's spec; the walks
 // of every route and user are test/acceptance/Warehouse/WarehouseAccessWalk.
 const lib = ec.resource.script("component://mr-boss/test/Warehouse/WarehouseSpecLib.js")
@@ -117,8 +117,7 @@ feature("each group holds exactly its permissions' capabilities, and money shows
     },
     then({problems, allFacilities}) {
         problems.join("\n") == ""
-        // the administrator works in its own organizations' facilities: every one is ADMIN's (FACILITY_ALL_ORGANIZATIONS, SEC-BAP-86)
-        allFacilities == false
+        allFacilities == true
     }
 })
 
@@ -165,7 +164,7 @@ feature("a user's facilities are their organization's, and neither a chosen nor 
 
 // The scope is read from the root grants' organization filters: another active organization, a grant with no filter set
 // and a user in no organization widen nothing, and every grant on a restricted area carries the root's filter sets
-// (MANTLE_USER_ORG and MANTLE_PRIVATE_CONTACT, the admin group's MANTLE_ACTIVE_ORG and MANTLE_PRIVATE_CONTACT).
+// (stock facilities, organization and private contacts for workers, active organization and private contacts for admins).
 feature("nothing outside the root grants widens the scope: an active organization, a bare grant, no organization", {
     given() {
         make("mantle.party.Party", {partyId: "BOSS_WH_SPEC_NOORG", partyTypeEnumId: "PtyPerson"})
@@ -222,7 +221,7 @@ feature("nothing outside the root grants widens the scope: an active organizatio
                     .condition("artifactAuthzId", grant.artifactAuthzId).list())
                     .map(row => row.entityFilterSetId).sort().join(",")
                 const expected = grant.userGroupId === "BOSS_WAREHOUSE_ADMIN" ? "MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"
-                    : "MANTLE_PRIVATE_CONTACT,MANTLE_USER_ORG"
+                    : "MANTLE_PRIVATE_CONTACT,MANTLE_STOCK_FACILITY,MANTLE_USER_ORG"
                 if (sets !== expected) problems.push(`grant ${grant.artifactAuthzId} has the filter sets ${sets}`)
             }
             return {problems, active, grantCount: grants.length}
@@ -232,8 +231,8 @@ feature("nothing outside the root grants widens the scope: an active organizatio
     },
     then({problems, active, grantCount}) {
         problems.join("\n") == ""
-        // a finance administrator makes active only an organization they work for (SEC-BOS-02)
-        active == null
+        // The Accounting selection survives while Warehouse stays member-scoped.
+        active == "ORG_ZIZI_SERVICES"
         // the three areas' 11 and the receipt, transfer and count quick creates' two each (P18)
         grantCount == 17
     },
@@ -325,15 +324,18 @@ feature("a write is refused for its permission: the reader may not move stock th
     }
 })
 
-// F3: the Warehouse groups reach Mantle's guarded stock entry points only through the app's screens, and no Mantle REST
-// stock mutator at all
-feature("the Mantle stock entry points and REST mutators are not authorized for a Warehouse user alone (F3)", {
+// An exact facility writer grant does not extend to the reader, the generic move service or stock REST routes.
+feature("facility editors have a direct grant and Warehouse alone cannot mutate stock through REST", {
     when() {
         const problems = []
         asUser("warehouse.move", () => problems.push(...outcome("a direct move#Stock",
             refusal(task + "move#Stock", {operationKey: "wa-f3-1", assetId: ids.assetId, toLocationSeqId: "0701"}),
             "is not authorized")))
-        asUser("warehouse.facility", () => problems.push(...outcome("a direct store#Facility",
+        asUser("warehouse.facility", () => {
+            if (!ec.artifactExecution.isPermittedOwn("mantle.facility.FacilityServices.store#Facility", "AT_SERVICE", "AUTHZA_UPDATE"))
+                problems.push("the facility editor lacks its service grant")
+        })
+        asUser("warehouse.read", () => problems.push(...outcome("a direct store#Facility",
             refusal("mantle.facility.FacilityServices.store#Facility", {facilityId: ids.facilityId, facilityName: "x"}),
             "is not authorized")))
         asUser("warehouse.admin", () => {

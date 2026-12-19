@@ -9,8 +9,6 @@
 // read directly so an inherited or disabled authorization cannot widen it (impl-admin F35); the root grant opens navigation only.
 // A system administrator (ADMIN) opens everything.
 //
-// Later phases extend the tables below rather than the functions: capabilityPermissions (a capability from a permission), areas
-// (menu areas whose authorization is a capability) and linkPaths (sharedLinks).
 const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
 const zones = ec.resource.script("component://mr-mantle/service/mantle/party/TimeZones.js")
 const {find, one, oneWith, rows, denied, call} = lib
@@ -23,17 +21,18 @@ const areaLocation = area => "component://mr-boss/screen/Insights/" + area + ".x
 const defaultRange = {from: "now-30d", thru: "now"}
 
 // ===== capabilities =====
-// Each capability from its permission (design §1.1's table; data/BossSetupData07InsightsAndAdminAccess.xml seeds them, each granted to ADMIN).
-const capabilityPermissions = {
-    view: "INSIGHTS_VIEW",
-    author: "INSIGHTS_AUTHOR",
-    datasetView: "INSIGHTS_DATASET_VIEW",
-    datasetEdit: "INSIGHTS_DATASET_EDIT",
-    schedule: "INSIGHTS_SCHEDULE",
-    distribute: "INSIGHTS_DISTRIBUTE",
-    flowEdit: "INSIGHTS_FLOW_EDIT",
-    settingsView: "INSIGHTS_SETTINGS_VIEW",
-    settingsEdit: "INSIGHTS_SETTINGS_EDIT"
+// Ask for each operation independently of the opening screen. The author alone can share a report with
+// a display. A dataset steward can also save definitions, so save#Definition would be too broad here.
+const capabilityServices = {
+    view: ["org.moqui.report.ReportServices.get#Definition", "INSIGHTS_VIEW"],
+    author: ["org.moqui.report.share.BOSS_INSIGHTS_DISPLAY", "INSIGHTS_AUTHOR"],
+    datasetView: ["org.moqui.report.dataset", "INSIGHTS_DATASET_VIEW"],
+    datasetEdit: ["org.moqui.report.dataset", "INSIGHTS_DATASET_EDIT"],
+    schedule: ["org.moqui.report.ReportServices.store#Schedule", "INSIGHTS_SCHEDULE"],
+    distribute: ["org.moqui.report.ReportServices.check#ReportAudience", "INSIGHTS_DISTRIBUTE"],
+    flowEdit: ["ironstone.insights.FlowMapServices.store#Map", "INSIGHTS_FLOW_EDIT"],
+    settingsView: ["ironstone.insights.ContextServices.view#Defaults", "INSIGHTS_SETTINGS_VIEW"],
+    settingsEdit: ["ironstone.insights.ContextServices.store#Settings", "INSIGHTS_SETTINGS_EDIT"]
 }
 // The menu areas whose authorization is a capability (data/BossSetupData09DatasetAccess.xml): P3's dataset screens, Datasets and DatasetView
 // the author's and steward's (BOSS_INS_DATASET_SCREENS), DatasetDetail and DatasetFields the steward's
@@ -53,16 +52,11 @@ const areas = {
 // count for the user (turned off for agents) opening nothing. An area's own rows decide when it has any, else the root's.
 const {screenAuthz, screenGrants} = appAccess
 const areaGrant = (grants, area) => appAccess.areaGrant(grants, areaLocation(area))
-// Only a system administrator, or a root authorization whose filter sets name MANTLE_ACTIVE_ORG with INSIGHTS_ALL_ORGANIZATIONS,
-// sees every organization (the active one when there is one); any other grant is limited to the user's organizations, so a grant
-// set up without filters fails closed. A Projects client contact (PROJECT_CLIENT) never opens Insights, and a PASS public
-// account holds no BOSS group.
+// Only the effective protected root carries access outside memberships. A selection then narrows that access.
 function rootGrants() {
     const grants = appAccess.rootGrants(rootLocation)
     if (!grants.read || grants.systemAdmin) return Object.assign(grants, {unrestricted: grants.systemAdmin})
-    // every organization only with INSIGHTS_ALL_ORGANIZATIONS too (seeded on ADMIN), as Accounting's and Commerce's; else the user's own
-    // organizations, the active one when one is (SEC-BAP-86)
-    const unrestricted = appAccess.activeOrganizationRows(grants.allowed).length > 0 && access.has("INSIGHTS_ALL_ORGANIZATIONS")
+    const unrestricted = appAccess.activeOrganizationRows(grants.allowed).length > 0 && access.areaAdmin("INSIGHTS")
     return Object.assign(grants, {unrestricted})
 }
 
@@ -71,7 +65,7 @@ function rootGrants() {
 // administrator works in the active organization, or in every one with none active.
 function scope() {
     const grants = rootGrants()
-    const organization = grants.read ? call("mantle.party.PartyServices.get#PartyOrganizationInfo") : {}
+    const organization = grants.read ? ec.resource.script("component://mr-mantle/service/mantle/Access.js").organizations() : {}
     const memberIds = Array.from(organization.userOrgIds || [])
     const filterIds = Array.from(organization.filterOrgIds || []).filter(partyId => memberIds.includes(partyId))
     const ownerIds = grants.unrestricted
@@ -82,8 +76,10 @@ function scope() {
           ? filterIds
           : memberIds
     const capabilities = {read: grants.read}
-    for (const [name, permission] of Object.entries(capabilityPermissions))
-        capabilities[name] = grants.read && access.has(permission)
+    for (const [name, [service, floor]] of Object.entries(capabilityServices))
+        capabilities[name] = grants.read && !ec.user.isPermissionWithheld(floor) &&
+            (grants.systemAdmin || ec.artifactExecution.isPermittedOwn(service, "AT_SERVICE",
+                name === "view" || name === "datasetView" || name === "settingsView" ? "AUTHZA_VIEW" : name === "datasetEdit" ? "AUTHZA_UPDATE" : "AUTHZA_ALL"))
     for (const [name, area] of Object.entries(areas)) capabilities[name] = areaGrant(grants, area)
     return {
         read: grants.read,
@@ -304,7 +300,7 @@ function reportPolicy(capabilities, settings) {
         datasetIdPrefix: "insights-",
         datasetScopeLabel: ec.l10n.localize("Organization field"),
         datasetScopeHelp: ec.l10n.localize("The field that carries each row's organization"),
-        recipientPermissionId: capabilityPermissions.view,
+        recipientPermissionId: "INSIGHTS_VIEW",
         reportEmailTemplateId: "BOSS_INSIGHTS_REPORT",
         alertAudience: {
             topic: "InsightsBusinessAlert",

@@ -88,20 +88,13 @@ const kindNames = {
     run: "Production run"
 }
 
-// The user's authorizations on the Warehouse root (BOSS's one app access check, shared/AppAccess.js), read directly so disabled or
-// inherited artifact authorization cannot
-// widen them: whether they may open Warehouse and whether they work in every facility. Only a system administrator, or
-// an authorization whose filter sets name MANTLE_ACTIVE_ORG and have no Facility filter, held with FACILITY_ALL_ORGANIZATIONS, reaches
-// every facility; any other grant is limited to the user's organizations (MANTLE_USER_ORG's ownerPartyId in
-// filterOrgIds), so a grant set up without filters fails closed.
+// Only the effective protected root carries access outside memberships. A selection then narrows that access.
 function rootGrants() {
     const grants = appAccess.rootGrants(rootLocation)
     if (grants.systemAdmin) return {read: true, unrestricted: true}
     if (!grants.read) return {read: false, unrestricted: false}
-    // every facility only with FACILITY_ALL_ORGANIZATIONS too (Mantle's every-organization facility permission,
-    // ADMIN's alone), as Commerce's COMMERCE_ALL_ORGANIZATIONS; else the user's own organizations (SEC-BAP-86)
     const everyFacility = appAccess.activeOrganizationRows(grants.allowed, {withoutFilterOn: "mantle.facility.Facility"})
-    return {read: true, unrestricted: everyFacility.length > 0 && access.has("FACILITY_ALL_ORGANIZATIONS")}
+    return {read: true, unrestricted: everyFacility.length > 0 && access.areaAdmin("WAREHOUSE")}
 }
 
 // The scope of the current user: their organizations, the owners of the facilities they may work in (null for every
@@ -111,10 +104,10 @@ function rootGrants() {
 // would be the scope, so an active organization the user does not belong to is set aside for their own (§4).
 function scope() {
     const grants = rootGrants()
-    const organization = ec.user.userId ? call("mantle.party.PartyServices.get#PartyOrganizationInfo") : {}
+    const organization = ec.user.userId ? ec.resource.script("component://mr-mantle/service/mantle/Access.js").organizations() : {}
     const memberIds = Array.from(organization.userOrgIds || [])
     const filterIds = Array.from(organization.filterOrgIds || []).filter(partyId => memberIds.includes(partyId))
-    const ownerIds = filterIds.length ? filterIds : memberIds
+    const ownerIds = grants.unrestricted && organization.activeOrgId ? [organization.activeOrgId] : filterIds.length ? filterIds : memberIds
     const capabilities = {read: grants.read}
     for (const [name, permission] of Object.entries(capabilityPermissions))
         capabilities[name] = grants.read && access.has(permission)
@@ -124,8 +117,8 @@ function scope() {
         organizationPartyIds: memberIds,
         // the organizations a shipment or return with no facility is matched by: the active one when it is the user's
         partyOwnerIds: ownerIds,
-        activeOrganizationPartyId: memberIds.includes(organization.activeOrgId) ? organization.activeOrgId : null,
-        facilityOwnerIds: grants.unrestricted ? null : ownerIds,
+        activeOrganizationPartyId: grants.unrestricted || memberIds.includes(organization.activeOrgId) ? organization.activeOrgId || null : null,
+        facilityOwnerIds: grants.unrestricted && !organization.activeOrgId ? null : ownerIds,
         capabilities
     }
 }
@@ -135,12 +128,14 @@ function required(userScope = scope()) {
 }
 
 // A Facility find limited to the user's facilities.
+const facilityRules = ec.resource.script("component://mr-mantle/service/mantle/facility/FacilityScope.js")
 function facilityFind(userScope) {
-    const query = find("mantle.facility.Facility")
-    return userScope.facilityOwnerIds ? query.condition("ownerPartyId", "in", userScope.facilityOwnerIds) : query
+    const query = lib.checkedFind("mantle.facility.Facility")
+    const ids = facilityRules.facilityIdsFor(userScope.facilityOwnerIds)
+    return ids ? query.condition("facilityId", "in", ids) : query
 }
 function inScope(userScope, facility) {
-    return !!facility && (!userScope.facilityOwnerIds || userScope.facilityOwnerIds.includes(facility.ownerPartyId))
+    return !!facility && (!userScope.facilityOwnerIds || userScope.facilityOwnerIds.includes(facilityRules.facilityOrganization(facility)))
 }
 // The ids of the user's facilities, for the conditions of stock row finds; null for every facility.
 function facilityIds(userScope) {
@@ -157,7 +152,7 @@ const {statusText} = ec.resource.script("component://framework/service/org/moqui
 function selectedFacility(userScope) {
     const preferred = ec.user.getPreference(facilityPreference)
     if (preferred) {
-        const facility = one("mantle.facility.Facility", {facilityId: preferred})
+        const facility = lib.checkedOne("mantle.facility.Facility", {facilityId: preferred})
         if (inScope(userScope, facility)) return facility
     }
     const firstTwo = Array.from(facilityFind(userScope).orderBy("facilityName").limit(2).list())
@@ -169,7 +164,7 @@ function sharedContext(p) {
     const userScope = required()
     let facility = selectedFacility(userScope)
     if (p.facilityId) {
-        facility = one("mantle.facility.Facility", {facilityId: p.facilityId})
+        facility = lib.checkedOne("mantle.facility.Facility", {facilityId: p.facilityId})
         if (!inScope(userScope, facility)) denied("FACILITY_UNAVAILABLE", "Facility " + p.facilityId + " is not available")
     }
     const linkPaths = [
@@ -265,7 +260,7 @@ function sharedContext(p) {
 function selectFacility(p) {
     const userScope = required()
     const facilityId = p.facilityId || null
-    if (facilityId && !inScope(userScope, one("mantle.facility.Facility", {facilityId})))
+    if (facilityId && !inScope(userScope, lib.checkedOne("mantle.facility.Facility", {facilityId})))
         denied("FACILITY_UNAVAILABLE", "Facility " + facilityId + " is not available")
     ec.user.setPreference(facilityPreference, facilityId)
     return {facilityId}
@@ -278,7 +273,7 @@ function selectFacility(p) {
 function recordOf(userScope, kind, recordId, p = {}) {
     const unavailable = () => denied("RECORD_UNAVAILABLE", (kindNames[kind] || "Record") + " " + recordId + " is not available")
     if (!recordId || !kindNames[kind]) unavailable()
-    const facilityById = facilityId => (facilityId ? one("mantle.facility.Facility", {facilityId}) : null)
+    const facilityById = facilityId => (facilityId ? lib.checkedOne("mantle.facility.Facility", {facilityId}) : null)
     const ownParty = partyIds => partyIds.some(partyId => partyId && userScope.partyOwnerIds.includes(partyId))
     const answer = (row, facilities, label, detail) => {
         const scoped = facilities.filter(facility => inScope(userScope, facility))
@@ -299,14 +294,14 @@ function recordOf(userScope, kind, recordId, p = {}) {
         found = answer(facility, facility ? [facility] : [], facilityName(facility), facility?.ownerPartyId || "")
     } else if (kind === "location") {
         const facilityId = p.facilityId
-        const location = facilityId ? one("mantle.facility.FacilityLocation", {facilityId, locationSeqId: recordId}) : null
+        const location = facilityId ? lib.checkedOne("mantle.facility.FacilityLocation", {facilityId, locationSeqId: recordId}) : null
         const facility = location ? facilityById(facilityId) : null
         const type = location?.locationTypeEnumId ? one("moqui.basic.Enumeration", {enumId: location.locationTypeEnumId}) : null
         found = answer(location, facility ? [facility] : [], recordId, type?.description || "")
     } else if (kind === "asset") {
-        const asset = one("mantle.product.asset.Asset", {assetId: recordId})
+        const asset = lib.checkedOne("mantle.product.asset.Asset", {assetId: recordId})
         const facility = facilityById(asset?.facilityId)
-        const product = asset?.productId ? one("mantle.product.Product", {productId: asset.productId}) : null
+        const product = asset?.productId ? lib.checkedOne("mantle.product.Product", {productId: asset.productId}) : null
         const quantity = asset?.quantityOnHandTotal == null ? "" : String(asset.quantityOnHandTotal)
         found = answer(
             asset,
@@ -321,7 +316,7 @@ function recordOf(userScope, kind, recordId, p = {}) {
                 .join(" · ")
         )
     } else if (kind === "container") {
-        const container = one("mantle.product.asset.Container", {containerId: recordId})
+        const container = lib.checkedOne("mantle.product.asset.Container", {containerId: recordId})
         const facility = facilityById(container?.facilityId)
         found = answer(
             container,
@@ -330,10 +325,10 @@ function recordOf(userScope, kind, recordId, p = {}) {
             container?.locationSeqId ? "at " + container.locationSeqId : ""
         )
     } else if (kind === "lot") {
-        const lot = one("mantle.product.asset.Lot", {lotId: recordId})
+        const lot = lib.checkedOne("mantle.product.asset.Lot", {lotId: recordId})
         const stockFacilityIds = lot
             ? Array.from(
-                  find("mantle.product.asset.Asset")
+                  lib.checkedFind("mantle.product.asset.Asset")
                       .condition("lotId", recordId)
                       .condition("facilityId", "is-not-null", null)
                       .selectField("facilityId")
@@ -356,7 +351,7 @@ function recordOf(userScope, kind, recordId, p = {}) {
                 detail: lotDetail
             }
     } else if (kind === "shipment") {
-        const shipment = one("mantle.shipment.Shipment", {shipmentId: recordId})
+        const shipment = lib.checkedOne("mantle.shipment.Shipment", {shipmentId: recordId})
         // a shipment's facilities are on its route segments (impl-warehouse F55)
         const segments = shipment ? rows("mantle.shipment.ShipmentRouteSegment", {shipmentId: recordId}) : []
         const facilityIdSet = new Set(segments.flatMap(segment => [segment.originFacilityId, segment.destinationFacilityId]))
@@ -375,7 +370,7 @@ function recordOf(userScope, kind, recordId, p = {}) {
                 detail: label
             }
     } else if (kind === "return") {
-        const header = one("mantle.order.return.ReturnHeader", {returnId: recordId})
+        const header = lib.checkedOne("mantle.order.return.ReturnHeader", {returnId: recordId})
         const facility = facilityById(header?.facilityId)
         found = answer(header, facility ? [facility] : [], recordId, statusText(header?.statusId))
         if (!found && header && !facility && ownParty([header.vendorPartyId, header.customerPartyId]))
@@ -390,7 +385,7 @@ function recordOf(userScope, kind, recordId, p = {}) {
             }
     } else if (kind === "product") {
         // a product of the user's organizations or the shared catalog, for a catalog reader (Warehouse's Product360, P4)
-        const product = one("mantle.product.Product", {productId: recordId})
+        const product = lib.checkedOne("mantle.product.Product", {productId: recordId})
         const owner = product?.ownerPartyId
         const ownProduct =
             !!product && (userScope.unrestricted || !owner || owner === "_NA_" || userScope.organizationPartyIds.includes(owner))
@@ -428,7 +423,7 @@ function recordOf(userScope, kind, recordId, p = {}) {
         // a quality inspection (P8) by its facility
         const inspection = one("mantle.product.quality.QualityInspection", {qualityInspectionId: recordId})
         const facility = facilityById(inspection?.facilityId)
-        const product = inspection?.productId ? one("mantle.product.Product", {productId: inspection.productId}) : null
+        const product = inspection?.productId ? lib.checkedOne("mantle.product.Product", {productId: inspection.productId}) : null
         found = answer(inspection, facility ? [facility] : [], product?.productName || recordId, statusText(inspection?.statusId))
     }
     return found || unavailable()
@@ -454,13 +449,13 @@ const countAreaOpen = userScope => !!userScope && ["count", "countReview", "adju
 const pickingAreaOpen = userScope => !!userScope && ["pick", "loadEdit", "move"].some(name => userScope.capabilities[name])
 function recordUrl(kind, recordId, facilityId, userScope = null) {
     if (kind === "asset") {
-        const asset = one("mantle.product.asset.Asset", {assetId: recordId})
+        const asset = lib.checkedOne("mantle.product.asset.Asset", {assetId: recordId})
         if (asset && asset.assetTypeEnumId && !stockAssetTypes.includes(asset.assetTypeEnumId))
             return "/qapps/Warehouse/Locations/EquipmentDetail?assetId=" + encodeURIComponent(recordId)
     }
     // a purchase or customer return receipt opens ReceiptDetail (P7)
     if (kind === "shipment") {
-        const shipment = one("mantle.shipment.Shipment", {shipmentId: recordId})
+        const shipment = lib.checkedOne("mantle.shipment.Shipment", {shipmentId: recordId})
         // a customer return's shipment opens ReturnReceipt and a supplier return's SupplierReturnShipment (P14)
         if (shipment?.shipmentTypeEnumId === "ShpTpSalesReturn")
             return "/qapps/Warehouse/Returns/ReturnReceipt?shipmentId=" + encodeURIComponent(recordId)
@@ -601,7 +596,7 @@ function choices(p) {
                 )
             const options = Array.from(query.list()).map(row => ({value: row.facilityId, label: facilityName(row)}))
             if (p.selected && !options.some(option => option.value === p.selected)) {
-                const selected = one("mantle.facility.Facility", {facilityId: p.selected})
+                const selected = lib.checkedOne("mantle.facility.Facility", {facilityId: p.selected})
                 if (inScope(userScope, selected)) options.push({value: selected.facilityId, label: facilityName(selected)})
             }
             return options
@@ -620,7 +615,7 @@ function scannedRecord(p) {
     if (!text) return {matches: [], facilityId: null}
     let facility = null
     if (p.facilityId) {
-        facility = one("mantle.facility.Facility", {facilityId: p.facilityId})
+        facility = lib.checkedOne("mantle.facility.Facility", {facilityId: p.facilityId})
         if (!inScope(userScope, facility)) denied("FACILITY_UNAVAILABLE", "Facility " + p.facilityId + " is not available")
     } else facility = selectedFacility(userScope)
     const matches = []
@@ -650,7 +645,7 @@ function scannedRecord(p) {
     if (scanned.containerId) add("container", scanned.containerId)
     if (scanned.locationSeqId && facility) add("location", scanned.locationSeqId, {facilityId: facility.facilityId})
     if (scanned.productId) {
-        const product = one("mantle.product.Product", {productId: scanned.productId})
+        const product = lib.checkedOne("mantle.product.Product", {productId: scanned.productId})
         const owner = product?.ownerPartyId
         if (product && (userScope.unrestricted || !owner || owner === "_NA_" || userScope.organizationPartyIds.includes(owner)))
             matches.push({
@@ -666,7 +661,7 @@ function scannedRecord(p) {
     }
     // a serialized unit by its serial number, in the user's facilities
     const ids = facilityIds(userScope)
-    let serialFind = find("mantle.product.asset.Asset").condition("serialNumber", text).selectField("assetId").limit(5)
+    let serialFind = lib.checkedFind("mantle.product.asset.Asset").condition("serialNumber", text).selectField("assetId").limit(5)
     if (ids) serialFind = serialFind.condition("facilityId", "in", ids)
     for (const row of Array.from(serialFind.list())) if (row.assetId !== scanned.assetId) add("asset", row.assetId)
     for (const kind of ["shipment", "return", "count", "inspection", "lot", "facility"]) add(kind, text)
