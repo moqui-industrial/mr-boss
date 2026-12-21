@@ -1,7 +1,7 @@
 // Admin P12's "usable when" (impl-admin P12; design-admin §9 ProtocolsHome, MailQueue and ServerConfiguration, §15.3 "Protocol
 // readiness" and "Unknown provider outcome", its mail half), as an acceptance walk with artifact authorization on, through
 // the screens and their transitions, on the demo:
-// - ProtocolsHome, as Ziziwork Retail's integration administrator, shows SMTP reception off (smtp-server@enabled is false),
+// - ProtocolsHome, as Biziwork Retail's integration administrator, shows SMTP reception off (smtp-server@enabled is false),
 //   calendars, contacts and files as the web listener stands (ready on a running server; "configured" in a command-line run,
 //   which opens no listeners) and a protocol the build leaves out as not in the build, each apart with its reason. On the
 //   demo's package call media is built and off (impl-admin F-P12-4; on in a test run, as basic-comms' test conf sets
@@ -140,16 +140,23 @@ feature(
     {
         when() {
             const out = {}
-            // the instance sends a notice through the relay that has no address
+            // the instance sends a notice through the relay that has no address: as the system, with no user signed in, for a
+            // signed-in user's disabled authorization does not cover the nested calls of the failure's record (the rules on
+            // a message whose send failed)
             capture.disable()
-            out.send = system(() =>
-                invoke("org.moqui.mail.EmailServices.send#EmailTemplate", {
-                    emailTemplateId: templateId,
-                    toAddresses: address,
-                    bodyParameters: {title: "Acceptance"}
-                })
-            )
-            ec.message.clearErrors()
+            logout()
+            try {
+                out.send = system(() =>
+                    invoke("org.moqui.mail.EmailServices.send#EmailTemplate", {
+                        emailTemplateId: templateId,
+                        toAddresses: address,
+                        bodyParameters: {title: "Acceptance"}
+                    })
+                )
+            } finally {
+                ec.message.clearErrors()
+                login("john.doe")
+            }
             capture.enable()
             capture.clear()
             const failedId = out.send.emailMessageId

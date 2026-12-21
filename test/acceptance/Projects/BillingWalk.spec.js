@@ -1,6 +1,6 @@
 // The usable-when walk of IronStone Projects P8a (impl-projects.md P8; design-projects.md §10 Rates, Unbilled, Invoices, InvoiceDetail,
 // §14 the client invoice with its time detail) through the screens' transitions, with authorization on: in a project of its own (BWK,
-// john.doe its manager, joe.developer a programmer, a client of its own, Ziziwork Services its vendor), in the week of June 7, 2027,
+// john.doe its manager, joe.developer a programmer, a client of its own, Biziwork Services its vendor), in the week of June 7, 2027,
 // john.doe adds the project's client rate on Rates; joe logs the week and submits it; Unbilled lists the project with nothing ready
 // until john.doe approves the week; then the time is ready, the invoice dialog offers each approved entry, and Create invoice makes a
 // client invoice of it with its time detail; the time is no longer unbilled (Unbilled, the project's time); InvoiceDetail shows the
@@ -185,6 +185,8 @@ feature("InvoiceDetail shows the lines and the time behind them; john.doe approv
         const afterApprove = one("mantle.account.invoice.Invoice", { invoiceId: made.invoiceId }).statusId
         const sent = post("Billing/InvoiceDetail/sendInvoice", { invoiceId: made.invoiceId, toAddresses: "billing@walk-bakery.example", note: "Thank you for June." })
         const afterSend = one("mantle.account.invoice.Invoice", { invoiceId: made.invoiceId }).statusId
+        // the send's deliveries are attempted once it commits, on a service worker, which makes the email: wait for it
+        ec.factory.waitWorkerPoolEmpty(50)
         const email = sys(() => Array.from(ec.entity.find("moqui.basic.email.EmailMessage").condition("emailTemplateId", "BOSS_PROJECT_INVOICE").orderBy("-sentDate").list())[0])
         const print = render("apps/Projects/Billing/InvoicePrint", { invoiceId: made.invoiceId }, "html-print")
         const sentList = render("apps/Projects/Billing/Invoices", { list: "sent", rootWorkEffortId: PROJECT })

@@ -17,7 +17,7 @@ always-actions into `manufacturing` (capabilities, the selected plant, `sharedLi
 | Home | The plant picker, Summary, the queue of due work and shortages, Kpis (P16), the lookup of a record |
 | Work orders | `Find` (list, board, calendar, bulk), `NewWorkOrder` and its quick create, `Disassembly`; `WorkOrderDetail` with Overview, Components, Materials (`Shared/MaterialIssueReceipt`), Operations, Quantities, By-products, Quality, Costs, Cost close (`Shared/ProductionCostClose`), Changes, SplitWorkOrder, Notes; prints Traveler, PickSheet, OutputLabels, QualityChecklist |
 | Shop floor | `Station` (a `.qvue` board with `Station.tui.json`), `OperationExecution` (handheld), `Instructions` and `InstructionsPrint`, `ProductionTime` |
-| BOMs, Routings | `BillsOfMaterials/Find` (CSV import), `Routings/Find` (CSV import), `Routings/OperationTemplates`; Products' shared BillOfMaterialsDetail (explosion, compare), WhereUsed, Product360, CostRollup and RoutingDetail with the Manufacturing context |
+| BOMs, Routings | `BillsOfMaterials/Find` (CSV import), `Routings/Find` (CSV import), `Routings/OperationTemplates`; Products' shared BillOfMaterialsDetail (explosion, compare), WhereUsed, Product360, CostRollup and RoutingDetail with the Manufacturing context, the one place methods are edited (Products shows them read only) |
 | Work centers | `Centers`, `Equipment`, `ResourceCalendar` (a `.qvue` with `ResourceCalendarTui`), `Downtime`; shared FacilityDetail, EquipmentDetail, RequestDetail and WorkItemDetail |
 | Quality | `Inspections`, `ScrapLoss`, `InspectionStation` (handheld), `QualityCertificate`; shared QualityInspection and InspectionTemplates |
 | Planning | Shared `SupplyPlanning` with its `PlanSnapshot`, shared InventoryAvailability, `ProductionSchedule` (Projects' Timeline `.qvue` with `ProductionScheduleTui`) with `ScheduleSnapshot`, `Capacity` |
@@ -101,14 +101,14 @@ The calibration evidence waits for Gauges (§7).
 
 ## Demo
 
-Users (`data/demo/42Users.xml`, password `moqui`), agents of Ziziwork Retail: `manufacturing.read` (a reader with no
+Users (`data/demo/42Users.xml`, password `moqui`), agents of Biziwork Retail: `manufacturing.read` (a reader with no
 other launcher), `.plan`, `.schedule`, `.method`, `.methodapprove`, `.operate`, `.supervise`, `.inspect`, `.verify`,
 `.qualityadmin`, `.cost`, `.resource`, `.admin`; `.material` (an operator with Warehouse's issue and move groups),
 `.finance` (Accounting read), `.buyer` (Purchasing's buyer), `.costclose` (Accounting's approver); `.display` (no root);
-`manufacturing.services`, a reader of Ziziwork Services. Records (`data/demo/24Manufacturing.xml`): Retail's plant
+`manufacturing.services`, a reader of Biziwork Services. Records (`data/demo/24Manufacturing.xml`): Retail's plant
 `ZIRET_WH` with lines `BOSS_MFG_LINE_A` and `_B`, the released BOM `BOSS_MFG_BOM_PILOT` of DEMO_1_1 and routing
 `BOSS_MFG_ROUTING_A`, the draft run `BOSS_MFG_RUN_A`, the running quality run `BOSS_MFG_RUN_Q`, Warehouse's released
-`BOSS_WH_RUN` with its subcontracted coating; Ziziwork Services' plant `BOSS_MFG_SVC_PLANT` and run `BOSS_MFG_SVC_RUN`.
+`BOSS_WH_RUN` with its subcontracted coating; Biziwork Services' plant `BOSS_MFG_SVC_PLANT` and run `BOSS_MFG_SVC_RUN`.
 
 ## Tests
 

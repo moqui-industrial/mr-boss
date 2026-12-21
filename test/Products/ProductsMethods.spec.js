@@ -44,7 +44,7 @@ feature("Products method contexts fix the product and omit money from engineer r
         })
     },
     then({c, e, r, cross, foreign}) {
-        c.methodAccess.edit == true
+        c.methodAccess.read == true
         c.methodAccess.costRead == false
         c.releaseHistory.length == 2
         e.complete == true
@@ -79,6 +79,39 @@ feature("A product's methods are read in the organization that owns it, not the 
         !!owner
         owned.organizationPartyId == owner
         asked.organizationPartyId == first
+    }
+})
+// Methods are edited in Manufacturing only: Products shows them read only, and offers the record in Manufacturing to a user who
+// may change it there and open it
+feature("Products shows methods read only and offers Manufacturing to who may edit there", {
+    when() {
+        const context = (user, appRoot, organizationPartyId) =>
+            as(user, () => call(M + "get#MethodContext", {productId: "DEMO_1_1", appRoot, organizationPartyId}))
+        return {
+            engineer: context("catalog.method", "Products"),
+            approver: context("catalog.method.approve", "Products"),
+            reader: context("catalog.method.read", "Products"),
+            // the administrator works in every organization: the method's is chosen
+            admin: context("john.doe", "Products", "ORG_ZIZI_RETAIL"),
+            manufacturing: context("manufacturing.method", "Manufacturing")
+        }
+    },
+    then({engineer, approver, reader, admin, manufacturing}) {
+        engineer.methodAccess.read == true
+        engineer.methodAccess.edit == false
+        engineer.methodAccess.manufacturingBom == true
+        approver.methodAccess.approve == false
+        approver.methodAccess.manufacturingRouting == true
+        reader.methodAccess.read == true
+        reader.methodAccess.manufacturingBom == false
+        reader.methodAccess.manufacturingRouting == false
+        admin.productBomId != null
+        admin.methodAccess.edit == false
+        admin.methodAccess.resources == false
+        admin.methodAccess.manufacturingBom == true
+        admin.methodAccess.manufacturingRouting == true
+        manufacturing.methodAccess.edit == true
+        manufacturing.methodAccess.manufacturingBom == null
     }
 })
 feature("Products administrators retain all Products grants without method, resource or stock writes", {
@@ -127,17 +160,19 @@ feature("routing resource summaries distinguish current drafts from retained rel
                 estimatedQuantity: 1, estimatedDuration: 7, changeReason: "Reference before owner changes"})
             return op
         })
-        const releasedView = as("catalog.method.approve", () => {
+        // methods are released in Manufacturing (Products shows them read only)
+        const releasedView = as("manufacturing.methodapprove", () => {
             const current = call(R + "get#RoutingDetail", {workEffortId: resourceRoutingId})
             // TUI posts its rendered snapshot date as a hidden screen parameter. After a write it must show current data.
             const saved = ec.screen.makeTest().rootScreen("component://webroot/screen/webroot.xml").renderMode("tui")
-                .render("apps/Products/Products/Product360/BOM/RoutingDetail/releaseRouting", {
-                    productId, workEffortId: resourceRoutingId, expectedRevision: current.expectedRevision,
+                .render("apps/Manufacturing/Routings/RoutingDetail/releaseRouting", {
+                    workEffortId: resourceRoutingId, expectedRevision: current.expectedRevision,
                     asOfDate: new Date(Date.now() - 1000).toISOString(), changeReason: "Retain resource requirements"
                 }, "post"), response = JSON.parse(String(saved.output))
-            return {status: saved.status, asOfDate: response.screenParameters.asOfDate,
-                detail: call(M + "get#RoutingDetail", response.screenParameters)}
+            return {status: saved.status, asOfDate: response.screenParameters.asOfDate}
         })
+        releasedView.detail = as("catalog.method.approve", () =>
+            call(M + "get#RoutingDetail", {productId, workEffortId: resourceRoutingId}))
         as("catalog.method", () => call(R + "store#RoutingResource", {operationWorkEffortId: operation,
             assetProductId, estimatedQuantity: 3, estimatedDuration: 45, changeReason: "Next equipment requirement"}))
         as("john.doe", () => call("update#mantle.product.Product", {productId: hiddenProductId, ownerPartyId: "ORG_ZIZI_SERVICES"}))
@@ -168,12 +203,13 @@ feature("routing resource summaries distinguish current drafts from retained rel
 // RoutingDetail, and RoutingDetail in html too, where its reader's durations are withheld; the other screens' html and tui
 // renders are the acceptance ProductsMethodScreens
 const paths = ["BOM", "BOM/BillOfMaterialsExplosion", "BOM/BillOfMaterialsCompare", "BOM/WhereUsed", "BOM/RoutingDetail"]
-feature("Manufacturing owned #path renders in Products without a Manufacturing launcher in #mode", {
+feature("Manufacturing owned #path renders in Products read only in #mode", {
     where: paths
         .map(path => ({path, mode: "qvt"}))
         .concat([{path: "BOM", mode: "tui"}, {path: "BOM/RoutingDetail", mode: "html"}, {path: "BOM/RoutingDetail", mode: "tui"}]),
     expect({path, mode}) {
-        const result = as(path === "BOM/RoutingDetail" && mode === "html" ? "catalog.method.read" : "catalog.method.walk", () => {
+        const user = path === "BOM/RoutingDetail" && mode === "html" ? "catalog.method.read" : "catalog.method.walk"
+        const result = as(user, () => {
             const c = call(M + "get#MethodContext", {productId: "DEMO_1_1"})
             return ec.screen
                 .makeTest()
@@ -197,6 +233,12 @@ feature("Manufacturing owned #path renders in Products without a Manufacturing l
         result.errorMessages.length == 0
         !/Error rendering|Exception in render/.test(result.output)
         !result.output.includes("actualCost")
+        // read only for a method engineer and approver: methods are edited in Manufacturing, which the walk's user is offered
+        // on the BOM tab, and the reader is not
+        const offered = ["Import legacy components", "Approve method", "New routing", "Add operation"]
+        offered.filter(action => result.output.includes(action)).join(", ") == ""
+        if (user === "catalog.method.read") !result.output.includes("Edit in Manufacturing")
+        if (path === "BOM" && mode === "qvt") result.output.includes("Edit in Manufacturing")
         if (path === "BOM/RoutingDetail" && resourceRoutingId) {
             result.output.includes("Review tooling")
             result.output.includes("Review assembly skill")
@@ -207,9 +249,9 @@ feature("Manufacturing owned #path renders in Products without a Manufacturing l
 })
 feature("parent screen actions never replace submitted BOM or routing optimistic tokens", {
     when() {
-        return as("catalog.method.walk", () => {
-            const c = call(M + "get#MethodContext", {productId: "DEMO_1_1"}),
-                route = call(M + "get#RoutingDetail", {productId: "DEMO_1_1"}),
+        return as("manufacturing.method", () => {
+            const c = call(M + "get#MethodContext", {productId: "DEMO_1_1", appRoot: "Manufacturing"}),
+                route = call(M + "get#RoutingDetail", {productId: "DEMO_1_1", appRoot: "Manufacturing"}),
                 out = []
             for (const [path, parameters] of [
                 ["saveHeader", {productBomId: c.productBomId, bomName: "Refused stale method"}],
@@ -218,9 +260,9 @@ feature("parent screen actions never replace submitted BOM or routing optimistic
                 ec.message.clearErrors()
                 const rendered = ec.screen
                     .makeTest()
-                    .rootScreen("component://mr-boss/screen/Products.xml")
+                    .rootScreen("component://mr-boss/screen/Manufacturing.xml")
                     .render(
-                        "Products/Product360/BOM/" + path,
+                        "BillsOfMaterials/BillOfMaterialsDetail/" + path,
                         Object.assign(
                             {
                                 productId: "DEMO_1_1",
@@ -261,26 +303,31 @@ feature("method files and record links keep owner permissions inside generic Com
                     Object.assign({}, record, {contentFile: [{name: "refused.txt"}]})
                 )
             )
-        const link = as("catalog.method", () =>
-                call("ironstone.commons.PaletteServices.get#RecordLink", {
-                    recordEntityName: record.recordEntityName,
-                    id: c.productBomId
-                })
-            ),
+        // a method opens where its user works on it: Manufacturing for the engineer, Products for the reader
+        const linkOf = user =>
+                as(user, () =>
+                    call("ironstone.commons.PaletteServices.get#RecordLink", {
+                        recordEntityName: record.recordEntityName,
+                        id: c.productBomId
+                    })
+                ),
+            link = linkOf("catalog.method.read"),
+            engineerLink = linkOf("catalog.method"),
             hidden = as("catalog.admin", () =>
                 call("ironstone.commons.PaletteServices.get#RecordLink", {
                     recordEntityName: record.recordEntityName,
                     id: c.productBomId
                 })
             )
-        return {file, reader, denied, link, hidden}
+        return {file, reader, denied, link, engineerLink, hidden}
     },
-    then({file, reader, denied, link, hidden}) {
+    then({file, reader, denied, link, engineerLink, hidden}) {
         file.productBomContentId != null
         reader.canUpload == false
         reader.fileCount >= 1
         denied.error.includes("may not add")
         link.url.includes("/Product360/BOM?")
+        engineerLink.url.includes("/Manufacturing/BillsOfMaterials/BillOfMaterialsDetail?")
         hidden.url == null
     }
 })

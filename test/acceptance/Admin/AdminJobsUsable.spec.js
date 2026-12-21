@@ -1,6 +1,6 @@
 // Admin P14's "usable when" (impl-admin P14; design-admin §10 Jobs, JobDetail, JobRuns and JobRunDetail, §15.3 "Monitor
 // reuse"), as an acceptance walk with artifact authorization on, through the screens and their transitions, on the demo:
-// - Ziziwork Retail's operations operator pauses and resumes a registered job (the framework's send of produced system
+// - Biziwork Retail's operations operator pauses and resumes a registered job (the framework's send of produced system
 //   messages) in JobDetail, and the job then shows its next run in the server's time zone (instance@default-time-zone), the zone its schedule is read in;
 //   a job nobody registered stays as its owner deployed it;
 // - a run's trace opens in Monitor only by System's own grant (Monitor is a section of System): the operator, who holds
@@ -53,11 +53,18 @@ spec({
                 value.create()
             }
             walk.pausedBefore = find(JOB, {jobName: SEND_JOB}).one().paused
-            // a job whose service always fails, run by hand below so its run leaves a root span; and one nobody registered
+            // a job whose service always fails, run by hand below so its run leaves a root span; and one nobody registered.
+            // Its message does not exist, so the run fails in the service: a run by a signed-in user is validated before it
+            // starts (the job's input), and one that fails that is refused with no run at all.
             make(JOB, {
                 jobName: failingJob,
                 description: "Accept admin failing job",
                 serviceName: "org.moqui.impl.SystemMessageServices.send#ProducedSystemMessage"
+            })
+            make("moqui.service.job.ServiceJobParameter", {
+                jobName: failingJob,
+                parameterName: "systemMessageId",
+                parameterValue: "AcceptAdmNoSuchMessage" + stamp
             })
             make(JOB, {
                 jobName: plainJob,
@@ -89,6 +96,7 @@ spec({
         if (walk.spanWritten) ec.search.deleteDocument("otel_spans", spanId)
         ec.entity.find("moqui.service.job.ServiceJobRunLock").condition("jobName", "in", [failingJob, plainJob]).deleteAll()
         ec.entity.find(RUN).condition("jobName", "in", [failingJob, plainJob]).deleteAll()
+        ec.entity.find("moqui.service.job.ServiceJobParameter").condition("jobName", "in", [failingJob, plainJob]).deleteAll()
         ec.entity.find(JOB).condition("jobName", "in", [failingJob, plainJob]).deleteAll()
         ec.artifactExecution.enableAuthz()
     }

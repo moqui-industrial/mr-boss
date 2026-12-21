@@ -38,7 +38,7 @@ along with this software (see the LICENSE.md file). If not, see
     <m-screen-context :record-entity="contextRecordEntity" :record-id="contextRecordId" :title="contextTitle" selection-form="FileList"></m-screen-context>
 
     <template v-if="!subActive">
-    <div class="boss-files-frame column no-wrap" :style="{height: height + 'px'}">
+    <div class="boss-files-frame column no-wrap m-page-fill" :style="{height: height + 'px'}">
         <!-- ===== the top bar: search and the view's tools ===== -->
         <div class="row items-center no-wrap q-px-sm q-py-xs q-gutter-x-xs">
             <q-btn v-if="!wide" flat round dense icon="sym_o_menu" :aria-label="t('Drives and views')" @click="railOpen = true">
@@ -134,8 +134,9 @@ along with this software (see the LICENSE.md file). If not, see
                         </q-item>
                     </q-list>
                 </div>
-                <!-- the open drive's storage -->
-                <div v-if="usageDrive && usage.driveId === usageDrive.driveId && usage.usedBytes != null" class="q-px-md q-py-sm">
+                <!-- In the wide rail, leave the lower left corner clear for Arrange windows. -->
+                <div v-if="usageDrive && usage.driveId === usageDrive.driveId && usage.usedBytes != null"
+                        class="q-pr-md q-py-sm" :class="wide ? 'q-pl-xl' : 'q-pl-md'">
                     <q-separator class="q-mb-sm"></q-separator>
                     <div class="text-caption ellipsis">{{t('Storage')}} · {{usageDrive.isPersonal ? t('My files') : usageDrive.driveName}}</div>
                     <q-linear-progress v-if="usage.usedPercent != null" :value="usage.usedPercent / 100" rounded size="6px" class="q-my-xs"
@@ -458,7 +459,8 @@ along with this software (see the LICENSE.md file). If not, see
     </div>
     </template>
 
-    <m-subscreens-active></m-subscreens-active>
+    <!-- Keep child navigation registered without adding its empty placeholder below the file list. -->
+    <div v-show="subActive"><m-subscreens-active></m-subscreens-active></div>
 
     <!-- ===== Preview: the file over the page, with the one before and the one after ===== -->
     <m-dialog v-model="preview.open" :title="preview.row ? preview.row.name : ''" width="1100">
@@ -1961,13 +1963,7 @@ module.exports = {
         measure() {
             const box = this.$el && this.$el.querySelector ? this.$el.querySelector('.boss-files-frame') : null;
             if (!box || !box.getBoundingClientRect) return;
-            const top = box.getBoundingClientRect().top + (window.scrollY || 0);
-            const footer = document.querySelector('.q-footer');
-            this.height = Math.max(this.isPhone ? 440 : 480, window.innerHeight - top - (footer ? footer.offsetHeight : 0) - 6);
-            this.$nextTick(() => {
-                const over = document.documentElement.scrollHeight - window.innerHeight;
-                if (over > 0 && over < 80 && this.height - over >= (this.isPhone ? 440 : 480)) this.height -= over;
-            });
+            this.height = moqui.contentHeight(box, this.isPhone ? 440 : 480);
         },
 
         // ---- words ----
@@ -2011,6 +2007,7 @@ module.exports = {
         moqui.registerScreenForm && moqui.registerScreenForm(this);
         this.measure();
         this.onResize = () => this.measure();
+        this.layoutObserver = moqui.observeContent(this.$el, this.onResize);
         window.addEventListener('resize', this.onResize);
         this.registerKeys();
         this.loadRail().then(() => { this.applyParams(); this.$nextTick(() => this.measure()); });
@@ -2023,6 +2020,7 @@ module.exports = {
         clearTimeout(this.transcript.timer);
         if (moqui.unregisterScreenForm) moqui.unregisterScreenForm(this);
         window.removeEventListener('resize', this.onResize);
+        if (this.layoutObserver) this.layoutObserver.disconnect();
         if (this.unregisterKeys) this.unregisterKeys();
     }
 };
