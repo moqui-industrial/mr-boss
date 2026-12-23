@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="pageSize"/>
     <transition-include name="choices" location="component://mr-boss/template/PurchasingParts.xml"/>
     <!-- hemp: mr-boss:outline/SupplierBills#evasi -->
-    <transition name="uploadBill">
+    <transition name="uploadBill" method="post">
         <actions>
             <!-- the order, when given, is one the user may work with; import#Bill checks PAYABLE_IMPORT, the organization,
                 the supplier and the order again -->
@@ -287,7 +287,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     WebUtilities.encodeHtml('Held: ' + holdText) + '</q-chip>' : ''}]]></text>
                                 <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: matchText + (held ? ' · Held: '
                                     + holdText : '')})}]]></text>
-                                <text type="html">${matchText}${held ? ' · Held: ' + holdText : ''}</text>
+                                <text type="html">${WebUtilities.encodeHtml(matchText)}${WebUtilities.encodeHtml(held ? ' · Held: ' + holdText : '')}</text>
                             </render-mode>
                         </default-field>
                     </field>

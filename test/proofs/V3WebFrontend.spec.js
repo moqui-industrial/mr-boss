@@ -23,6 +23,13 @@ const signIn = (username, password) => {
 
 // What the proof added, removed after it whatever happened.
 let added = null
+const removeAdded = () => {
+    if (!added) return
+    const { s, record, workEffortId, communicationEventId } = added
+    added = null
+    if (communicationEventId) s.post("/apps/Commons/Chatter/deleteEntry", { form: Object.assign({ communicationEventId }, record), accept: "json" })
+    if (workEffortId) s.post("/apps/Commons/Chatter/cancelActivity", { form: Object.assign({ workEffortId }, record), accept: "json" })
+}
 
 // Vue's text interpolation and the one rich-text sink of Chatter (Shared/Chatter.qvue): a planned activity's summary is
 // shown with {{ }}, a note's body with v-html after the server cleans it (ironstone.shared.ChatterServices clean#Html). The
@@ -49,11 +56,19 @@ feature("v5.0.0-3.2.2: Chatter shows a summary as text and a note's markup witho
         assert(added.workEffortId && added.communicationEventId,
             `the activity or the note was not saved: ${planned.text.slice(0, 200)} ${logged.text.slice(0, 200)}`)
 
-        const page = browser.newPage({ user: username, password })
+        // signed in by the form with the record to return to, so the app's own first page is not loaded before it (half the time)
+        const page = browser.newPage()
         // the image the cleaned body may keep has no file, nor has a person without a photo (the avatar shows initials)
         page.allowProblems(`boss-probe-${stamp}`)
         page.allowProblems(/userPhoto\?userId=/)
-        page.goto(`/qapps/Commons/Requests/RequestDetail?requestId=${encodeURIComponent(REQUEST)}`)
+        const recordPage = `/qapps/Commons/Requests/RequestDetail?requestId=${encodeURIComponent(REQUEST)}`
+        page.goto(`/Login?returnTo=${encodeURIComponent(recordPage)}`)
+        page.evaluate(({ username, password }) => {
+            const form = document.getElementById("login_form")
+            form.username.value = username
+            form.password.value = password
+            form.requestSubmit()
+        }, { username, password })
         page.waitFor((stamp) => document.body.innerText.includes(`Proof ${stamp} note`) && document.body.innerText.includes(`Proof ${stamp} &lt;i`),
             { arg: stamp, timeout: 20 })
         const seen = page.evaluate((stamp) => {
@@ -82,11 +97,68 @@ feature("v5.0.0-3.2.2: Chatter shows a summary as text and a note's markup witho
         seen.scriptLinks == 0
         seen.ran == null
     },
-    cleanup() {
-        if (!added) return
-        const { s, record, workEffortId, communicationEventId } = added
-        added = null
-        if (communicationEventId) s.post("/apps/Commons/Chatter/deleteEntry", { form: Object.assign({ communicationEventId }, record), accept: "json" })
-        if (workEffortId) s.post("/apps/Commons/Chatter/cancelActivity", { form: Object.assign({ workEffortId }, record), accept: "json" })
+    cleanup: removeAdded,
+})
+
+// The framework's page policy on a BOSS app: a record screen of the shell with its Chatter breaks none of it. That the
+// policy refuses another site's script is the framework's proof.
+// Does not prove: every BOSS screen; a violation on another one is a console error, which any browser spec fails on.
+feature("v5.0.0-3.4.3: a BOSS record page breaks none of the framework's page policy", {
+    when() {
+        if (!REQUEST) skip("no request to open: pass --param requestId=ID, a request the account may read")
+        const { username, password } = account()
+        const page = browser.newPage({ user: username, password })
+        page.allowProblems(/userPhoto\?userId=/)
+        const res = page.goto(`/qapps/Commons/Requests/RequestDetail?requestId=${encodeURIComponent(REQUEST)}`)
+        page.waitFor(() => !!document.querySelector(".q-page, .q-card"), { timeout: 20 })
+        return { status: res.status, policy: res.headers["content-security-policy"] ?? "", problems: page.problems().map(String) }
     },
+    then({ status, policy, problems }) {
+        status == 200
+        ["object-src 'none'", "base-uri 'none'", "script-src 'self'"].every((part) => policy.includes(part))
+        problems.filter((problem) => /Content Security Policy/i.test(problem)) == []
+    },
+})
+
+// A BOSS page's write is a transition that takes a POST alone, so a link, an image or a typed address with the same
+// parameters runs nothing (test/InProcessProofs.spec.js reads the declaration of every transition). Chatter's note, planned
+// activity and following of a request stand for the forms of the apps.
+// Does not prove: the few GETs that keep a record by their nature, named in docs/ASVS-Matrix.md (3.5.3): an export in its
+// log, a public link's counted download.
+feature("v5.0.0-3.5.3: a GET or HEAD of a BOSS form's action is refused and changes nothing", {
+    when() {
+        if (!REQUEST) skip("no request to write on: pass --param requestId=ID, a request the account may log notes on")
+        const { username, password } = account()
+        const s = signIn(username, password)
+        const stamp = String(Date.now())
+        const record = { recordEntity: "mantle.request.Request", recordId: REQUEST }
+        const url = (name, values) => `/apps/Commons/Chatter/${name}?` +
+            Object.entries(Object.assign({}, record, values)).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&")
+        const read = () => {
+            const chatter = s.get(url("chatterData", {}), { accept: "json" }).json()
+            return { following: chatter.isFollowing, shown: s.get(url("timeline", { kinds: "notes" }), { accept: "json" }).text + JSON.stringify(chatter.plannedActivities) }
+        }
+        const before = read()
+        const note = { body: `<p>Proof ${stamp} by link</p>` }
+        const activity = { activityType: "todo", workEffortName: `Proof ${stamp} by link`, dueDate: `${new Date().toISOString().slice(0, 10)} 12:00` }
+        const refused = [
+            s.get(url("logNote", note)),
+            s.head(url("logNote", note)),
+            s.get(url("scheduleActivity", activity)),
+            s.get(url(before.following ? "unfollow" : "follow", {})),
+            s.get("/apps/Commons/Chatter/logNote"),
+        ].map((res) => `${res.status} ${res.header("allow")}`)
+        const after = read()
+        const logged = s.post("/apps/Commons/Chatter/logNote", { form: Object.assign({}, note, record), accept: "json" })
+        added = { s, record, communicationEventId: logged.json().communicationEventId }
+        return { stamp, before, refused, after, posted: read() }
+    },
+    then({ stamp, before, refused, after, posted }) {
+        refused.every((line) => line == "405 POST")
+        !after.shown.includes(stamp)
+        after.following === before.following
+        // the control: the same note posted is there
+        posted.shown.includes(`Proof ${stamp} by link`)
+    },
+    cleanup: removeAdded,
 })

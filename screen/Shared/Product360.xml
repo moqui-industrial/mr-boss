@@ -57,7 +57,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="choices" location="component://mr-boss/template/CatalogChoiceTransitions.xml"/>
     <transition-include name="storeProductGl" location="component://mr-boss/template/AccountingInventory.xml"/>
     <!-- hemp: mr-boss:outline/ProductRecord#ebq1c -->
-    <transition name="save">
+    <transition name="save" method="post">
         <actions>
             <service-call name="ironstone.products.CatalogServices.store#Product" in-map="context"/>
         </actions>
@@ -67,7 +67,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/ProductRecord#ek8xp -->
-    <transition name="status">
+    <transition name="status" method="post">
         <actions>
             <!-- this app root's edit gate (get#ProductDetail's canEdit: no catalog edit from a Purchasing, Warehouse,
                 Manufacturing, Sales or Customer Service root), then Mantle's own check -->
@@ -80,7 +80,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/ProductRecord#efmwk -->
-    <transition name="clone">
+    <transition name="clone" method="post">
         <actions>
             <service-call name="ironstone.products.CatalogServices.clone#Product" in-map="Object.assign({},context,{baseProductId:productId,productId:newProductId,productName:newProductName})" out-map="cloned"/>
             <if condition="!ec.message.hasError()">
@@ -93,7 +93,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/ProductRecord#efmwk -->
-    <transition name="deleteDraft">
+    <transition name="deleteDraft" method="post">
         <actions>
             <!-- this app root's edit gate (get#ProductDetail's canEdit: no catalog edit from a Purchasing, Warehouse,
                 Manufacturing, Sales or Customer Service root), then Mantle's own check -->
@@ -374,11 +374,11 @@ along with this software (see the LICENSE.md file). If not, see
                     </container>
                 </container>
                 <dashboard min-width="140" style="q-mb-sm">
-                    <number-card title="Variants" value="${keyNumbers.variants}" icon="sym_o_grid_view" size="sm" link="Features?productId=${productId}" condition="virtualProduct"/>
-                    <number-card title="Available kits" value="${detail.kitAvailable == null ? '—' : detail.kitAvailable}" icon="sym_o_package_2" size="sm" link="KitComponents?productId=${productId}" condition="kitProduct"/>
-                    <number-card title="Categories" value="${keyNumbers.categories}" icon="sym_o_category" size="sm" link="Categories?productId=${productId}" condition="product360Tabs.includes('Categories')"/>
-                    <number-card title="Identifiers" value="${keyNumbers.identifiers}" icon="sym_o_barcode" size="sm" link="Identifiers?productId=${productId}" condition="product360Tabs.includes('Identifiers')"/>
-                    <number-card title="Documents" value="${keyNumbers.documents}" icon="sym_o_description" size="sm" link="Documents?productId=${productId}" condition="product360Tabs.includes('Documents')"/>
+                    <number-card title="Variants" value="${keyNumbers.variants}" icon="sym_o_grid_view" size="sm" link="Features?productId=${encodeURIComponent(productId)}" condition="virtualProduct"/>
+                    <number-card title="Available kits" value="${detail.kitAvailable == null ? '—' : detail.kitAvailable}" icon="sym_o_package_2" size="sm" link="KitComponents?productId=${encodeURIComponent(productId)}" condition="kitProduct"/>
+                    <number-card title="Categories" value="${keyNumbers.categories}" icon="sym_o_category" size="sm" link="Categories?productId=${encodeURIComponent(productId)}" condition="product360Tabs.includes('Categories')"/>
+                    <number-card title="Identifiers" value="${keyNumbers.identifiers}" icon="sym_o_barcode" size="sm" link="Identifiers?productId=${encodeURIComponent(productId)}" condition="product360Tabs.includes('Identifiers')"/>
+                    <number-card title="Documents" value="${keyNumbers.documents}" icon="sym_o_description" size="sm" link="Documents?productId=${encodeURIComponent(productId)}" condition="product360Tabs.includes('Documents')"/>
                 </dashboard>
                 <section name="CommercePublication" condition="appRoot == 'Commerce'">
                     <widgets>

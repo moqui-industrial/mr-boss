@@ -34,7 +34,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="choices" location="component://mr-boss/template/PeopleParts.xml"/>
     <!-- a new planned seat: Mantle checks the editor, the employer, the class, the department and the dates -->
     <!-- hemp: mr-boss:outline/PositionRecord#e0up5 -->
-    <transition name="storePosition">
+    <transition name="storePosition" method="post">
         <actions>
             <service-call name="mantle.humanres.PositionServices.store#Position" out-map="stored"
                     in-map="{organizationPartyId:(organizationPartyId || null), departmentPartyId:(departmentPartyId || null),
@@ -243,7 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <text type="qvt"><![CDATA[${vacancy ? '<q-chip dense square class="q-ma-none m-tonal text-' + (vacancyColors[vacancy] || 'grey-8') + '">' +
                                             WebUtilities.encodeHtml(vacancyText) + '</q-chip>' : ''}]]></text>
                                         <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: vacancyText || ""})}]]></text>
-                                        <text type="html">${vacancyText}</text>
+                                        <text type="html">${WebUtilities.encodeHtml(vacancyText)}</text>
                                     </render-mode>
                                 </default-field>
                             </field>

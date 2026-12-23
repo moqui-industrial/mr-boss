@@ -26,7 +26,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="importId"/>
 
     <!-- hemp: mr-boss:outline/WorkItemImport#eirq9 -->
-    <transition name="runImport">
+    <transition name="runImport" method="post">
         <parameter name="background"/>
         <actions>
             <service-call name="ironstone.projects.WorkItemImportServices.run#Import" in-map="{importId:importId, background:(background == 'Y' ? true : null)}" out-map="runOut"/>
@@ -38,14 +38,14 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- the rows that failed, as a CSV file with the reason first -->
     <!-- hemp: mr-boss:outline/WorkItemImport#eirq9 -->
-    <transition name="failuresCsv">
+    <transition name="failuresCsv" method="post">
         <actions><script><![CDATA[
             const current = ec.service.sync().name('ironstone.projects.WorkItemImportServices.get#ImportDraft').parameters({importId: importId}).call()
             const failures = Array.from(current?.draft?.result?.failureList || [])
             if (!current?.found || !failures.length) { ec.web.sendJsonResponse({errors: ec.l10n.localize('No failures to download')}); return }
             const columns = []
             for (const failure of failures) for (const key of Object.keys(failure.values || {})) if (!columns.includes(key)) columns.push(key)
-            const quote = (value) => { const text = value == null ? '' : String(value); return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text }
+            const quote = ec.resource.script('component://mr-mantle/service/mantle/product/CatalogCsv.js').cell
             const lines = [['Row', 'Error'].concat(columns).map(quote).join(',')]
             for (const failure of failures) lines.push([failure.rowNumber, failure.error].concat(columns.map((key) => (failure.values || {})[key])).map(quote).join(','))
             const location = current.folder + '/import-failures.csv'

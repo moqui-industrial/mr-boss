@@ -96,7 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
                 text: row.operationName + ' ' + t('to') + ' ' + row.toFacilityName + ' ' + row.toStartText + ' – ' + row.toEndText + ' · ' + row.statusText
                     + ' · ' + t('asked by') + ' ' + row.requestedByName + (row.reason ? ': ' + row.reason : '')}))
             const snapshotUrl = web + '/Planning/ScheduleSnapshot?renderMode=html-print&lastStandalone=true&plantId=' + encodeURIComponent(plant || '')
-                + '&fromDay=' + encodeURIComponent(fromDay || '') + '&days=' + span
+                + '&fromDay=' + encodeURIComponent(fromDay || '') + '&days=' + encodeURIComponent(span)
             const resource = {title: t('Production schedule'), laneTitle: t('Work center'), laneLabel: t('Work center'),
                 emptyText: t('No work center at this plant. A resource administrator adds one in Work centers.'),
                 notAvailableText: t('The plant is not one of yours.'), truncatedText: t('The first 300 operations are drawn; choose fewer days to see the others.'),
@@ -117,7 +117,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- the Move dialog: a preview (nothing written), then a commit, an unschedule, an override request or a decision -->
     <!-- hemp: mr-boss:outline/ProductionSchedule#e8aor -->
-    <transition name="moveOperation">
+    <transition name="moveOperation" method="post">
         <actions><script><![CDATA[
             // the timeline's remove is unschedule here; its lane is the work center (targetFacilityId, as the terminal's form names it)
             const action = moveAction === 'remove' ? 'unschedule' : (['preview', 'apply', 'unschedule', 'request'].includes(moveAction) ? moveAction : 'preview')
@@ -140,7 +140,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <!-- hemp: mr-boss:outline/ProductionSchedule#etw95 -->
-    <transition name="decideOverride">
+    <transition name="decideOverride" method="post">
         <actions><script><![CDATA[
             ec.service.sync().name('ironstone.manufacturing.AccessServices.check#Record').requireNewTransaction(true).parameters({recordType: 'scheduleChange',
                 recordId: scheduleChangeId || '', capability: 'supervise'}).call()

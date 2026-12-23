@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="appName"/>
 
     <!-- hemp: mr-boss:outline/NotificationCenter#eefp7 -->
-    <transition name="openNotification">
+    <transition name="openNotification" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.CommonsServices.open#Notification').parameters({notificationMessageId: notificationMessageId}).call()
@@ -49,7 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the terminal's title: the center's post that reads the row and opens its record under /apps -->
     <transition-include name="openRead" location="component://mr-boss/screen/Commons/Notifications.xml"/>
     <!-- hemp: mr-boss:outline/NotificationCenter#egidx -->
-    <transition name="markRead">
+    <transition name="markRead" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             ec.service.sync().name('ironstone.commons.CommonsServices.mark#NotificationsRead').parameters({notificationMessageId: notificationMessageId}).call()
@@ -59,7 +59,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- a reminder snoozed from its row (Easy-Wins C2-4): the user's own reminder of the task or event, sent again when the snooze ends -->
     <!-- hemp: mr-boss:outline/NotificationCenter#e9076 -->
-    <transition name="snooze">
+    <transition name="snooze" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <parameter name="snoozeMinutes"/>
         <actions><script><![CDATA[
@@ -71,7 +71,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#egidx -->
-    <transition name="markAllRead">
+    <transition name="markAllRead" method="post">
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.CommonsServices.mark#InboxRead').parameters({inboxEnumId: inboxEnumId || 'NinNotifications'}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {viewedCount: out.viewedCount, messageInfos: [{type: 'success',
@@ -80,7 +80,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#emkq9 -->
-    <transition name="approve">
+    <transition name="approve" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             ec.service.sync().name('org.moqui.ui.NotificationServices.approve#NotificationMessage').parameters({notificationMessageId: notificationMessageId}).call()
@@ -89,7 +89,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#efvv0 -->
-    <transition name="refuse">
+    <transition name="refuse" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             ec.service.sync().name('org.moqui.ui.NotificationServices.refuse#NotificationMessage')
@@ -239,7 +239,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <render-mode><text type="qvt"><![CDATA[<q-item class="q-px-sm">
                         <q-item-section avatar style="min-width: 28px;"><q-icon name="sym_o_how_to_reg" color="info" size="xs"></q-icon></q-item-section>
                         <q-item-section><q-item-label lines="2">]]></text><text type="tui" template="false">[]</text></render-mode>
-                    <render-mode><text type="qvt"><![CDATA[<m-form action="${openAction}"><input type="hidden" name="notificationMessageId" value="${row.notificationMessageId}"><q-btn flat dense no-caps align="left" type="submit" padding="none" color="primary" class="full-width text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
+                    <render-mode><text type="qvt"><![CDATA[<m-form action="${WebUtilities.encodeHtml(openAction)}"><input type="hidden" name="notificationMessageId" value="${WebUtilities.encodeHtml(row.notificationMessageId)}"><q-btn flat dense no-caps align="left" type="submit" padding="none" color="primary" class="full-width text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
                     <label type="span" text="${row.titleText}"/>
                     <render-mode><text type="qvt"><![CDATA[</div></q-btn></m-form></q-item-label><q-item-label caption lines="2">]]></text><text type="tui" template="false">[]</text></render-mode>
                     <label type="span" text="${row.caption}"/>
@@ -309,7 +309,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <render-mode><text type="qvt"><![CDATA[</q-tooltip>]]></text><text type="tui" template="false">[]</text></render-mode>
                         </widgets></section>
                         <render-mode><text type="qvt"><![CDATA[</q-item-section><q-item-section><q-item-label lines="2" class="${row.unread ? 'text-weight-medium' : ''}">]]></text><text type="tui" template="false">[]</text></render-mode>
-                        <render-mode><text type="qvt"><![CDATA[<m-form action="${openAction}"><input type="hidden" name="notificationMessageId" value="${row.notificationMessageId}"><q-btn flat dense no-caps align="left" type="submit" padding="none" color="primary" class="full-width text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
+                        <render-mode><text type="qvt"><![CDATA[<m-form action="${WebUtilities.encodeHtml(openAction)}"><input type="hidden" name="notificationMessageId" value="${WebUtilities.encodeHtml(row.notificationMessageId)}"><q-btn flat dense no-caps align="left" type="submit" padding="none" color="primary" class="full-width text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
                         <label type="span" text="${row.titleText}"/>
                         <render-mode><text type="qvt"><![CDATA[</div></q-btn></m-form></q-item-label><q-item-label caption lines="1">]]></text><text type="tui" template="false">[]</text></render-mode>
                         <label type="span" text="${row.caption}"/>

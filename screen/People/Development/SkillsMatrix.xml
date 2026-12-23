@@ -56,7 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- EvaluateSkill: Mantle checks the evaluator (PEOPLE_DEVELOP_EDIT and the person in scope, or the person's manager), the level,
         the date and the revision -->
     <!-- hemp: mr-boss:outline/SkillsMatrix#e5ubb -->
-    <transition name="evaluateSkill">
+    <transition name="evaluateSkill" method="post">
         <actions><script><![CDATA[
             const value = (name) => { const found = ec.context.get(name); return found == null || found === '' ? null : String(found) }
             ec.service.sync().name('mantle.humanres.DevelopmentServices.store#Skill').requireNewTransaction(true).parameters({
@@ -89,8 +89,7 @@ along with this software (see the LICENSE.md file). If not, see
             <text type="tui"><![CDATA[${JSON.stringify([{t: "dynamicContainer", id: "SkillsMatrixTui", url: sri.buildUrl("../SkillsMatrixTui").addParameters({
                 organizationPartyId: organizationPartyId || null, unitPartyId: unitPartyId || null, emplPositionClassId: emplPositionClassId || null,
                 skillTypeEnumId: skillTypeEnumId || null, term: term || null}).getUrlWithParams()}])}]]></text>
-            <text type="html,qvt"><![CDATA[<p class="m-muted">${ec.l10n.localize('The skills matrix opens in the browser app; ')}<a href="${
-                sri.buildUrl('../SkillsMatrixTui').getUrlWithParams()}">${ec.l10n.localize('open the list of people and skills')}</a>.</p>]]></text>
+            <text type="html,qvt"><![CDATA[<p class="m-muted">${ec.l10n.localize('The skills matrix opens in the browser app; ')}<a href="${WebUtilities.encodeHtml(sri.buildUrl('../SkillsMatrixTui').getUrlWithParams())}">${ec.l10n.localize('open the list of people and skills')}</a>.</p>]]></text>
         </render-mode>
     </widgets>
 </screen>

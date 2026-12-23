@@ -31,7 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a row opens its link in the canvas (or another page) and is read -->
     <!-- hemp: mr-boss:outline/NotificationCenter#eefp7 -->
-    <transition name="openNotification">
+    <transition name="openNotification" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.CommonsServices.open#Notification').parameters({notificationMessageId: notificationMessageId}).call()
@@ -48,7 +48,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Standard's and the terminal's title (DC-UI-042), and the drawer's in the terminal (transition-include): a post, as Mark read is, that reads the row and opens its record under /apps, or the center
         with the notice of a record that is gone; a link out of the shell goes as it is -->
     <!-- hemp: mr-boss:outline/NotificationCenter#eefp7 -->
-    <transition name="openRead">
+    <transition name="openRead" method="post">
         <parameter name="notificationMessageId" required="true"/>
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.CommonsServices.open#Notification').parameters({notificationMessageId: notificationMessageId}).call() || {}
@@ -61,30 +61,30 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- the others change the list, which shows again -->
     <!-- hemp: mr-boss:outline/NotificationCenter#egidx -->
-    <transition name="markRead">
+    <transition name="markRead" method="post">
         <service-call name="ironstone.commons.CommonsServices.mark#NotificationsRead" in-map="{notificationMessageId:notificationMessageId}"/>
         <default-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#egidx -->
-    <transition name="markAllRead">
+    <transition name="markAllRead" method="post">
         <service-call name="ironstone.commons.CommonsServices.mark#InboxRead" in-map="{inboxEnumId:(inboxEnumId || 'NinNotifications')}" out-map="readOut"/>
         <actions><message type="success">${readOut.viewedCount || 0} marked read</message></actions>
         <default-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#emkq9 -->
-    <transition name="approve">
+    <transition name="approve" method="post">
         <service-call name="org.moqui.ui.NotificationServices.approve#NotificationMessage" in-map="{notificationMessageId:notificationMessageId}"/>
         <actions><message type="success">Approved</message></actions>
         <default-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#emkq9 -->
-    <transition name="approveSelected">
+    <transition name="approveSelected" method="post">
         <service-call name="ironstone.commons.CommonsServices.approve#Notifications" in-map="{notificationMessageId:notificationMessageId}" out-map="approveOut"/>
         <actions><message type="success">${approveOut.approvedCount} approved</message></actions>
         <default-response url="."/>
     </transition>
     <!-- hemp: mr-boss:outline/NotificationCenter#efvv0 -->
-    <transition name="refuse">
+    <transition name="refuse" method="post">
         <service-call name="org.moqui.ui.NotificationServices.refuse#NotificationMessage" in-map="{notificationMessageId:notificationMessageId, reason:reason}"/>
         <actions><message type="success">Refused</message></actions>
         <default-response url="."/>
@@ -256,7 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <conditional-field condition="sri.getRenderMode() === 'html' || sri.getRenderMode() === 'tui'" title="What">
                                     <link url="openRead" text="${titleText}" link-type="hidden-form-link" parameter-map="{notificationMessageId:notificationMessageId}"/></conditional-field>
                                 <default-field title="What">
-                                <render-mode><text type="qvt"><![CDATA[<q-btn flat dense no-caps align="left" type="submit" form="NotificationOpen_${notificationMessageId}" padding="none" color="primary" class="text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
+                                <render-mode><text type="qvt"><![CDATA[<q-btn flat dense no-caps align="left" type="submit" form="NotificationOpen_${WebUtilities.encodeHtml(notificationMessageId)}" padding="none" color="primary" class="text-left"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
                                 <label type="span" text="${titleText}"/>
                                 <render-mode><text type="qvt"><![CDATA[</div></q-btn>]]></text><text type="tui" template="false">[]</text></render-mode>
                             </default-field></field>
@@ -325,7 +325,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <conditional-field condition="sri.getRenderMode() === 'html' || sri.getRenderMode() === 'tui'" title="Notification">
                                 <link url="openRead" text="${titleText}" link-type="hidden-form-link" parameter-map="{notificationMessageId:notificationMessageId}"/></conditional-field>
                             <default-field title="Notification">
-                            <render-mode><text type="qvt"><![CDATA[<q-btn flat dense no-caps align="left" type="submit" form="NotificationOpen_${notificationMessageId}" padding="none" color="primary" class="text-left${unread ? ' text-weight-medium' : ''}"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
+                            <render-mode><text type="qvt"><![CDATA[<q-btn flat dense no-caps align="left" type="submit" form="NotificationOpen_${WebUtilities.encodeHtml(notificationMessageId)}" padding="none" color="primary" class="text-left${unread ? ' text-weight-medium' : ''}"><div class="full-width text-left">]]></text><text type="tui" template="false">[]</text></render-mode>
                             <label type="span" text="${titleText}"/>
                             <render-mode><text type="qvt"><![CDATA[</div></q-btn>]]></text><text type="tui" template="false">[]</text></render-mode>
                         </default-field></field>
@@ -352,7 +352,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the forms the row titles post (open marks read): outside the lists, whose rows are forms, as the macros do for a
             hidden-form-link in a cell; the title is a left-aligned text button with form= (a hidden-form-link centers its text) -->
         <section-iterate name="OpenForms" list="openRows" entry="row"><widgets>
-            <render-mode><text type="qvt"><![CDATA[<m-form action="${openAction}" id="NotificationOpen_${row.notificationMessageId}" name="NotificationOpen_${row.notificationMessageId}"><input type="hidden" name="notificationMessageId" value="${row.notificationMessageId}"></m-form>]]></text><text type="tui" template="false">[]</text></render-mode>
+            <render-mode><text type="qvt"><![CDATA[<m-form action="${WebUtilities.encodeHtml(openAction)}" id="NotificationOpen_${WebUtilities.encodeHtml(row.notificationMessageId)}" name="NotificationOpen_${WebUtilities.encodeHtml(row.notificationMessageId)}"><input type="hidden" name="notificationMessageId" value="${WebUtilities.encodeHtml(row.notificationMessageId)}"></m-form>]]></text><text type="tui" template="false">[]</text></render-mode>
         </widgets></section-iterate>
     </widgets>
 </screen>

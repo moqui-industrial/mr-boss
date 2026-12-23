@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="choices" location="component://mr-boss/template/PeopleParts.xml"/>
     <!-- the request made, with its reason: Mantle assesses it again under the employment's lock and refuses it with what blocks it -->
     <!-- hemp: mr-boss:outline/LeaveRequests#eepl2 -->
-    <transition name="requestLeave">
+    <transition name="requestLeave" method="post">
         <actions>
             <service-call name="mantle.humanres.LeaveServices.submit#Request" out-map="made"
                     in-map="{partyRelationshipId:(rqEmploymentId || null), leaveTypeEnumId:(rqTypeEnumId || null), fromDate:(rqFromDate || null),
@@ -354,7 +354,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     WebUtilities.encodeHtml(statusText)}</q-chip>${toDecide ? '<q-chip dense square class="q-ma-none q-ml-xs m-tonal text-primary">' +
                                     WebUtilities.encodeHtml(ec.l10n.localize('To decide')) + '</q-chip>' : ''}]]></text>
                                         <text type="tui"><![CDATA[${JSON.stringify({t: "text", text: statusText + (toDecide ? " · to decide" : "")})}]]></text>
-                                        <text type="html">${statusText}${toDecide ? ' · to decide' : ''}</text>
+                                        <text type="html">${WebUtilities.encodeHtml(statusText)}${toDecide ? ' · to decide' : ''}</text>
                                     </render-mode>
                                 </default-field>
                             </field>
