@@ -40,7 +40,9 @@ customer's other open or recent cases.
 
 ### Replying, notes and calls
 
-On Conversation, a message goes to the customer; a note stays internal. **Log a call** records a call's direction,
+On Conversation, a message goes to the customer; a note stays internal: only people who may open the case, the
+members of its queue's service team and its assignee read it, also where the request shows outside Customer Service, as
+in Commons (in a restricted queue the team, not an assignee outside it). **Log a call** records a call's direction,
 person, time, minutes, outcome and summary, either with the customer or internal; an internal call is never shown to
 the customer and is no response. A case from a public forum topic has **Reply publicly in forum**, previewed first;
 nothing else of the case is copied to the forum.
@@ -70,6 +72,12 @@ merged cases are closed, say where they went, and their customer replies go to t
 **Split into a new case** takes chosen messages, records, work and files into a new case of the same customer. The new
 case's clock starts when the earliest chosen message came in; a manager may set another start with a reason. Nothing
 is copied, and the original case stays open.
+
+The new case's queue, and that of **Open a follow-up case**, may be any queue of the organization, also one whose team you
+are not in. You may then not see the new case: the page stays on the first one and says to which queue the part went, and
+its lineage names the new case and its queue without a link. Give the team what it needs in the description: it may see the
+names of the files you chose and not be able to open them. Such a queue assigns the case itself. A queue that does not take
+the case's type asks you for one of its own types.
 
 ### Case summary
 

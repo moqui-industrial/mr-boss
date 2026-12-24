@@ -101,8 +101,10 @@ along with this software (see the LICENSE.md file). If not, see
     <service verb="get" noun="Choices" allow-remote="false">
         <description>The options of a Customer Service drop-down the user may choose, searched by term in the query, with
             the selected value's label: customers (the user's organizations' and the shared ones), organizations (the
-            user's service organizations), and from P2 queues (the user's), teams, agents (of a queue's team, else of the
-            user's teams), caseTypes (the organization's service-enabled types, by customer label), tags and contacts (of a
+            user's service organizations), and from P2 queues (the user's), handoverQueues (every queue of an
+            organization of the user's, for a part of a case), teams, agents (of a queue's team, else of the
+            user's teams), caseTypes (the organization's service-enabled types, by customer label, of a queue those it
+            takes), tags and contacts (of a
             customer). Refuses an unknown choice.</description>
         <implements service="ironstone.customerservice.AccessServices.define#Parameters"/>
         <in-parameters>
@@ -127,6 +129,15 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="found" from="ec.resource.script(module).execute('choices', context)"/>
             <set field="options" from="found.options"/>
         </actions>
+    </service>
+    <service verb="check" noun="CaseAccess" allow-remote="false">
+        <description>Whether the user may open a case in Customer Service, by the rule of its page (check#Record). Mantle asks it
+            (ServiceRegister, type SupportCaseAccess; CaseNotes.js) before it shows the case's internal notes and messages anywhere
+            else, such as the request's card in Commons, to somebody who is neither in the queue's service team nor the
+            assignee.</description>
+        <implements service="mantle.request.SupportCaseServices.check#CaseAccess"/>
+        <actions><set field="mayOpen" from="ec.resource.script('component://mr-boss/service/ironstone/customerservice/CustomerService.js')
+            .execute('caseAccess', {requestId}).mayOpen"/></actions>
     </service>
     <service verb="search" noun="Records" allow-remote="false">
         <description>The palette's Customer Service records: the sales orders of the user's organizations (by id, name or

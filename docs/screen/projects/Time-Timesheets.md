@@ -51,8 +51,9 @@ Who approves is the organization's choice in the time settings: the managers of 
 (the default), the person's line manager, or any project manager who may approve time. Nobody approves their own
 week. Where one installation keeps several organizations, a project's manager approves the weeks of the people of their
 own or the project's organization, and of contractors; a person lent from another organization has their week approved
-there, and the project's manager sees and corrects their time on the project. The person and their approvers are told by notification when a week waits, is returned or is approved, and
-people are reminded of weeks not submitted.
+there, by the manager of a project of their own organization in that week, else by their line manager, and the project's
+manager sees and corrects their time on the project. The person and their approvers are told by notification when a week
+waits, is returned or is approved, and people are reminded of weeks not submitted.
 
 ### Time entries
 
@@ -76,4 +77,5 @@ A project's Time tab is this list with the project fixed, with its hours by pers
 ### Rates and amounts
 
 Rates and amounts show only to those who manage project money. An employee's pay rate shows only to those who may see
-pay, such as the people administrators and payroll, and only the people administrators and payroll change it.
+pay, such as the people administrators and payroll, and only the people administrators and payroll change it. It stays so
+when the employment ends; for someone who works on as a contractor, add a rate that begins after it.

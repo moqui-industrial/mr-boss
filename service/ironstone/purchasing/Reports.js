@@ -576,7 +576,7 @@ function spend(p, only = null) {
     const placed = orderLines(scope, p, period)
     if (placed.truncated) omitted.push("Only the newest " + readCap + " purchase orders of the period are counted as committed.")
     for (const {item, part} of placed.lines) {
-        const quantity = dec(item.quantity).subtract(dec(item.quantityCancelled))
+        const quantity = dec(item.quantity)
         if (quantity.compare(0) <= 0) continue
         add(
             keyOf(part.vendorPartyId, item.productId, part.placedDate),
@@ -602,10 +602,12 @@ function spend(p, only = null) {
         const lineOf = Object.fromEntries(
             receivedLines.lines.map(line => [line.item.orderId + ":" + line.item.orderItemSeqId, line])
         )
+        const lineUnits = ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js")
         for (const receipt of receipts.slice(0, readCap)) {
             const line = lineOf[receipt.orderId + ":" + receipt.orderItemSeqId]
             if (!line) continue
-            const quantity = dec(receipt.quantityAccepted).add(dec(receipt.quantityRejected))
+            // a receipt is in stock units, the price for one of the line's
+            const quantity = lineUnits.of(line.item).line(dec(receipt.quantityAccepted).add(dec(receipt.quantityRejected)))
             add(
                 keyOf(line.part.vendorPartyId, line.item.productId, receipt.receivedDate),
                 line.part.currencyUomId,
@@ -1132,7 +1134,7 @@ function orderLineTrace(scope, orderId, orderItemSeqId) {
     const part = item ? one("mantle.order.OrderPart", {orderId, orderPartSeqId: item.orderPartSeqId}) : null
     const receipts = rows(RECEIPT, {orderId, orderItemSeqId})
     const received = receipts.reduce((sum, row) => sum.add(dec(row.quantityAccepted)).add(dec(row.quantityRejected)), zero())
-    const ordered = item ? dec(item.quantity).subtract(dec(item.quantityCancelled)) : zero()
+    const ordered = item ? dec(item.quantity) : zero()
     const inspections = rows("mantle.product.quality.QualityInspection", {orderId, orderItemSeqId}).filter(
         row => row.statusId !== "QiCancelled"
     )

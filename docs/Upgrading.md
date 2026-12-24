@@ -1,0 +1,217 @@
+# Upgrading an existing database
+
+BOSS's groups and what they open (`data/BossSetup*.xml`, `data/BossAccountingSetupData.xml`) are initial data
+(`seed-initial`), so that a seed load does not undo an administrator's changes to them. A database made before one of them
+changed gets the change only by loading its file. A new database needs nothing. See also Mantle's notes (mr-mantle
+`docs/Upgrading.md`) and Marble's (mr-marble `docs/Upgrading.md`).
+
+## A project's client and an organization's own settings (December 2026)
+
+A client's contacts in Projects find none of an organization's settings, campaigns, forms, messages, people's records and the
+like, which no page of theirs shows (`BOSS_PROJECT_CLIENT`). What a client does there still sends its notices. Load the file,
+and Mantle's organization filters with it (mr-mantle `docs/Upgrading.md`), with the server stopped:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData02Projects.xml
+```
+
+It writes the file's groups, permissions and grants as shipped, so redo a deployment's own changes to those rows afterwards.
+
+## Bundles only an access administrator gives (December 2026)
+
+These bundles are given, and the sign-in of who holds them (email address, username, password reset, second factor, end of
+access) is changed, only by somebody with the access management permission (`ADMIN_ACCESS_MANAGE`), no longer by an identity
+operator: `BOSS_ACCOUNTING_AP`, `_PAYROLL`, `_TREASURY`, `_TAX` and `_APPROVE`; `BOSS_PEOPLE_MANAGER`, `_HR`, `_PAYROLL`,
+`_PAYROLL_APPROVE`, `_DEVELOP`, `_CASE` and `_INSIGHTS`. `BOSS_PEOPLE_INSIGHTS` counts as sensitive too: an access
+administrator does not give it to their own account.
+
+- Decide who gives these before you upgrade: an identity operator's proposal or invitation with one of them is refused, and
+  so is the operator's help to a payroll or HR user who cannot sign in. The memberships people have stay.
+- An invitation sent before the change with one of these bundles by an operator without the permission is refused when it is
+  accepted: send it again as an access administrator.
+- With the server stopped, load the three files:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData08CapabilityRegistry.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData14PeopleAccess.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupPeopleReportData.xml
+```
+
+A bundle of your own that opens such work gets the same with `delegablePermissionId="ADMIN_ACCESS_MANAGE"` on its
+`CapabilityBundle`.
+
+## A person who works for two organizations (December 2026)
+
+In Admin, Login as for a person who works for two organizations on one server, and every change of such a person's groups (a hire's
+too), need an administrator of both or the permission `ADMIN_IDENTITY_GLOBAL` (`ADMIN` holds it), as an invitation does (the owner's
+decision of December 2026); an administrator of one organization goes on doing both for the people who work only there. Nothing is
+to load.
+
+## A shared customer's or supplier's contact information (December 2026)
+
+The addresses, phone numbers, emails and web addresses of a customer or supplier that every organization shares (owned by none)
+are now also corrected by a holder of the edit permission of its roles (`SALES_ACCOUNT_EDIT`, `SUPPLIER_PROFILE_EDIT`), as its name
+and details are (the owner's decision of December 2026): only while it has no user account, works for none of the organizations and
+has no role but a customer's or a supplier's. Its ID numbers, relationships and files stay a contact administrator's. Nothing is to
+load.
+
+## A project's purchase requests (December 2026)
+
+In Projects, an organization's purchase request is given its assignee, or none, by its requester or a buyer (`PURCHASE_ORDER_EDIT`),
+as in Marble and in Purchasing (the owner's decision of December 2026); so are its customer, project and type, until it is approved.
+Requester is who filed it and anyone named on it, so its assignee may hand it on.
+Whoever triages the project's requests still sees it and changes its priority and due day, but Assign is not offered to them, and a
+bulk assign names each request it left. Nothing is to load; a project's lead who should assign purchase requests needs a buyer's group.
+
+## A project's Requirements tab, and outside access on accounting's pages (December 2026)
+
+With the server stopped, load the four files:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData02Projects.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossAccountingSetupData.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupOperationGrantsData.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData14PeopleAccess.xml
+```
+
+- `BossSetupData02Projects.xml` keeps the Requirements tab of a project to its staff (`BOSS_PROJECTS_INTERNAL`). Until it is
+  loaded a client's contacts still open the tab.
+- `BossAccountingSetupData.xml` opens to accounting (`BOSS_ACCOUNTING_ACCESS`) the services of Outside access on a customer's
+  and a supplier's page: the list of the contacts who sign in for the record, and End access. Until it is loaded somebody whose
+  only access is accounting's does not see the list there. It also opens the approval of a payment by a second person, and
+  the notice of a payment that waits for one.
+- `BossSetupOperationGrantsData.xml` lets the approver of a payment approve it. An organization that sets no amount for the
+  second person's approval does not need it yet.
+- `BossSetupData14PeopleAccess.xml` gives the notice of the groups a person lost with a move to another organization its
+  link to the account. Until it is loaded that notice opens a page without a record.
+
+Each load writes the file's groups, permissions and grants as shipped, so redo a deployment's own changes to those rows
+afterwards. The rows with the earlier names stay beside the new ones and do no harm.
+
+## Changing one's own password, and Revoke all access (December 2026)
+
+Nothing to load; what staff and administrators see changes.
+
+- Commons › Settings › Account offers, ticked, to end a person's login keys, app passwords, connected AI clients and
+  mesh radios when they change their password. Whoever wants to keep them unticks it; otherwise their apps, sync clients
+  and radios are signed in or linked again. SSH keys and desk phones stay either way.
+- Admin › Users, "Revoke all access" ends, with the sign-ins and keys of the account, the monitoring ingest keys it made
+  and every file link, chat invite and call link it shared, and what was mailed to the person and not used yet: a reset
+  password, codes, open invitations. A server that reports with such a key goes silent until it has a new one, and guests
+  lose the links. The question names them before, and the answer counts them after. Mail a password reset after it, not
+  before.
+
+## A case's internal notes outside Customer Service (December 2026)
+
+The internal notes and messages of a support case show only to people who may open the case in Customer Service, to the
+members of its queue's service team and to the person it is assigned to (the owner's decisions of December 2026): in Commons, on its
+card in a channel and in its Chatter panel anywhere, in the search and in notices. Any other colleague of the same organization sees
+the rest of the request, their own notes and the messages sent to them. Somebody who has to read the notes needs Customer Service and
+the case's queue, a place in the queue's service team, or the case assigned to them. The team and the assignee need no Customer Service
+permission for it; in a restricted queue the assignment alone is not enough. A person mentioned in a note who does not read it is told
+who mentioned them, without the case, as before.
+
+The rule is registered by seed data, so load it with the server stopped (`moqui load types=seed`), and index the requests again (mr-mantle
+`docs/Upgrading.md`).
+
+## Commerce shows no internal notes of a case (December 2026)
+
+A case's page in Commerce lists what was said with the customer, and Commerce opens no notes and files panel of a request.
+The case's internal notes and messages are read in Customer Service, and by the queue's service team and the assignee in
+Commons too. Store staff can still write an internal note in Commerce, for the people who work the case.
+
+## A part of a case goes to another team's queue (December 2026)
+
+Nothing to load. In Customer Service, **Split into a new case** and **Open a follow-up case** offer every queue of the case's
+organization, also one whose team the agent is not in and a restricted one. Who does not see the new case stays on the first
+one, which says to which queue the part went. Moving and assigning a whole case is as before. A follow-up asks for a type
+when the queue does not take the earlier case's. More in mr-mantle `docs/Upgrading.md`.
+
+## A separation closes the account (December 2026)
+
+**Close their account** in People's Separation is ticked at first (mr-mantle `docs/Upgrading.md`). Untick it for somebody who
+goes on signing in, such as a customer's contact.
+
+## A draft of release notes says what it leaves out (December 2026)
+
+A release's draft names no Restricted item, whoever makes it (mr-mantle `docs/Upgrading.md`). The page and the message of
+**Generate draft** say how many were left out; the project's team adds a line by hand where the readers may know of one.
+
+## Labels of another organization's project (December 2026)
+
+One who manages a project finds its owner's labels in the project's lists, dialogs and items, whichever organization owns it,
+and an import they run makes the labels it lacks for that owner (mr-mantle `docs/Upgrading.md`). Settings, Labels still lists
+those of the user's own organizations.
+
+## The server's seal and a new root key (December 2026)
+
+An existing `seal.json` is read as it is, and there is nothing to do at the first start. In a cluster, start every member on the
+new build before the next `moqui operator rotate-root`: an earlier build refuses the `seal.json` a new root key leaves for its first
+minutes. After it, export the recovery bundle at once (`moqui operator export-seal`), since the one from before no longer opens
+the database, and restore each other member from the new one (mr-moqui `docs/Run-Deploy.md`).
+
+## Rotations that wait for an approval (December 2026)
+
+In an environment with machine access, a Docker host or image repository that changed no longer holds back the whole nightly rotation
+of managed credentials: only those of the database or search server there wait, and one approval lets them go on. The administrators
+are told, and again after `manage@rotate-retry-days` (7) while it waits; the log has a warning each night. The next start adds the
+column that keeps this. The notifications of managed instances (`InstanceRotationWaiting`, `InstanceRotationFailed`,
+`InstanceUnsealApproval`, `InstanceUnsealRefused`, `InstanceLinkAddress`) now reach everyone they are sent to who has not turned the
+topic off; before, only those who had turned it on. Their topics are seed data (`moqui load types=seed`; mr-moqui
+`docs/Run-Deploy.md`, Rotation).
+
+## Repositories: who merges, runs made again, and pipelines of drives (December 2026)
+
+Rules of the framework's git server that a user of Projects, Code may notice from the day of the upgrade. No data has to change.
+
+- A branch rule with a user group that pushes directly and no required approval: only a member of the group merges into the
+  branch. To let others merge, ask for an approval in the rule, or add them to the group.
+- A pipeline run made again gets the protected secrets only when the first run was protected and its branch or tag still leads to
+  its commit. For another commit start a new run on the branch.
+- The repository of a drive or of a wiki space runs no pipelines until an operator with `GIT_CI_ADMIN` turns them on for it
+  (Tools, Git repository, or `pipelinesEnabled` of `update#GitRepository`).
+- Any import over `http` or `https` goes to public addresses only: one from an address that a user gives, one from the
+  repository's own stored address, and the update of a component from the address it came from, on a development or test server
+  too. Where the git server is in the server's own network, set `git-server@webhook-private-network` to true, which opens that
+  network to webhooks and mirrors as well (mr-moqui `docs/security/Attack-Surface-Git.md`).
+- A fetch from another server (an import, a mirror, a component) ends with an error after two hours or 8 GiB. For a larger
+  repository, whose first fetch takes it whole, raise `git-server@remote-fetch-max-seconds` and `remote-fetch-max-bytes`.
+- Each pipeline builds its caches once more after the upgrade: a trusted run that finds none stores them again. An untrusted
+  run of a merge request stores none, so it builds without them until a run on an unprotected branch, which found none to
+  restore, has stored one. In a repository with a protected `main` untrusted runs mostly build without caches.
+- A job of a protected run is run again only while the branch or tag still has the run's commit.
+
+Drives:
+
+- One copy, or move to another drive, takes at most 100,000 files and folders, 32 deep, and 4 GB. Past that nothing is copied,
+  and a message names the limit; copy a larger tree in parts.
+- The sizes in the list of drives are left empty where a tree is too large to add up in a few seconds. A drive with a quota
+  takes no new files while its size cannot be counted, as with over a million files and folders: divide it, or take off its quota.
+
+## A client's contacts find nothing of customer service's own records (December 2026)
+
+`BOSS_PROJECT_CLIENT` has rules for customer service's settings and for what the staff alone have of a case (its relations to other
+cases, clocks and their events, warranty decisions, the follow-up of its feedback): a client finds none. No page of a client showed
+them. With the server stopped, load the file:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData02Projects.xml
+```
+
+It writes that set and the project groups as shipped, so redo a deployment's own changes to them afterwards. Load Mantle's organization
+filters too (mr-mantle `docs/Upgrading.md`).
+
+## Store-limited staff and clients under the rules of sales, marketing and stores (December 2026)
+
+Mantle's organization filters cover the parts of sales, marketing, message and store records now (mr-mantle `docs/Upgrading.md`). For
+Commerce's store-limited staff `COMMERCE_STORE` holds the parties of a group of stores to the groups with one of their stores, and
+a store's promotion codes, feeds, approvals, themes and reviews' images to their stores. `BOSS_PROJECT_CLIENT` lets a client find
+their own membership of a list, and nothing of a list's policy and links or a store's promotions, feeds, approvals and themes; no page
+of a client showed them. With the server stopped, load both files, and Mantle's with them:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData02Projects.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData06CommerceAndAdmin.xml
+```
+
+They write those sets and their groups as shipped, so redo a deployment's own changes to them afterwards.

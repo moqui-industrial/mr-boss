@@ -33,6 +33,8 @@ const capabilityPermissions = {
     orderChangeApprove: "ORDER_CHANGE_APPROVE",
     orderChangeApply: "ORDER_CHANGE_APPLY",
     orderHoldRelease: "ORDER_CHANGE_HOLD_RELEASE",
+    // with orderChangeApply, the order desk: edits its organizations' orders and takes new ones (SalesAccess.js deskScope)
+    orderEdit: "SALES_ORDER_EDIT",
     returnAuthorize: "RETURN_AUTHORIZE",
     returnExceptionApprove: "RETURN_EXCEPTION_APPROVE",
     returnPolicyEdit: "RETURN_POLICY_EDIT",
@@ -783,6 +785,17 @@ const choiceSources = {
             .sort((a, b) => a.label.localeCompare(b.label))
         return options.slice(0, choiceLimit)
     },
+    // the queues a part of a case goes to (SplitCase, a follow-up): every current one of the case's organization, one of the
+    // user's, also a queue whose team they are not in (Mantle's split#Case and create#FollowUpCase take it)
+    handoverQueues: (userScope, term, selected, p) => {
+        if (!p.organizationPartyId || !vendorIds(userScope).includes(p.organizationPartyId)) return []
+        return currentQueues()
+            .filter(queue => queueOwner(queue.requestCategoryId) === p.organizationPartyId)
+            .map(({requestCategoryId}) => ({value: requestCategoryId, label: queueName(requestCategoryId)}))
+            .filter(option => !term || option.label.toLowerCase().includes(term.toLowerCase()))
+            .sort((a, b) => a.label.localeCompare(b.label))
+            .slice(0, choiceLimit)
+    },
     teams: (userScope, term, selected) => {
         const factory = ec.entity.conditionFactory
         let query = checkedFind("mantle.party.PartyDetailAndRole", {roleTypeId: "OrgTeam"}).selectField("partyId").limit(choiceLimit)
@@ -823,6 +836,13 @@ const choiceSources = {
         // an organization of the user's only (SEC-BAP-119)
         if (p.organizationPartyId && !vendorIds(userScope).includes(p.organizationPartyId)) return []
         const organizationIds = p.organizationPartyId ? [p.organizationPartyId] : vendorIds(userScope)
+        // of a queue, the types it takes (none named: every type)
+        const queue = p.queueId ? currentQueues().find(row => row.requestCategoryId === p.queueId) : null
+        if (p.queueId && !(queue && organizationIds.includes(queueOwner(p.queueId)))) return []
+        const offered = String(queue?.offeredTypeEnumIds || "")
+            .split(",")
+            .map(id => id.trim())
+            .filter(Boolean)
         const seen = new Map()
         for (const row of find("mantle.request.support.ServiceRequestType")
             .condition("organizationPartyId", "in", organizationIds)
@@ -830,7 +850,7 @@ const choiceSources = {
             .condition(ec.entity.conditionFactory.makeCondition("fromDate", "is-not-null", null))
             .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
             .list())
-            if (!seen.has(row.requestTypeEnumId))
+            if (!seen.has(row.requestTypeEnumId) && (!offered.length || offered.includes(row.requestTypeEnumId)))
                 seen.set(row.requestTypeEnumId, row.customerLabel || enumText(row.requestTypeEnumId))
         return Array.from(seen.entries())
             .map(([value, label]) => ({value, label}))
@@ -1236,7 +1256,9 @@ function choices(p) {
     return {options: choiceSources[p.choice](userScope, String(p.term || "").trim(), p.selected || null, p)}
 }
 
-const operations = {sharedContext, checkRecord, search, choices}
+// check#CaseAccess: whether the user may open the case; asked outside Customer Service, of every user.
+const caseAccess = p => ({mayOpen: recordLink("case", p.requestId) !== null})
+const operations = {sharedContext, checkRecord, search, choices, caseAccess}
 ;({
     recordLink,
     isSalesOrder,

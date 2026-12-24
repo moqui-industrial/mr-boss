@@ -24,6 +24,10 @@ along with this software (see the LICENSE.md file). If not, see
     organizations its apps mount, and the organizations of the stores its shop mounts), and its pages follow it. A registration with no rule is a system administrator's alone. A job offer
     (its pay) and an Insights definition are not registered: their cards show the id alone. -->
 <entity-facade-xml type="seed">
+    <!-- who may open a support case (Customer Service), for its internal notes wherever else the request shows (Mantle's CaseNotes.js) -->
+    <moqui.service.ServiceRegister serviceRegisterId="CustomerServiceCaseAccess" serviceTypeEnumId="SupportCaseAccess"
+            description="Who may open a case in IronStone Customer Service"
+            serviceName="ironstone.customerservice.AccessServices.check#CaseAccess"/>
     <!-- Commerce -->
     <mantle.record.RecordLinkType recordEntityName="mantle.product.store.ProductStore" ownerText="IronStone Commerce: a store"
             visibleService="ironstone.shared.ChatterServices.check#AppRecordVisible"/>
@@ -74,4 +78,11 @@ along with this software (see the LICENSE.md file). If not, see
             visibleService="mantle.humanres.PayrollRunServices.check#RunRecordVisible"/>
     <mantle.record.RecordLinkType recordEntityName="mantle.humanres.expense.ExpenseClaim" ownerText="IronStone People: an expense claim"
             visibleService="mantle.humanres.ExpenseServices.check#ClaimRecordVisible"/>
+
+    <!-- the apps that open any work item: a user who holds one is told of an item's changes and of the items it is linked to
+        as they see them there (mantle.record.RecordLinkScreen) -->
+    <mantle.record.RecordLinkScreen recordEntityName="mantle.work.effort.WorkEffort"
+            screenLocation="component://mr-boss/screen/Projects.xml" sequenceNum="10" ownerText="IronStone Projects"/>
+    <mantle.record.RecordLinkScreen recordEntityName="mantle.work.effort.WorkEffort"
+            screenLocation="component://mr-boss/screen/Commons.xml" sequenceNum="20" ownerText="IronStone Commons"/>
 </entity-facade-xml>
