@@ -15,6 +15,7 @@ function run(op, parameters) {
     }
     const lib = ec.resource.script("component://mr-boss/service/ironstone/products/ProductsLib.js"),
         {find, one, rows: list, map, ms} = lib
+    const {changedText, changedValue} = ec.resource.script("component://mr-mantle/service/mantle/record/CustomFieldFind.js")
     function withDates(row) {
         const data = map(row)
         for (const key of [
@@ -167,6 +168,13 @@ function run(op, parameters) {
         result.historyRows = Array.from(changes.list())
             .sort((a, b) => ms(b.changedDate) - ms(a.changedDate))
             .map(withDates)
+            .map(row =>
+                Object.assign(row, {
+                    changedFieldName: changedText(P + "Product", row.changedFieldName),
+                    oldValueText: changedValue(P + "Product", row.changedFieldName, row.oldValueText),
+                    newValueText: changedValue(P + "Product", row.changedFieldName, row.newValueText)
+                })
+            )
         result.contentRows = list(P + "ProductContent", {productId: p.productId}).map(withDates)
         // Price/cost rows are deliberately not queried by this P2 projection.
         result.effectiveStatusId =
@@ -502,14 +510,15 @@ function run(op, parameters) {
                     }
                 }
         }
-        let productRows = Array.from(
-            ec.entity
-                .find(P + "Product")
-                .condition(cf.makeCondition(conditions, "and"))
-                .disableAuthz()
-                .orderBy("productName,productId")
-                .list()
-        )
+        const custom = ec.resource
+            .script("component://mr-mantle/service/mantle/record/CustomFieldFind.js")
+            .of(P + "Product", p.customFind)
+        const productFind = ec.entity
+            .find(P + "Product")
+            .condition(cf.makeCondition(conditions, "and"))
+            .disableAuthz()
+            .orderBy([...(custom?.orderBy || []), "productName", "productId"])
+        let productRows = Array.from((custom ? custom.narrow(productFind) : productFind).list())
         const categoryIds = (Array.isArray(p.categoryIds) ? p.categoryIds : [p.categoryIds || ""])
             .flatMap(value => String(value).split(","))
             .map(value => value.trim())
@@ -614,8 +623,7 @@ function run(op, parameters) {
         const pageIndex = exportAll ? 0 : Math.max(0, Number(p.pageIndex || 0)),
             pageSize = exportAll ? maxRows : Math.max(1, Math.min(maxRows, Number(p.pageSize || 25)))
         if (p.orderByField === "-lastUpdatedStamp") productRows.sort((a, b) => ms(b.lastUpdatedStamp) - ms(a.lastUpdatedStamp))
-        return {
-            productList: productRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map(row => ({
+        const productList = productRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map(row => ({
                 productId: row.productId,
                 pseudoId: row.pseudoId,
                 productName: row.productName,
@@ -631,7 +639,10 @@ function run(op, parameters) {
                 lastUpdatedStampText: row.lastUpdatedStamp
                     ? ec.l10n.format(new Date(ms(row.lastUpdatedStamp)), "yyyy-MM-dd HH:mm")
                     : null
-            })),
+            }))
+        custom?.onto(productList)
+        return {
+            productList,
             productListCount: productRows.length,
             pageIndex,
             pageSize,
@@ -724,19 +735,23 @@ function run(op, parameters) {
             // the types a generated variant may have: any but virtual
             variantTypes: () => lib.enumOptions("ProductType").filter(row => row.value !== "PtVirtual"),
             idTypes: () => lib.enumOptions("ProductIdentificationType"),
-            parties: () =>
-                (admin
-                    ? list("mantle.party.Party")
-                    : lib
-                          .rowsIn("mantle.party.Party", "ownerPartyId", a.ownerPartyIds)
-                          .concat(lib.rowsIn("mantle.party.Party", "partyId", a.organizationPartyIds))
+            parties: () => {
+                const seen = new Set()
+                return (
+                    admin
+                        ? list("mantle.party.Party")
+                        : lib
+                              .rowsIn("mantle.party.Party", "ownerPartyId", a.ownerPartyIds)
+                              .concat(lib.rowsIn("mantle.party.Party", "partyId", a.organizationPartyIds))
                 )
                     .filter(
-                        (row, index, all) =>
-                            (!row.privateOwnerUserId || row.privateOwnerUserId === ec.user.userId) &&
-                            all.findIndex(other => other.partyId === row.partyId) === index
+                        row =>
+                            !seen.has(row.partyId) &&
+                            seen.add(row.partyId) &&
+                            (!row.privateOwnerUserId || row.privateOwnerUserId === ec.user.userId)
                     )
-                    .map(option("partyId", "pseudoId")),
+                    .map(option("partyId", "pseudoId"))
+            },
             featureTypes: () => lib.enumOptions("ProductFeatureType"),
             assetTypes: () => lib.enumOptions("AssetType"),
             maintenanceTypes: () => lib.enumOptions("MaintenanceType"),

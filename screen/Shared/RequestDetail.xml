@@ -88,6 +88,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="requests" method="get"><default-response url="../List"/></transition>
     <!-- Warehouse (impl-warehouse P15): a stock request's items, approval and allocation (WarehouseTransferParts.xml) -->
+    <!-- the custom fields of the record (template/RecordFields.xml) -->
+    <transition-include name="storeRecordFields" location="component://mr-boss/template/RecordFields.xml"/>
+    <transition-include name="recordFieldOptions" location="component://mr-boss/template/RecordFields.xml"/>
     <transition-include name="transferChoices" location="component://mr-boss/template/WarehouseTransferParts.xml"/>
     <transition-include name="addStockRequestItem" location="component://mr-boss/template/WarehouseTransferParts.xml"/>
     <transition-include name="setStockRequestStatus" location="component://mr-boss/template/WarehouseTransferParts.xml"/>
@@ -726,7 +729,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </container-dialog>
                             <container-dialog id="RequestEditDialog" button-text="Edit" icon="sym_o_edit" width="640" title="Edit the draft" condition="canEdit">
                                 <!-- hemp: mr-boss:outline/RequestRecord#ejyoo -->
-                                <form-single name="RequestEdit" transition="updateRequest" map="requestEdit" focus-field="requestName">
+                                <form-single name="RequestEdit" transition="updateRequest" map="requestEdit" co-edit="mantle.request.Request" focus-field="requestName">
                                     <field name="requestId"><default-field><hidden/></default-field></field>
                                     <field name="tab" from="tab"><default-field><hidden/></default-field></field>
                                     <field name="requestName"><default-field title="Request"><text-line size="40"/></default-field></field>

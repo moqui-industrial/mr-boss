@@ -26,12 +26,21 @@ feature("the bulk actions take each selected task on its own: complete, reassign
         const reassigned = post("Tasks/List/bulkAction", { bulk: "reassign", selectedTaskIds: ids[2], assignToPartyId: "ORG_ZIZI_JD", keep: keep() })
         const outOfProject = post("Tasks/List/bulkAction", { bulk: "moveToProject", selectedTaskIds: ids[1], projectId: "", keep: keep() })
         const tasks = ids.map((id) => one("mantle.work.effort.WorkEffort", { workEffortId: id }))
-        return { due, priority, moved, completed, reassigned, outOfProject, tasks, watched: one("mantle.work.effort.WorkEffort", { workEffortId: "BOSS_DEMO_TASK_WATCH" }),
+        // a project of another organization is not offered for a task of the first one's, and refuses it in words
+        const elsewhere = sys(() => call("create#mantle.work.effort.WorkEffort", { workEffortId: "BOSS_TEST_ELSEWHERE", workEffortTypeEnumId: "WetProject",
+            workEffortName: "BOSS_TEST Elsewhere", statusId: "WeInPlanning", organizationPartyId: "ORG_ZIZI_RETAIL" }).workEffortId)
+        const theirs = quickAdd("BOSS_TEST Bulk of ACME").id
+        post("Tasks/List/bulkAction", { bulk: "moveToProject", selectedTaskIds: theirs, projectId: "ACME", keep: keep() })
+        const options = ["ACME", elsewhere].map((key) => ({ key, text: key }))
+        const { forItems } = ec.resource.script("component://mr-boss/service/ironstone/projects/ProjectAccess.js")
+        const away = [[theirs], [theirs, ids[2]]].map((of) => forItems(options, of).map(({ key }) => key))
+            .concat(sys(() => call("ironstone.commons.TaskServices.bulk#Tasks", { action: "moveToProject", workEffortIds: theirs, rootWorkEffortId: elsewhere }).failures[0].reason))
+        return { due, priority, moved, completed, reassigned, outOfProject, tasks, away, watched: one("mantle.work.effort.WorkEffort", { workEffortId: "BOSS_DEMO_TASK_WATCH" }),
             thirdAssignees: current("mantle.work.effort.WorkEffortParty", { workEffortId: ids[2], roleTypeId: "Assignee" }).map((row) => row.partyId),
             done: idsOf(rows("done")) }
     },
     allowMessageErrors: true,
-    then({ due, priority, moved, completed, reassigned, outOfProject, tasks, watched, thirdAssignees, done }) {
+    then({ due, priority, moved, completed, reassigned, outOfProject, tasks, away, watched, thirdAssignees, done }) {
         due.errors == ""
         priority.errors == ""
         moved.errors == ""
@@ -44,6 +53,8 @@ feature("the bulk actions take each selected task on its own: complete, reassign
         tasks.every((task) => task.priority == 8)
         tasks[0].rootWorkEffortId == "BOSS_DEMO_PROJECT"
         tasks[1].rootWorkEffortId == null
+        away.slice(0, 2) == [["ACME"], ["ACME", "BOSS_TEST_ELSEWHERE"]]
+        /^Project BOSS_TEST_ELSEWHERE is of another organization; \d+ moves only to a project of its own$/.test(away[2])
         tasks[0].statusId == "WeComplete"
         tasks[1].statusId == "WeComplete"
         tasks[2].statusId == "WeInPlanning"
@@ -103,8 +114,8 @@ feature("a task goes into or out of a project only for a member of it: a General
             added: post("Tasks/List/quickAdd", { workEffortName: "BOSS_TEST Into a general project", list: "all", rootWorkEffortId: "BOSS_TEST_GEN_PRJ" }),
             out: sys(() => call("ironstone.commons.TaskServices.bulk#Tasks", { action: "moveToProject", workEffortIds: "BOSS_TEST_GEN_TASK", rootWorkEffortId: null })),
             // Projects' bulk move checks the item's own project too, and a sub-task goes into the parent's project only for a member
-            projectsOut: sys(() => call("ironstone.projects.WorkItemServices.bulk#WorkItems", { action: "moveToProject", workEffortIds: "BOSS_TEST_GEN_TASK",
-                value: "BOSS_DEMO_PROJECT" })),
+            projectsOut: sys(() => call("ironstone.projects.WorkItemServices.bulk#WorkItems", { action: "move", workEffortIds: "BOSS_TEST_GEN_TASK",
+                rootWorkEffortId: "BOSS_DEMO_PROJECT" })),
             subTask: refusal(() => sys(() => call("ironstone.commons.TaskServices.add#SubTask", { workEffortId: "BOSS_TEST_GEN_TASK", workEffortName: "BOSS_TEST Sub-task" }))),
             treeSubTask: refusal(() => sys(() => call("ironstone.commons.TaskServices.add#SubTask", { workEffortId: "BOSS_TEST_TREE_CHILD", workEffortName: "BOSS_TEST Tree sub-task" }))),
             projects: sys(() => call("ironstone.commons.TaskServices.get#ProjectOptions", {})),

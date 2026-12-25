@@ -51,6 +51,7 @@ const gatewayOutcomeText = {
     declined: ec.l10n.localize("Declined"),
     failed: ec.l10n.localize("Failed"),
     pending: ec.l10n.localize("Pending at the gateway"),
+    unknown: ec.l10n.localize("No answer yet"),
     none: ec.l10n.localize("No gateway response")
 }
 const gatewayOutcomeColors = {accepted: "positive", declined: "negative", failed: "negative"}
@@ -60,6 +61,15 @@ const gatewayActionTexts = {
     release: "Release",
     refund: "Refund",
     lookup: "Check with the gateway"
+}
+// the operations of what was sent and has no recorded answer
+const sentTexts = {
+    PgoAuthorize: "Authorize",
+    PgoAuthAndCapture: "Authorize",
+    PgoCapture: "Capture",
+    PgoRelease: "Release",
+    PgoRefund: "Refund",
+    PgoStoreCim: "New card"
 }
 const gatewayReasonMessages = {
     PERMISSION_DENIED: ec.l10n.localize("Gateway actions require treasury access."),
@@ -72,6 +82,14 @@ const gatewayReasonMessages = {
     ),
     GATEWAY_ACTION_UNAVAILABLE: ec.l10n.localize("No gateway action is available for this payment in its status.")
 }
+// What the gateway did or did not do, by the operation recorded by hand.
+const outcomeTexts = {
+    PgoAuthorize: {done: ec.l10n.localize("Approved it"), notDone: ec.l10n.localize("Did not approve it")},
+    PgoAuthAndCapture: {done: ec.l10n.localize("Captured it"), notDone: ec.l10n.localize("Did not capture it")},
+    PgoCapture: {done: ec.l10n.localize("Captured it"), notDone: ec.l10n.localize("Did not capture it")},
+    PgoRelease: {done: ec.l10n.localize("Released it"), notDone: ec.l10n.localize("Did not release it")},
+    PgoRefund: {done: ec.l10n.localize("Refunded it"), notDone: ec.l10n.localize("Did not refund it")}
+}
 // The state actions of a payment, in the order of its flow; cancel and void end it.
 const stateTitles = {
     validate: ec.l10n.localize("Validate payment"),
@@ -81,6 +99,9 @@ const stateTitles = {
     void: ec.l10n.localize("Void payment")
 }
 const endActions = ["cancel", "void"]
+const recordsTaken = ec.l10n.localize(
+    "Nothing is sent: this records the amount the gateway has taken already, and delivers and posts the payment."
+)
 // The gateway actions: what each asks of the gateway and what an accepted answer does.
 const gatewayActions = {
     authorize: {
@@ -158,7 +179,16 @@ function gatewayTransactionsContext(parameters) {
         }
     }
     const nativeRows = result.complete === true ? array(result.rows) : [],
-        providerIds = [...new Set(nativeRows.map(row => row.paymentGatewayConfigId).filter(Boolean))]
+        sends =
+            result.complete === true
+                ? array(
+                      policy.call(native + "find#OpenPaymentGatewaySends", {
+                          organizationPartyId: scope.organizationPartyId,
+                          paymentId: parameters.paymentId || null
+                      }).rows
+                  )
+                : [],
+        providerIds = [...new Set([...nativeRows, ...sends].map(row => row.paymentGatewayConfigId).filter(Boolean))]
     let providerNames = {},
         providerLabelsUnavailable = false
     if (providerIds.length) {
@@ -183,9 +213,24 @@ function gatewayTransactionsContext(parameters) {
             refundParameters: row.refundPaymentId ? paymentParameters(scope.organizationPartyId, row.refundPaymentId) : null
         })
     )
+    const otherOf = row => (row.toPartyId === scope.organizationPartyId ? row.fromPartyId : row.toPartyId)
+    const names = policy.lib.partyNames(sends.map(otherOf).filter(Boolean))
     return Object.assign({}, filters, lib.paging(result), {
         organizationPartyId: scope.organizationPartyId,
         records,
+        openSends: sends.map(row => ({
+            paymentText:
+                row.paymentId || (row.paymentOperationEnumId === "PgoStoreCim" ? "" : ec.l10n.localize("Not saved here")),
+            paymentParameters: row.paymentId ? paymentParameters(scope.organizationPartyId, row.paymentId) : null,
+            partyName: names[otherOf(row)] || "",
+            actionText: ec.l10n.localize(sentTexts[row.paymentOperationEnumId] || "Check with the gateway"),
+            amountText: row.amount == null ? "" : money(row.amount, row.amountUomId),
+            sentText: ec.l10n.format(row.sentDate, "yyyy-MM-dd HH:mm"),
+            providerName: providerNames[row.paymentGatewayConfigId] || row.paymentGatewayConfigId || "",
+            outcomeText: gatewayOutcomeText[row.outcome] || row.outcome,
+            outcomeColor: gatewayOutcomeColors[row.outcome] || "warning",
+            referenceNum: row.referenceNum || ""
+        })),
         gatewayTransactions: {
             ready: !!scope.organizationPartyId,
             available: result.complete === true,
@@ -354,6 +399,9 @@ function detailContext(parameters) {
     const sourceVersion = result.sourceVersion || null
     const gatewayList = array(result.gatewayActions?.actionList)
     const openOperation = result.gatewayActions?.openOperation || null
+    const approvedLater = array(result.gatewayActions?.approvedLater)
+    const voidedThere = result.gatewayActions?.voidedThere || null
+    const takenThere = result.gatewayActions?.takenThere || null
     const gatewayPrimary = ["authorize", "capture"].find(action => gatewayList.includes(action)) || null
     const statePrimary = gatewayPrimary
         ? null
@@ -365,7 +413,11 @@ function detailContext(parameters) {
         .map(action => stateAction(action, action === statePrimary ? "primary" : "more", sourceVersion))
     const gatewayRows = ["authorize", "capture", "release"]
         .filter(action => gatewayList.includes(action))
-        .map(action => gatewayAction(action, action === gatewayPrimary ? "primary" : "more", payment, payment.amount))
+        .map(action => {
+            const row = gatewayAction(action, action === gatewayPrimary ? "primary" : "more", payment, payment.amount)
+            // of one the gateway took another amount of, a capture records that amount
+            return action === "capture" && takenThere ? {...row, amount: takenThere.amount, effectText: recordsTaken} : row
+        })
         .concat(cap.canGatewayRefund === true ? [gatewayAction("refund", "refunds", payment, refundable ?? "")] : [])
     const methodToken = id => tokenOf(id, array(result.maskedMethodRows).find(row => row.paymentMethodId === id)?.version)
     const organizationMethodId = payment.legPaymentMethodId || payment.organizationPaymentMethodId
@@ -465,15 +517,47 @@ function detailContext(parameters) {
             : null,
         // the operation as it is recorded by hand, where asking the gateway does not tell
         canRecordGatewayOutcome: cap.canRecordGatewayOutcome === true,
+        outcomeTexts: outcomeTexts[openOperation?.paymentOperationEnumId] || outcomeTexts.PgoAuthorize,
         outcomeValue: {
             organizationPartyId,
             paymentId,
             sentDate: openOperation ? String(Number(openOperation.sentDate)) : "",
             referenceNum: openOperation?.referenceNum || ""
         },
-        gatewayReasonRows: result.gatewayActions?.reasonCode
-            ? [{message: gatewayReasonMessages[result.gatewayActions.reasonCode] || ec.l10n.localize("Gateway actions are unavailable.")}]
-            : [],
+        gatewayReasonRows: [
+            result.gatewayActions?.reasonCode &&
+                (gatewayReasonMessages[result.gatewayActions.reasonCode] || ec.l10n.localize("Gateway actions are unavailable.")),
+            voidedThere &&
+                ec.l10n.localize("The gateway voided this payment and no refund here says so; record a refund with its reference") +
+                    ": " +
+                    [money(voidedThere.amount, voidedThere.amountUomId || currency), voidedThere.referenceNum]
+                        .filter(Boolean)
+                        .join(" · "),
+            takenThere &&
+                (takenThere.amount == null
+                    ? ec.l10n.localize(
+                          "The gateway took money and did not say how much; it is not recorded here, and Accounting settles it"
+                      )
+                    : ec.l10n.localize(
+                          "The gateway took another amount than it was asked for; it is not recorded here, and Accounting settles it"
+                      ) +
+                      ": " +
+                      [money(takenThere.amount, takenThere.amountUomId || currency), takenThere.referenceNum]
+                          .filter(Boolean)
+                          .join(" · ")),
+            ...approvedLater.map(
+                row =>
+                    (row.refund
+                        ? ec.l10n.localize("The gateway gave back more than is left of this payment; correct its refunds")
+                        : ec.l10n.localize(
+                              "The gateway approved this payment after it was recorded as not done; release it at the gateway"
+                          )) +
+                    ": " +
+                    [money(row.amount, row.amountUomId || currency), row.referenceNum].filter(Boolean).join(" · ")
+            )
+        ]
+            .filter(Boolean)
+            .map(message => ({message})),
         gatewayRows: rows(result.gatewayRows).map(row => {
             const outcome =
                 row.resultSuccess === "Y"
@@ -485,6 +569,8 @@ function detailContext(parameters) {
                         : "pending"
             return Object.assign(row, {
                 currencyUomId: row.amountUomId || currency,
+                // who recorded it, and why
+                reasonCode: row.reasonCode === "RECORDED_BY_HAND" ? row.reasonMessage : row.reasonCode,
                 outcomeText: outcome === "pending" ? row.transactionStatus || "Pending" : gatewayOutcomeText[outcome],
                 outcomeColor: gatewayOutcomeColors[outcome] || "warning"
             })
@@ -641,9 +727,11 @@ function reviewPresentation(retained, kind = "state", organizationPartyId = null
                     : gateway
                       ? action === "refund"
                           ? ec.l10n.localize("An accepted refund delivers and posts a refund payment applied to this payment.")
-                          : action === "capture"
-                            ? ec.l10n.localize("An accepted capture delivers and posts this payment.")
-                            : ec.l10n.localize("No posting: the payment's status changes only.")
+                          : retained.recordsTaken
+                            ? recordsTaken
+                            : action === "capture"
+                              ? ec.l10n.localize("An accepted capture delivers and posts this payment.")
+                              : ec.l10n.localize("No posting: the payment's status changes only.")
                       : retained.postingSummary?.effect
             ]
         ]),

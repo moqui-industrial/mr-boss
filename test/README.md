@@ -6,7 +6,7 @@ a browser), with no Node. They are in two suites, described in mr-moqui's
 
 | Suite | Where | What it holds | When it runs |
 |---|---|---|---|
-| Regression | `test/`, `test/client/` | Rules and fixed bugs, and one golden-path client walk for each app, within the budget in `test/budget` | The specs you touch while working; all of it before a commit |
+| Regression | `test/`, `test/client/` | Rules and fixed bugs, and one golden-path client walk for each app, within the budget in `test/budget` | The specs you touch while working and before a commit; all of it once at the end of a batch or work session |
 | Acceptance | `test/acceptance/`, `test/acceptance/client/` | Scenario walks, access and isolation walks, phone walks, and one screen sweep for each app in each mode | On a schedule, before a release, or when asked; and a test you added or changed |
 
 The security proofs run with the regression suite: `test/proofs/` holds client specs filed by OWASP ASVS requirement, one
@@ -31,8 +31,8 @@ regression suite; a screen sweep belongs only in `test/acceptance/`
 
 In each of the four directories the specs are in a subdirectory named for the `screen/` directory of the app they
 cover. Specs that cover the whole suite stay at the top: `AppOrganizationFilters` and the public pages (`PublicShare`,
-`PublishedCalendar`, `Unsubscribe`) in `test/`, `Shared/` for the conversation, files and map of a record (`RecordMap`)
-and the screens' help (`ScreenDocuments`), and `AppStructure`, `ServerStatic` and `TuiRender` in `test/acceptance/`. `client/suite.js`,
+`PublishedCalendar`, `Unsubscribe`) in `test/`, `Shared/` for the conversation, files and map of a record (`RecordMap`),
+the order page's dialogs (`OrderDialogs`) and the screens' help (`ScreenDocuments`), and `AppStructure`, `ServerStatic` and `TuiRender` in `test/acceptance/`. `client/suite.js`,
 `acceptance/client/suite.js` and `proofs/suite.js` list the client specs in order and declare the server and fixtures
 each suite starts with `--serve`; the proofs' fixtures are `ProofFixtures`, which sets again on every run the password and
 factors the proofs change.
@@ -42,7 +42,7 @@ factors the proofs change.
 | Accounting | `Accounting/` | `AccountingReceivablesWalk` | `AccountingServerStatic`, `AccountingAccessWalk`; the area walks in `acceptance/client/Accounting/` |
 | Admin | `Admin/` | `AdminUsersWalk` | `AdminTui`, `AdminServerStatic`, the access review walk `AdminReviewWalk`, scenario walks in `acceptance/Admin/` |
 | Commerce | `Commerce/` | `CommerceThemesWalk` | `CommerceTui`, `CommerceServerStatic`, `CommerceIsolationWalk`; `ThemeEditorWalk` in `acceptance/client/Commerce/` |
-| Commons, Comms | `Commons/`, `Comms/` | `NotesResponses` (a client regression) | `acceptance/Commons/` |
+| Commons, Comms | `Commons/`, `Comms/` | Client regressions: `NotesResponses`, `KnowledgeLive` | `acceptance/Commons/`; `EntityWatchWalk`, two people at one record, form and page, in `acceptance/client/Commons/` |
 | Customer Service | `CustomerService/` | `CustomerServiceCasesWalk` | `CustomerServiceServerStatic`, `CustomerServiceAccessWalk`, scenario walks in `acceptance/CustomerService/` |
 | Insights | `Insights/` | `InsightsDashboardsWalk` | `InsightsTui`, `InsightsServerStatic`, the review walk `InsightsReviewWalk`; `InsightsDashboardsUsable` in `acceptance/client/Insights/` |
 | Maintenance | `Maintenance/` | `MaintenanceWorkOrdersWalk` | `MaintenanceTui`, `MaintenanceServerStatic`, `MaintenanceAccessWalk`, scenario walks in `acceptance/Maintenance/`; the phone walk `MaintenancePhoneWalk` in `acceptance/client/Maintenance/` |

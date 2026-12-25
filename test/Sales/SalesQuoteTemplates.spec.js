@@ -43,6 +43,59 @@ feature("QuoteTemplateDetail shows a published template to its manager with its 
     }
 })
 
+// Retail has no books of its own: its currency is its parent's, an organization the manager has no part in
+feature("a template started with no currency chosen is in the organization's own, which its books' parent sets", {
+    when() {
+        const orderName = "SQTSPEC in the organization's currency"
+        const made = asUser(users.manager, () =>
+            page("Quotes/QuoteTemplates/createQuoteTemplate", {organizationPartyId: ids.organizationId, orderName})
+        )
+        const find = (entity, values) => Array.from(ec.entity.find(entity).condition(values).disableAuthz().list())
+        return {
+            errors: made.errors,
+            ownBooks: find("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: ids.organizationId}).length,
+            currencies: find("mantle.order.OrderHeader", {orderName}).map(order => order.currencyUomId)
+        }
+    },
+    then(r) {
+        r.ownBooks == 0
+        r.errors == []
+        r.currencies == ["USD"]
+    }
+})
+
+// The copy's lines are totalled with the rep's own reads, limited to the orders assigned to them or their team.
+feature("a rep makes a quote from the published template with its lines, which is theirs", {
+    when() {
+        const made = asUser(users.rep, () =>
+            page("Quotes/QuoteTemplateDetail/createQuote", {
+                customerPartyId: ids.accounts.wingtip,
+                templateOrderId: templates.refit,
+                orderName: "SQTSPEC from the template"
+            })
+        )
+        const find = (entity, values) => Array.from(ec.entity.find(entity).condition(values).disableAuthz().list())
+        const quoteId = find("mantle.order.OrderHeader", {parentOrderId: templates.refit})[0]?.orderId || "NONE"
+        const products = orderId =>
+            find("mantle.order.OrderItem", {orderId, itemTypeEnumId: "ItemProduct"})
+                .map(line => line.productId)
+                .sort()
+        return {
+            errors: made.errors,
+            products: products(quoteId),
+            templateProducts: products(templates.refit),
+            owners: find("mantle.order.OrderPartParty", {orderId: quoteId, roleTypeId: "SalesRepresentative"}).length,
+            total: find("mantle.order.OrderPart", {orderId: quoteId})[0]?.partTotal.toNumber()
+        }
+    },
+    then(r) {
+        r.errors == []
+        r.products.length > 0 && r.products == r.templateProducts
+        r.owners == 1
+        r.total > 0
+    }
+})
+
 // P12 review: a template is never another app's order. Customer Service's order lookup (its palette and OrderDetail read the same
 // record kind) finds neither the demo template's id nor its name for an agent of Retail.
 feature("Customer Service's order lookup never finds a quote template", {

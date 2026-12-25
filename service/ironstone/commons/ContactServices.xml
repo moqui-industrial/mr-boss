@@ -922,7 +922,7 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
     </service>
 
-    <service verb="check" noun="StaffRelationship" allow-remote="false">
+    <service verb="check" noun="StaffRelationship" authz-action="view" allow-remote="false">
         <description>Whether a relationship is a staff relationship (SEC-BOS-89): an agent, employee, member or representative
             (PrtAgent, PrtEmployee, PrtMember, PrtRepresentative) of a party that is an internal organization (OrgInternal) or a unit
             whose PrtOrgRollup root is one (a department, a team), either way round, or a PrtOrgRollup that touches such a party
@@ -1278,11 +1278,13 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="right" type="Map"/>
             <parameter name="fieldList" type="List"/>
             <parameter name="canMerge" type="Boolean"/>
+            <parameter name="recentAuth" type="Boolean"><description>Whether a merge asks for a recent sign-in (check#PartyMerge)</description></parameter>
             <parameter name="keepOptions" type="List"/>
             <parameter name="reason"/>
         </out-parameters>
         <actions><script><![CDATA[
             canMerge = false
+            recentAuth = false
             fieldList = []
             keepOptions = []
             const L = (text) => ec.l10n.localize(text)
@@ -1333,6 +1335,7 @@ along with this software (see the LICENSE.md file). If not, see
             if (canKeep(left, right)) keepOptions.push({key: left.partyId, text: ec.resource.expand('Keep ${name} (${id})', '', {name: left.name, id: left.pseudoId})})
             if (canKeep(right, left)) keepOptions.push({key: right.partyId, text: ec.resource.expand('Keep ${name} (${id})', '', {name: right.name, id: right.pseudoId})})
             canMerge = keepOptions.length > 0
+            recentAuth = canMerge && Object.values(guards).some((found) => found.recentAuth)
             const refused = [guarded(left, right), guarded(right, left)].find((found) => found.reasonCode && found.reasonCode !== 'PERMISSION_DENIED')
             if (!canMerge && refused) reason = refused.message
             else if (!canMerge) reason = !left.access.canEdit || !right.access.canEdit ? L('You may not change both contacts')
