@@ -136,7 +136,8 @@ along with this software (see the LICENSE.md file). If not, see
     <service verb="find" noun="Repositories">
         <description>The Repositories list (design-projects.md §7 Repositories): the repositories the user may view
             (find#GitRepositories), by chip: mine (linked to a project the user is on, the default), all (not archived),
-            mirrors (remote, not archived) and archived; text in the id or description; paged by 25. Each row with its
+            mirrors (remote, not archived) and archived; text in the id or description; paged by 25. A repository a mirror set
+            made (the System screens' Mirror Sets) is in mirrors only, unless a project has it. Each row with its
             projects, storage, default branch, last change, open merge requests and clone URLs. counts by chip.</description>
         <in-parameters>
             <parameter name="list" default-value="mine"/>
@@ -157,7 +158,7 @@ along with this software (see the LICENSE.md file). If not, see
             if (!['mine', 'all', 'mirrors', 'archived'].includes(list)) list = 'mine'
             const L = (text) => ec.l10n.localize(text)
             const found = Array.from(ec.service.sync().name('org.moqui.git.GitServices.find#GitRepositories').parameters({text: text || null,
-                includeArchived: true, pageNoLimit: true}).call()?.repositoryList || [])
+                includeArchived: true, includeMirrorSets: true, pageNoLimit: true}).call()?.repositoryList || [])
             if (ec.message.hasError()) return
             const vis = ec.service.sync().name('mantle.work.ProjectServices.get#VisibleProjectInfo').call() || {}
             const mine = new Set(Array.from(vis.memberProjectIds || []))
@@ -175,7 +176,7 @@ along with this software (see the LICENSE.md file). If not, see
                     projectList: projects.filter((id) => vis.allProjects || visible.has(id)).map((id) => ({workEffortId: id, workEffortName: projectNames[id] || id}))})
             })
             const inList = (row, key) => key === 'archived' ? row.archived : row.archived ? false : key === 'mine' ? row.isMine
-                : key === 'mirrors' ? row.repositoryKind === 'remote' : true
+                : key === 'mirrors' ? row.repositoryKind === 'remote' : !row.mirrorSetId || row.projectList.length > 0
             for (const key of Object.keys(counts)) counts[key] = rows.filter((row) => inList(row, key)).length
             const chosen = rows.filter((row) => inList(row, list))
             rowCount = chosen.length
@@ -186,7 +187,10 @@ along with this software (see the LICENSE.md file). If not, see
                 try { urls = ec.service.sync().name('org.moqui.git.GitServices.get#GitCloneUrls').parameters({repositoryId: row.repositoryId}).call() || {} }
                 catch (err) { ec.logger.warn(`Repositories: no clone URLs of ${row.repositoryId}: ${err}`) }
                 finally { ec.message.clearErrors(); ec.message.popErrors() }
-                rowList.push(Object.assign(row, {kindLabel: row.repositoryKind === 'db' ? L('Database') : row.repositoryKind === 'remote' ? L('Mirror') : L('Disk'),
+                // a mirror set's repository has a number for an id: where it is mirrored from says which it is
+                const source = row.mirrorSetId ? (row.repositoryPath || '').replace(/^mirror\//, '') : ''
+                rowList.push(Object.assign(row, {description: [source, row.description].filter((part) => part).join(' · '),
+                    kindLabel: row.repositoryKind === 'db' ? L('Database') : row.repositoryKind === 'remote' ? L('Mirror') : L('Disk'),
                     branch: row.branch || 'main', projectsText: row.projectList.map((project) => project.workEffortName).join(', '),
                     lastText: row.lastUpdateDate ? ec.l10n.format(row.lastUpdateDate, 'MMM d, yyyy') : '',
                     openMergeRequestCount: row.openMergeRequestCount || 0, httpsUrl: urls.httpsUrl || '', sshUrl: isClient ? '' : (urls.sshUrl || '')}))
@@ -242,7 +246,8 @@ along with this software (see the LICENSE.md file). If not, see
         <description>Repositories' and ProjectCode's NewRepository: a repository of a project (mantle.work.GitServices.create#ProjectRepository,
             with the organization's repository defaults), for those who manage the project; without a project, for
             administrators only (a GitRepository row and init#GitRepository). importUrl, for a database repository, copies a
-            branch with its history from a URL (import#GitRepository).</description>
+            branch with its history from a URL once the repository is committed (import#NewRepository): one that fails is a
+            warning, and the repository stays, empty.</description>
         <in-parameters>
             <parameter name="workEffortId"/>
             <parameter name="repositoryId"/>
@@ -280,10 +285,39 @@ along with this software (see the LICENSE.md file). If not, see
             if (importUrl) {
                 const kind = ec.entity.find('moqui.resource.GitRepository').condition('repositoryId', repositoryId).one()?.repositoryKind
                 if (kind !== 'db') { ec.message.addError(ec.l10n.localize('Only a repository in the database imports from a URL')); return }
-                ec.service.sync().name('org.moqui.git.GitServices.import#GitRepository').parameters({repositoryId, source: String(importUrl).trim()}).disableAuthz().call()
-                if (ec.message.hasError()) return
+                // once it is committed: the fetch and its malware scan may outlast this transaction
+                ec.service.special().name('ironstone.projects.CodeServices.import#NewRepository')
+                        .parameters({repositoryId, importUrl: String(importUrl).trim()}).runOnCommit()
             }
             message = ec.resource.expand('Repository ${repositoryId} made', '', {repositoryId})
+        ]]></script></actions>
+    </service>
+    <service verb="import" noun="NewRepository" allow-remote="false" transaction="ignore">
+        <description>The import of a repository just made (create#Repository), which runs once that is committed: the fetch and
+            the malware scan take as long as they take, and import#GitRepository writes in a transaction of its own. One that
+            fails is a warning for the person who made the repository, which stays, empty.</description>
+        <in-parameters>
+            <parameter name="repositoryId" required="true"/>
+            <parameter name="importUrl" required="true"/>
+        </in-parameters>
+        <actions><script><![CDATA[
+            ec.message.pushErrors()
+            let failure = null
+            try {
+                // authorization disabled takes an https URL of a public address alone (create#Repository checked who asks)
+                ec.service.sync().name('org.moqui.git.GitServices.import#GitRepository').parameters({repositoryId, source: importUrl}).disableAuthz().call()
+                if (ec.message.hasError()) failure = ec.message.errorsString
+            } catch (e) {
+                failure = String(e.message || e)
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+            if (failure) {
+                // the address may hold a password: the import's own reason leaves that out
+                ec.logger.warn(`The import into new git repository ${repositoryId} failed: ${failure}`)
+                ec.message.addMessage(ec.resource.expand('The import failed, so the repository is empty: ${failure}', '', {failure}), 'warning')
+            }
         ]]></script></actions>
     </service>
     <service verb="link" noun="Repository">
@@ -698,7 +732,8 @@ along with this software (see the LICENSE.md file). If not, see
                 for (const rule of Array.from(rules.ruleList || [])) ruleList.push({branchRuleId: rule.branchRuleId, refPattern: rule.refPattern,
                     allowForcePush: yes(rule.allowForcePush) ? 'Y' : 'N', allowDelete: yes(rule.allowDelete) ? 'Y' : 'N',
                     requireMergeRequest: yes(rule.requireMergeRequest) ? 'Y' : 'N', requiredApprovals: rule.requiredApprovals ?? 0,
-                    dismissStaleApprovals: yes(rule.dismissStaleApprovals) ? 'Y' : 'N', requiredStatusContexts: rule.requiredStatusContexts || '',
+                    dismissStaleApprovals: yes(rule.dismissStaleApprovals) ? 'Y' : 'N',
+                    excludePusherApprovals: yes(rule.excludePusherApprovals) ? 'Y' : 'N', requiredStatusContexts: rule.requiredStatusContexts || '',
                     allowedMergeMethods: Array.isArray(rule.allowedMergeMethods) ? rule.allowedMergeMethods.join(',') : (rule.allowedMergeMethods || ''),
                     pushUserGroupId: rule.pushUserGroupId || ''})
             })
@@ -1529,9 +1564,10 @@ along with this software (see the LICENSE.md file). If not, see
             const reviewerList = Array.from(got.reviewerList || []).map((reviewer) => {
                 const state = labels.reviewer[reviewer.statusId] || [reviewer.statusId, 'grey-8', 'sym_o_person']
                 const stale = reviewer.statusId === 'GmrrApproved' && !reviewer.ofCurrentHead
-                // an approval of one who may not push (F132: left from before, or the right since lost) does not count
+                // an approval of one who may not push (F132: left from before, or the right since lost) does not count, nor by
+                // the branch rules that of who pushed commits before another person approves them
                 const notCounted = reviewer.statusId === 'GmrrApproved' && !stale && reviewer.approvalCounts === false
-                return Object.assign({}, reviewer, {stateLabel: state[0] + (stale ? ' (' + L('an earlier push') + ')' : notCounted ? ' (' + L('not counted: may not push') + ')' : ''),
+                return Object.assign({}, reviewer, {stateLabel: state[0] + (stale ? ' (' + L('an earlier push') + ')' : notCounted ? ' (' + (reviewer.pushedUncovered ? L('not counted: pushed commits that no counted approval covers') : L('not counted: may not push')) + ')' : ''),
                     stateColor: stale || notCounted ? 'grey-7' : state[1],
                     stateIcon: state[2], whenText: fmt(reviewer.reviewedDate || reviewer.requestedDate, 'MMM d, h:mm a'), isMe: reviewer.userId === me,
                     atText: reviewer.reviewedCommitId ? String(reviewer.reviewedCommitId).substring(0, 10) : '', canRemove: false})

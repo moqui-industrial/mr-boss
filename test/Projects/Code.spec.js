@@ -425,6 +425,33 @@ feature("a new repository's import is an http(s) URL: another repository or a se
     },
 })
 
+// the import runs once the repository is committed, so its failure takes nothing back (a private address is refused before it is asked)
+feature("a new repository whose import fails stays, empty, with a message that says why", {
+    when() {
+        const repositoryId = "bt-import-fails"
+        ec.message.clearAll()
+        const str = ec.screen.makeTest().rootScreen(webroot).render("apps/Projects/Code/Repositories/createRepository",
+            { workEffortId: "IRON", repositoryId, repositoryKind: "db", importUrl: "https://127.0.0.1:9/some/repo.git" }, "post")
+        const texts = Array.from(ec.message.messageInfos || []).map((info) => info.message).join("\n")
+        ec.message.clearAll()
+        const row = sys(() => ec.entity.find("moqui.resource.GitRepository").condition("repositoryId", repositoryId).one())
+        const page = render("apps/Projects/Code/RepositoryDetail/Files", { repositoryId })
+        if (row) sys(() => {
+            ec.entity.find("mantle.work.effort.WorkEffortGitRepository").condition("repositoryId", repositoryId).deleteAll()
+            call("org.moqui.git.GitServices.delete#GitRepository", { repositoryId })
+        })
+        return { errors: str.errorMessages.join(" | "), redirect: String(str.header("Location") || ""), texts, kind: row?.repositoryKind, page }
+    },
+    then({ errors, redirect, texts, kind, page }) {
+        errors == ""
+        redirect.includes("RepositoryDetail?repositoryId=bt-import-fails")
+        kind == "db"
+        texts.includes("Repository bt-import-fails made")
+        texts.includes("The import failed, so the repository is empty: ") && texts.includes("is an internal address")
+        page.status == 200 && !page.broken
+    },
+})
+
 feature("ProjectCode: IRON's repositories, open merge request, recent commits and tags; the palette's Code group; the raw file", {
     when() {
         const tab = render("apps/Projects/Projects/ProjectDetail/Code", { workEffortId: "IRON" })
@@ -455,9 +482,9 @@ feature("ProjectCode: IRON's repositories, open merge request, recent commits an
     },
 })
 
-// SEC-BOS-90 (Projects' mirror settings, an administrator's): a new URL needs the access token again, else the stored one is
+// Projects' mirror settings, an administrator's: a new server needs the access token again, else the stored one is
 // cleared (the connections' endpoint-change rule), and a URL with a user and password in it is refused
-feature("a mirror's new URL clears its stored token unless given again, and a URL with a password in it is refused (SEC-BOS-90)", {
+feature("a mirror's new server clears its stored token unless given again, and a URL with a password in it is refused", {
     allowMessageErrors: true,
     when() {
         sys(() => call("store#moqui.resource.GitRepository", { repositoryId: "bt-mirror", description: "Spec mirror", branch: "main", repositoryKind: "remote",
@@ -466,6 +493,8 @@ feature("a mirror's new URL clears its stored token unless given again, and a UR
         const withPassword = post("Code/RepositoryDetail/Settings/saveMirror", { repositoryId: "bt-mirror", remoteUrl: "https://bot:pw@git.example.org/docs.git", username: "bot" })
         const same = post("Code/RepositoryDetail/Settings/saveMirror", { repositoryId: "bt-mirror", remoteUrl: "https://git.example.com/team/docs.git", username: "bot",
             fetchIntervalMinutes: "30" })
+        // renamed on its own server
+        post("Code/RepositoryDetail/Settings/saveMirror", { repositoryId: "bt-mirror", remoteUrl: "https://git.example.com/team/handbook.git", username: "bot" })
         const kept = repo().accessToken
         const moved = post("Code/RepositoryDetail/Settings/saveMirror", { repositoryId: "bt-mirror", remoteUrl: "https://git.example.org/docs.git", username: "bot" })
         const after = repo()
@@ -479,6 +508,26 @@ feature("a mirror's new URL clears its stored token unless given again, and a UR
         moved.errors == ""
         after.remoteUrl == "https://git.example.org/docs.git"
         after.accessToken == null
+    },
+})
+
+// a mirror set's repository (org.moqui.git.GitMirrorSetServices) has a number for an id
+feature("a mirror set's repository is under Mirrors and not All, and its row says where it is mirrored from", {
+    when() {
+        const row = { repositoryId: "MIRROR_bt1", description: "docs, handbook", branch: "main", repositoryKind: "remote", mirrorSetId: "btSet",
+            repositoryPath: "mirror/git.example.com/team/docs", remoteUrl: "https://git.example.com/team/docs" }
+        sys(() => call("store#moqui.resource.GitRepository", row))
+        const listed = (list, text) => sys(() => call("ironstone.projects.CodeServices.find#Repositories", { list, text }))
+        const ids = (found) => Array.from(found.rowList).map((found) => found.repositoryId)
+        const mirrors = listed("mirrors", "example.com/team")
+        const result = { mirrors: ids(mirrors), description: mirrors.rowList[0]?.description, all: ids(listed("all", "example.com/team")) }
+        sys(() => ec.entity.find("moqui.resource.GitRepository").condition("repositoryId", row.repositoryId).deleteAll())
+        return result
+    },
+    then({ mirrors, description, all }) {
+        mirrors.join() == "MIRROR_bt1"
+        description == "git.example.com/team/docs · docs, handbook"
+        all.length == 0
     },
 })
 

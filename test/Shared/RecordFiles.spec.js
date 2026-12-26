@@ -129,9 +129,9 @@ feature("an upload is kept under the content root settings, whatever the user's 
         ec.user.setPreference("mantle.content.large.root", moved)
         try {
             const uploaded = call_("upload", Object.assign({ contentTypeEnumId: "WectSupportingMedia",
-                contentFile: [uploadedFile("preference-root.txt", "Text"), uploadedFile("preference-root.png", "PNG", "image/png", true)] }, task), "post")
+                contentFile: [uploadedFile("preference-root.txt", "Text"), uploadedFile("preference-root.png", "\u0089PNG\r\n\u001a\n", "image/png", true)] }, task), "post")
             const facility = call_("upload", { recordEntity: "mantle.facility.Facility", recordId: "ZIRET_WH",
-                contentFile: uploadedFile("preference-root-dock.png", "PNG", "image/png", true) }, "post")
+                contentFile: uploadedFile("preference-root-dock.png", "\u0089PNG\r\n\u001a\n", "image/png", true) }, "post")
             const rows = list("mantle.work.effort.WorkEffortContent", { workEffortId: "BOSS_DEMO_TASK" })
                 .filter((item) => /\/preference-root\.(txt|png)$/.test(String(item.contentLocation || "")))
             const dock = list("mantle.record.RecordContent", {recordEntityName: "mantle.facility.Facility", recordId: "ZIRET_WH"})
@@ -202,6 +202,29 @@ feature("a product's file is downloaded only from its own content folder or as a
     },
 })
 
+feature("v5.0.0-5.2.2: a record's file and its new version hold what the name says", {
+    when() {
+        const target = {recordEntity: request.recordEntity, recordId: "BOSS_PUR_REQ_A"}
+        const page = "<html></html>", pdf = "%PDF-1.7 a spec's file", name = "kinds-of-file.pdf"
+        const add = content => call_("upload", {...target, contentTypeEnumId: "RqCntInternal", contentFile: uploadedFile(name, content)}, "post")
+        const disguised = add(page), listedThen = !!fileNamed(call_("filesData", target), name)
+        const real = add(pdf), file = fileNamed(call_("filesData", target), name)
+        // whatever the new version's own name: it is kept under the file's
+        const version = content => call_("uploadVersion", {...target, drivePath: file.drivePath, contentFile: uploadedFile("v2.html", content)}, "post")
+        const answers = {disguised, real, versionPage: version(page), versionPdf: version(pdf + ", again")}
+        call_("remove", {...target, contentKey: file.contentKey}, "post")
+        return {listedThen, answers: Object.fromEntries(Object.entries(answers).map(([key, answer]) => [key, answer.errors + message(answer)]))}
+    },
+    then({listedThen, answers}) {
+        answers.disguised.includes("What kinds-of-file.pdf holds is not a .pdf file")
+        !listedThen
+        answers.versionPage.includes("What kinds-of-file.pdf holds is not a .pdf file")
+        // the control: a PDF's bytes, and a new version of them
+        !answers.real.includes("holds is not")
+        answers.versionPdf == "A new version of kinds-of-file.pdf"
+    }
+})
+
 feature("Records trash restores the request content, its original key and its versions, only for a file editor", {
     when() {
         const target = {recordEntity: request.recordEntity, recordId: "BOSS_PUR_REQ_A"}
@@ -267,15 +290,21 @@ feature("a pre-snapshot deletion allows file-only recovery for a drive manager o
             driveId:"BOSS_RECORDS", userId:ec.user.userId, permissionEnumId:"RdpManage", fromDate:new Date(0)}).create())
         let managerOffered
         try { managerOffered = row() } finally { sys(() => membership.delete()) }
+        // the share is made by another who may edit the drive, as it works while its maker may
+        const userId = ec.user.userId
+        const maker = sys(() => ec.entity.makeValue("moqui.resource.ResourceDriveMember").setAll({resourceDriveMemberId:"BOSS_TEST_TRASH_MAKER",
+            driveId:"BOSS_RECORDS", userId:"ORG_ZIZI_JD", permissionEnumId:"RdpEdit", fromDate:new Date(0)}).create())
+        login("joe.developer")
         const share = sys(() => ec.entity.makeValue("moqui.resource.ResourceShare").setAll({resourceShareId:"BOSS_TEST_TRASH_PATH_EDIT",
-            driveId:"BOSS_RECORDS", userId:ec.user.userId, permissionEnumId:"RspEdit", path:file.drivePath + ".other"}).create())
+            driveId:"BOSS_RECORDS", userId, permissionEnumId:"RspEdit", path:file.drivePath + ".other"}).create())
+        login("john.doe")
         try {
             const otherShareSees = !!row()
             sys(() => { share.path = file.drivePath; share.update() })
             const scopedOffered = row(), restored = restore()
             return {readerSees, denied, managerOffered, otherShareSees, scopedOffered, restored, filePresent:!!fileNamed(call_("filesData", request), "room-rules.txt"),
                 bytes:sys(() => ec.resource.getLocationReference("dbresource://mantle/content/" + file.drivePath).getText())}
-        } finally { sys(() => share.delete()) }
+        } finally { sys(() => { share.delete(); maker.delete() }) }
     },
     then({readerSees, denied, managerOffered, otherShareSees, scopedOffered, restored, filePresent, bytes}) {
         !readerSees && denied.errors != "" && !otherShareSees
