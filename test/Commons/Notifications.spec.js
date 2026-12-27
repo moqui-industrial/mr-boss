@@ -244,15 +244,18 @@ feature("an app's empty Approvals says an approval waits in other apps and links
     },
 })
 
-feature("opening a notification marks it read and answers its record's screen", {
+feature("opening a notification marks it read and answers its record's screen; an approval opened still waits", {
     when() {
         const opened = post("Panel/Notifications/openNotification", { notificationMessageId: "BOSS_DEMO_NM_MENTION" })
-        return { opened, viewed: viewedOf("BOSS_DEMO_NM_MENTION") }
+        const looked = post("Panel/Notifications/openNotification", { notificationMessageId: "BOSS_DEMO_NM_APPROVAL" })
+        return { opened, viewed: viewedOf("BOSS_DEMO_NM_MENTION"), looked, waiting: viewedOf("BOSS_DEMO_NM_APPROVAL") }
     },
-    then({ opened, viewed }) {
+    then({ opened, viewed, looked, waiting }) {
         opened.errors == ""
         opened.json.screenUrl == "/qapps/Commons/Requests/RequestDetail?requestId=BOSS_DEMO_REQUEST"
         viewed != null
+        looked.errors == "" && !!looked.json.screenUrl
+        waiting == null
     },
 })
 
@@ -412,11 +415,11 @@ const apps = [
 ]
 // the topics this pass declared, each under the app that sends it
 const declaredUnder = {
-    Accounting: ["BillApproval", "BillHoldRelease", "BudgetOverride", "BudgetRevisionApproval", "BudgetRevisionEnded", "PaymentApproval", "PaymentRunApproval", "PaymentValidation", "PeriodClose"],
+    Accounting: ["BillApproval", "InvoiceApproval", "BillHoldRelease", "BudgetOverride", "BudgetRevisionApproval", "BudgetRevisionEnded", "PaymentApproval", "PaymentRunApproval", "PaymentValidation", "PeriodClose"],
     Purchasing: ["PurchaseOrderApproval", "PurchaseRequestApproval", "PurchaseAwardApproval", "PurchaseSupplierApproval"],
     Projects: ["MilestoneApproval", "MilestoneDecision"],
     Marketing: ["MarketingPageReview"],
-    Sales: ["OrderHighPriority"],
+    Sales: ["OrderHighPriority", "SalesQuoteDecision"],
     People: ["PeoplePayrollConfigApproval", "PeopleKioskBadgeDisabled", "PeopleKioskRefusals"],
     Commons: ["PeopleMyKioskBadgeDisabled", "DuplicateScan"],
     Admin: ["IdentityOperatorRequest", "PeopleKioskRefusals"],
@@ -432,6 +435,7 @@ const digestTopics = [
     "TimesheetApproval",
     "WorkProcessApproval",
     "BillApproval",
+    "InvoiceApproval",
     "BillHoldRelease",
     "PaymentRunApproval",
     "BudgetOverride",
@@ -452,6 +456,7 @@ const digestTopics = [
 // whose rule has an email channel of its own)
 const emailTopics = [
     "BillApproval",
+    "InvoiceApproval",
     "BillHoldRelease",
     "BomRelease",
     "BudgetOverride",

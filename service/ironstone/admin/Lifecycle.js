@@ -4,6 +4,8 @@
 // leaving user hands on (ironstone.admin.LifecycleParticipant, each row seeded by its owner) and reads it here:
 // - findOwnedResources: what the user owns, from each participant's lookup, called as the caller so the owner's permission
 //   applies, and the steps start#Lifecycle takes (a pause per participant that has one, a transfer per resource);
+// - findLeaverResources: the same lookups for a separation in People, asked by the system (Mantle's read#LeaverResources, through
+//   mantle@leaver-resources-service): each owner in the login of an identity operator of the employer who may hand its things on;
 // - transferOwnedResource: a waiting step handed to a new owner, once its service is what the participant registered, through
 //   Mantle's retry#LifecycleStep and so the owner's transfer service;
 // - startOperation: a screen's request (UserDetail's LifecycleActions, Users' bulk disable) with the participants' steps;
@@ -23,6 +25,11 @@ const contracts = {
     pause: [["userId"], ["pausedCount"]]
 }
 const {text, refusal: refused} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
+// the area an identity operator does a lifecycle's work in, whose grant opens the owners' services, and the app's root above it, where
+// ADMIN's grant is
+const USERS_AREA = "component://mr-boss/screen/Admin/Users.xml"
+const ADMIN_ROOT = "component://mr-boss/screen/Admin.xml"
+const FINDS_ASSIGNMENTS = "ironstone.admin.LifecycleServices.find#Assignments"
 // the access each permission this file asks for gives, in words: a refusal never names the permission's id
 const permissionWords = {
     ADMIN_IDENTITY_VIEW: "Needs access to view identities, which an administrator can grant.",
@@ -91,12 +98,61 @@ function ownerCall(serviceName, parameters) {
     }
 }
 
+// What the owner answers of userId's, as the caller; an error of the lookup is thrown.
+const lookedUp = (row, userId) =>
+    Array.from(ownerCall(row.lookupService, {userId}).resourceList || [])
+        .filter(resource => resource && text(resource.resourceId))
+        .map(resource => ({
+            resourceId: text(resource.resourceId),
+            resourceName: text(resource.resourceName) || text(resource.resourceId),
+            resourceKind: text(resource.resourceKind) || row.resourceKind || "",
+            transferable: resource.transferable !== false && !!row.transferService,
+            // not by this caller: whoever of the owner's own staff may moves it
+            movedByStaff: resource.movedByStaff === true && !!row.transferService,
+            // of the person, not of the account
+            ofPerson: resource.ofPerson === true,
+            organizationPartyId: text(resource.organizationPartyId) || null,
+            note: text(resource.note)
+        }))
+// The steps start#Lifecycle and read#LeaverResources take for an owner: its pause, and a transfer for each thing that may move, by the
+// caller, or for a separation, which nobody reviews, by the owner's staff too.
+const pauseStep = row => ({
+    providerKey: row.participantKey,
+    ownerApp: row.ownerApp,
+    title: (row.title || row.participantKey) + " paused",
+    action: "pause",
+    actionService: row.pauseService,
+    requiredPermission: row.requiredPermission || null
+})
+const transferSteps = (row, resourceList, byStaffToo = false) =>
+    resourceList
+        .filter(resource => resource.transferable || (byStaffToo && resource.movedByStaff))
+        .map(resource => ({
+            providerKey: row.participantKey,
+            ownerApp: row.ownerApp,
+            title: row.title || row.participantKey,
+            action: "transfer",
+            actionService: row.transferService,
+            resourceParameter: row.resourceParameter,
+            resourceKind: resource.resourceKind,
+            resourceId: resource.resourceId,
+            resourceName: resource.resourceName,
+            organizationPartyId: resource.organizationPartyId,
+            ofPerson: resource.ofPerson,
+            requiredPermission: row.requiredPermission || null
+        }))
+
 // ===== find#OwnedResources =====
+// kind disable: of a person who has another account that is open, what is the person's stays with them and is only counted (keptCount)
 function findOwnedResources(p) {
     requirePermission("ADMIN_IDENTITY_VIEW")
     // the identity as the caller may administer it (refused alike when out of scope)
     const found = identityLib.identity(p.userId)
     const userId = found.account.userId
+    const keeps =
+        text(p.kind) === "disable" &&
+        ec.resource.script("component://mr-mantle/service/mantle/party/Lifecycle.js").worksOnWithAnother(found.account)
+    let keptCount = 0
     const participantList = []
     const participantSteps = []
     for (const row of participants()) {
@@ -116,43 +172,120 @@ function findOwnedResources(p) {
             continue
         }
         try {
-            entry.resourceList = Array.from(ownerCall(row.lookupService, {userId}).resourceList || [])
-                .filter(resource => resource && text(resource.resourceId))
-                .map(resource => ({
-                    resourceId: text(resource.resourceId),
-                    resourceName: text(resource.resourceName) || text(resource.resourceId),
-                    resourceKind: text(resource.resourceKind) || entry.resourceKind,
-                    transferable: resource.transferable !== false && !!row.transferService,
-                    note: text(resource.note)
-                }))
+            const owned = lookedUp(row, userId)
+            entry.resourceList = owned.filter(resource => !(keeps && resource.ofPerson))
+            keptCount += owned.length - entry.resourceList.length
         } catch (error) {
             ec.logger.error("Lifecycle participant " + row.participantKey + " lookup of " + userId + " failed: " + error.message)
             Object.assign(entry, {state: "failed", reason: ec.l10n.localize("Its owner could not answer")})
             continue
         }
-        if (row.pauseService)
-            participantSteps.push({
-                providerKey: row.participantKey,
-                ownerApp: row.ownerApp,
-                title: (row.title || row.participantKey) + " paused",
-                action: "pause",
-                actionService: row.pauseService
-            })
-        for (const resource of entry.resourceList.filter(resource => resource.transferable))
-            participantSteps.push({
-                providerKey: row.participantKey,
-                ownerApp: row.ownerApp,
-                title: row.title || row.participantKey,
-                action: "transfer",
-                actionService: row.transferService,
-                resourceParameter: row.resourceParameter,
-                resourceKind: resource.resourceKind,
-                resourceId: resource.resourceId,
-                resourceName: resource.resourceName
-            })
+        if (row.pauseService) participantSteps.push(pauseStep(row))
+        participantSteps.push(...transferSteps(row, entry.resourceList))
     }
     const resourceCount = participantList.reduce((count, entry) => count + entry.resourceList.length, 0)
-    return {participantList, participantSteps, resourceCount}
+    return {participantList, participantSteps, resourceCount, keptCount}
+}
+
+// ===== find#LeaverResources =====
+// What userId owns, for the steps of a separation, a fixed term's end or a hand-over. The owners answer the user or a holder of their
+// permission, never nobody, so the system asks in the login of one of askUserIds (the organization's identity operators, then ADMIN's
+// members): each owner the first of them who holds its permission, and the next when that one gets no answer, as an operator who does
+// not administer whom the leaver works for gets none of the assignments. They answer for every organization of theirs, whichever they
+// have chosen to work in. Only the lookups run there: nothing is written or told, and the log says it was the system that asked.
+// Refused for a user.
+function findLeaverResources(p) {
+    if (ec.user.userId || !ec.artifactExecution.authzDisabled())
+        denied("SYSTEM_ONLY", ec.l10n.localize("What a leaver owns is looked up by the system"))
+    const userId = text(p.userId)
+    const answers = new Map()
+    let open = participants()
+    for (const askUserId of Array.from(p.askUserIds || [])
+        .map(text)
+        .filter(Boolean)) {
+        const theirs = open.filter(
+            row => !row.requiredPermission || access.heldBy([askUserId], [row.requiredPermission]).length > 0
+        )
+        if (!theirs.length) continue
+        try {
+            lib.inLogin(
+                askUserId,
+                () => {
+                    // of every organization of theirs: the one they have chosen to work in would leave out things without a word
+                    ec.user.context.queuedActiveOrgId = ""
+                    inUsersArea(() => theirs.forEach(row => answer(row, askUserId)))
+                },
+                () => null
+            )
+        } catch (error) {
+            ec.logger.info("User " + askUserId + " was not asked what " + userId + " owns: " + error.message)
+            ec.message.clearErrors()
+        }
+        const asked = theirs.filter(row => answers.has(row.participantKey)).map(row => row.participantKey)
+        if (asked.length)
+            ec.logger.info(
+                "What " +
+                    userId +
+                    " owns was looked up by the system in the login of " +
+                    askUserId +
+                    ", for a leaver: " +
+                    asked.join(", ")
+            )
+        open = open.filter(row => !answers.has(row.participantKey))
+        if (!open.length) break
+    }
+    const answered = Array.from(answers.values()).filter(({resourceList}) => resourceList.length)
+    return {
+        participantSteps: answered.flatMap(({row, resourceList}) =>
+            (row.pauseService ? [pauseStep(row)] : []).concat(transferSteps(row, resourceList, true))
+        ),
+        answeredList: Array.from(answers.values()).map(({row, resourceList}) => ({
+            participantKey: row.participantKey,
+            resourceIdList: resourceList.map(resource => resource.resourceId)
+        })),
+        unansweredList: open.map(row => ({participantKey: row.participantKey, title: row.title || row.participantKey})),
+        // whose operators hand on what the one asked may not
+        otherOrganizationIdList: Array.from(
+            new Set(
+                answered.flatMap(({resourceList}) =>
+                    resourceList
+                        .filter(resource => !resource.transferable && !resource.movedByStaff)
+                        .map(resource => resource.organizationPartyId)
+                        .filter(Boolean)
+                )
+            )
+        )
+    }
+    function answer(row, askUserId) {
+        try {
+            // an operator who does not administer whom the leaver works for reads no assignments: one line, not a service's failure
+            const refusal = row.lookupService === FINDS_ASSIGNMENTS ? assignmentsRefusal(userId) : null
+            if (refusal) {
+                ec.logger.info(row.participantKey + " of " + userId + " not asked as " + askUserId + ": " + refusal)
+                return
+            }
+            answers.set(row.participantKey, {row, resourceList: lookedUp(row, userId)})
+        } catch (error) {
+            ec.logger.warn(
+                "Lifecycle participant " +
+                    row.participantKey +
+                    " lookup of " +
+                    userId +
+                    " as " +
+                    askUserId +
+                    " failed: " +
+                    error.message
+            )
+        }
+    }
+}
+
+// As on a page of Admin › Users, which the grant of the area opens or that of the app's root above it
+function inUsersArea(body) {
+    const inArea = () => ec.artifactExecution.runAsUser(USERS_AREA, body)
+    return ec.artifactExecution.isPermittedOwn(ADMIN_ROOT, "AT_XML_SCREEN", "AUTHZA_ALL")
+        ? ec.artifactExecution.runAsUser(ADMIN_ROOT, inArea)
+        : inArea()
 }
 
 // ===== transfer#OwnedResource =====
@@ -208,12 +341,14 @@ function transferOwnedResource(p) {
 
 // ===== startOperation (screens) =====
 // A lifecycle request as a screen makes it: for a disable, or a removal (which Mantle records participant steps for only when it
-// leaves no organization), the participants' steps first; then Mantle's start#Lifecycle, as the caller. Each refusal is a reason.
+// leaves no organization), the participants' steps first; then Mantle's start#Lifecycle, as the caller. Each refusal is a reason;
+// an error stays a message for the screen to answer with, not thrown, so that one for want of a recent sign-in keeps the header
+// by which the form asks who the user is and sends again (docs/security/Recent-Auth.md).
 function startOperation(p) {
     const kind = text(p.kind)
     let participantSteps = []
     if (kind === "disable" || kind === "removeOrganization")
-        participantSteps = findOwnedResources({userId: p.userId}).participantSteps
+        participantSteps = findOwnedResources({userId: p.userId, kind}).participantSteps
     const out =
         ec.service
             .sync()
@@ -229,21 +364,24 @@ function startOperation(p) {
                 participantSteps
             })
             .call() || {}
-    if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
     return out
 }
-// Users' bulk disable: one operation per identity, each checked on its own in its own transaction; the refused ones named.
+// Users' bulk disable: one operation per identity, each checked on its own in its own transaction; the refused ones named. Each
+// needs the operator's own recent sign-in, asked once for all.
 function bulkDisable(p) {
     const ids = (Array.isArray(p.userIds) ? p.userIds : String(p.userIds || "").split(",")).map(text).filter(Boolean)
     if (!ids.length) throw new Error(ec.l10n.localize("Select one or more users first"))
     let doneCount = 0
     const failures = []
+    const signedIn = ec.service.sync().name("org.moqui.sso.RecentAuthServices.require#RecentAuth").call()?.recent
+    if (!signedIn) return {doneCount, failedCount: 0, failures}
     for (const userId of ids) {
         ec.message.pushErrors()
         let reason = null
         try {
             const out = startOperation({userId, kind: "disable", reason: p.reason})
-            if (!out.applied) reason = out.reason || out.reasonCode
+            if (ec.message.hasError()) reason = ec.message.getErrorsString()
+            else if (!out.applied) reason = out.reason || out.reasonCode
         } catch (error) {
             reason = String(error.message || error)
         } finally {
@@ -261,12 +399,26 @@ function bulkDisable(p) {
 // ===== Projects' assignments =====
 const assignmentNames = {tasks: "Open tasks", workItems: "Open project work items", requests: "Open requests"}
 const openTask = row => !["WeComplete", "WeClosed", "WeCancelled"].includes(row.statusId)
-// The caller's own assignments, or another identity's in the caller's scope with the permission.
-function assignmentParty(userId, permission) {
+const MOVES_ASSIGNMENTS = "ironstone.admin.LifecycleServices.transfer#Assignments"
+// The caller's own assignments, or with the permission another identity's in the caller's scope, or of one who left it: to read while
+// their separation or disable is looked at, to move the kind while a step of it waits for that (Mantle's leaverPartyId).
+function assignmentParty(userId, permission, moving = null) {
     if (!ec.user.userId) denied("SIGN_IN", ec.l10n.localize("Sign in to see assignments"))
     if (text(userId) === ec.user.userId) return ec.user.userAccount?.partyId || null
     requirePermission(permission)
-    return identityLib.identity(userId).account.partyId || null
+    // one who has left the caller's organization is no identity in scope any more, and their work is still to be handed on
+    const left = ec.resource.script("component://mr-mantle/service/mantle/party/Lifecycle.js").leaverPartyId(userId, moving)
+    return left || identityLib.identity(userId).account.partyId || null
+}
+// Why the caller may not read userId's assignments, null when they may
+function assignmentsRefusal(userId) {
+    try {
+        assignmentParty(userId, "ADMIN_IDENTITY_VIEW")
+        return null
+    } catch (error) {
+        if (!error.moquiRefusal) throw error
+        return error.message
+    }
 }
 // The open assignments of partyId by kind: work effort ids (tasks, project work items) and request ids.
 function openAssignments(partyId) {
@@ -327,6 +479,7 @@ function findAssignments(p) {
                 resourceName: ec.l10n.localize(assignmentNames[kind]) + " (" + found[kind].length + ")",
                 resourceKind: "assignment",
                 transferable: true,
+                ofPerson: true,
                 note: ec.resource.expand("${count} open", "", {count: found[kind].length})
             }))
     }
@@ -334,7 +487,10 @@ function findAssignments(p) {
 function transferAssignments(p) {
     const kind = text(p.assignmentKind)
     if (!assignmentNames[kind]) throw new Error(ec.resource.expand("Unknown assignment kind ${name}", "", {name: kind}))
-    const fromPartyId = assignmentParty(p.fromUserId, "ADMIN_IDENTITY_MANAGE")
+    const fromPartyId = assignmentParty(p.fromUserId, "ADMIN_IDENTITY_MANAGE", {
+        actionService: MOVES_ASSIGNMENTS,
+        resourceId: kind
+    })
     const to = one("moqui.security.UserAccount", {userId: text(p.toUserId)})
     if (!to?.partyId) throw new Error(ec.resource.expand("User ${id} has no party to assign work to", "", {id: text(p.toUserId)}))
     const ids = openAssignments(fromPartyId)[kind]
@@ -364,8 +520,16 @@ function transferAssignments(p) {
             }
         }
     if (failures.length)
+        // each owner decides for the caller: a task or request they are not on, or a project they may not edit, is others' to reassign
         throw new Error(
-            failures.length + " of " + ids.length + " " + assignmentNames[kind].toLowerCase() + " not reassigned: " + failures[0]
+            failures.length +
+                " of " +
+                ids.length +
+                " " +
+                assignmentNames[kind].toLowerCase() +
+                " not reassigned: " +
+                failures[0].replace(/^(Error: )+/, "") +
+                ". Someone who may edit it, or an administrator, can reassign it."
         )
     ec.logger.info(
         ids.length + " " + kind + " of " + text(p.fromUserId) + " reassigned to " + text(p.toUserId) + " by " + ec.user.username
@@ -373,7 +537,7 @@ function transferAssignments(p) {
     return {transferred: true}
 }
 
-const operations = {findOwnedResources, transferOwnedResource, findAssignments, transferAssignments}
+const operations = {findOwnedResources, findLeaverResources, transferOwnedResource, findAssignments, transferAssignments}
 ;({
     startOperation,
     bulkDisable,

@@ -18,6 +18,9 @@ along with this software (see the LICENSE.md file). If not, see
     - enterRegistration: StaffRegistration (reserve#Registration, then complete#Registration with the attendee named and the terms
       accepted on the buyer's behalf; a free place confirms, a paid one stays held for its payment);
     - applyRegistrations: RegistrationBatch (change#Registrations), cancel or notify the selected registrations;
+    - cancelEventRegistrations: the open registrations of a cancelled event (cancel#EventRegistrations), in the background while the
+      page follows it;
+    - sendRefundsAgain: the declined refund of a registration, or those of an event or an offer (send#RefundsAgain);
     - confirmRegistration, cancelRegistration, correctRegistration: RegistrationDetail's RegistrationChange; reissueRegistrationCode
       its new entry code (follow-up 1). -->
 <!-- hemp: mr-boss:outline/EventRegistrations -->
@@ -47,11 +50,41 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="selectedIds" from="registrationIds == null ? [] : (typeof registrationIds === 'string' ? registrationIds.split(',') : Array.from(registrationIds))"/>
             <service-call name="mantle.work.EventRegistrationServices.change#Registrations" out-map="changed"
-                    in-map="{action:batch, registrationIds:selectedIds, reason:(reason || null), refundPercent:(refundPercent || null)}"/>
+                    in-map="{action:batch, registrationIds:selectedIds, reason:(reason || null), refundPercent:refundPercent}"/>
             <if condition="!ec.message.hasError()"><message type="${changed.failed ? 'warning' : 'success'}">${changed.changed} changed${changed.failed ? ', ' + changed.failed + ' failed: ' + Array.from(changed.results).filter(r =&gt; r.outcome === 'failed').map(r =&gt; r.registrationId + ' ' + r.message).join('; ') : ''}</message></if>
         </actions>
         <default-response url="."><parameter name="workEffortId"/><parameter name="eventRegistrationOfferId"/></default-response>
         <error-response url="."/>
+    </transition>
+    <transition name="cancelEventRegistrations" method="post" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.record.BackgroundRunServices.start#Run"
+                    in-map="{runKind:'EventCancellation', parameters:{workEffortId:workEffortId, eventRegistrationOfferId:(calledOffOfferId === 'all' ? null : calledOffOfferId || null),
+                        reason:(reason || null), refundPercent:(refundPercent === '' ? null : refundPercent)}}"/>
+        </actions>
+        <default-response url="."><parameter name="workEffortId"/></default-response>
+        <error-response url="."><parameter name="workEffortId"/></error-response>
+    </transition>
+    <transition name="sendRefundsAgain" method="post" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.work.EventRegistrationServices.send#RefundsAgain" out-map="again"
+                    in-map="{registrationId:(registrationId || null), expectedRevision:(expectedRevision || null), workEffortId:(workEffortId || null),
+                        eventRegistrationOfferId:(eventRegistrationOfferId || null)}"/>
+            <if condition="!ec.message.hasError()"><script><![CDATA[
+                const told = (count, text) => count ? ec.resource.expand(text, '', {count, amount: again.sentText}) : null
+                ec.message.addMessage([
+                    told(again.sentCount, registrationId ? 'The refund of ${amount} is sent again: the history says what comes of it.'
+                        : 'Refunds sent again: ${count}, ${amount} together.'),
+                    told(again.doneCount, registrationId ? 'Nothing needed to be sent: the history says why.' : 'Refunds that needed nothing sent: ${count}. Their history says why.'),
+                    told(again.underWayCount, registrationId ? 'It is being sent already.' : 'Being sent already: ${count}.'),
+                    told(again.keptCount, registrationId ? 'It is not sent again: Accounting finishes it.' : 'Not sent again: ${count}. Accounting finishes them.'),
+                    told(again.errorCount, 'Could not be sent again now: ${count}. The server log says why.'),
+                    told(again.leftCount, 'Still left: ${count}. Send again to go on.')
+                ].filter(Boolean).join(' ') || ec.l10n.localize('No refund is to be sent again.'), again.keptCount || again.errorCount ? 'warning' : 'success')
+            ]]></script></if>
+        </actions>
+        <default-response url="."><parameter name="registrationId"/><parameter name="workEffortId"/><parameter name="eventRegistrationOfferId"/></default-response>
+        <error-response url="."><parameter name="registrationId"/><parameter name="workEffortId"/><parameter name="eventRegistrationOfferId"/></error-response>
     </transition>
     <transition name="confirmRegistration" method="post">
         <actions>
@@ -65,7 +98,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="cancelRegistration" method="post">
         <actions>
             <service-call name="mantle.work.EventRegistrationServices.cancel#Registration" out-map="cancelled"
-                    in-map="{registrationId:registrationId, expectedRevision:expectedRevision, reason:reason, refundPercent:(refundPercent || null)}"/>
+                    in-map="{registrationId:registrationId, expectedRevision:expectedRevision, reason:reason, refundPercent:refundPercent}"/>
             <if condition="!ec.message.hasError()"><message type="success">${cancelled.refundStatusId === 'ErfRequested' ? 'Registration cancelled; its refund (' + cancelled.refundPercent + '%) is handed to Accounting' : 'Registration cancelled'}</message></if>
         </actions>
         <default-response url="."><parameter name="registrationId"/></default-response>

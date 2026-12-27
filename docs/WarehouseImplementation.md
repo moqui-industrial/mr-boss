@@ -234,12 +234,15 @@ its count statuses. A location picker uses the `locations` choice (open location
 facilities, searched ignoring case, a page at a time, with type, parent in scope, owner, state, child and open location
 counts), `get#FacilityDetail` (header, overview, contact, children in scope, equipment there that has not left, `canEdit`
 from `facilityEdit` and `canPlan` from the policy capabilities), `get#FacilityLocations` (open locations in pick order,
-or every one with `includeClosed`, and each location type's status), `get#FacilityProducts` (ProductFacility and
+or every one with `includeClosed`, and each location type's status), `get#LocationMap` (every location at once, at most
+3,000, with its address, stock, stock on hold, capacity in use by Mantle's `measure`, whose `measureReads` reads the sizes and
+weights of all the products at once, and open picks and counts, which are null for a user those areas are closed to; for a map
+or totals by aisle, as mr-three's racks), `get#FacilityProducts` (ProductFacility and
 ProductFacilityLocation rows), `get#FacilitySchedule` (the next two weeks' bookings from
 `mantle.work.EventServices.get#FullCalendarData`), `get#Equipment` (EquipmentDetail's Warehouse context) and
 `get#FacilityChoices` (`facilityTypes`, `locationTypes`, `reorderMethods`, `abcClasses`, `assetStatuses`, `owners`,
 `parents`, `capacityUoms`, `locations`, `products`). Each checks the facility (or asset) through `check#Record` first.
-`Warehouse.js` exports `required`, `inScope` and `facilityIds` for a phase's own module; `destinations.facility` opens
+`Warehouse.js` exports `required`, `inScope`, `facilityIds`, `pickingAreaOpen` and `countAreaOpen` for a phase's own module; `destinations.facility` opens
 FacilityDetail, and `sharedLinks` has `Locations/Facilities`, `Locations/FacilityDetail` and `Locations/EquipmentDetail`.
 
 **Screens.** `Warehouse/Locations.xml` mounts the area's tabs: `Locations/Facilities.xml` (default) and the shared
@@ -380,7 +383,7 @@ client with status 500 whichever way the refusal was raised: the framework sends
 
 | Entry point | Type, permission | What it does |
 | --- | --- | --- |
-| `move#Stock` | StockMove, `STOCK_MOVE` | An asset, or part of it, to a location or container of its facility through `move#Asset` (a part becomes its own asset there; the reservations travel as Mantle moves them); refuses the place it is (`SAME_LOCATION`) and a container of another owner's stock (`CONTAINER_OWNER`). `workEffortId` (a production run being staged) is kept in the answer |
+| `move#Stock` | StockMove, `STOCK_MOVE` | An asset, or part of it, to a location or container of its facility through `move#Asset` (a part becomes its own asset there; the reservations travel as Mantle moves them); refuses the place it is (`SAME_LOCATION`) and a container of another owner's stock (`CONTAINER_OWNER`). `toAssetPoolId` puts what moves in a pool of the stock's owner (`POOL_UNAVAILABLE` for another) and checks its reservations against it. `workEffortId` (a production run being staged) is kept in the answer |
 | `relocate#Assets` | StockRelocate (each row StockMove), `STOCK_MOVE` | Whole assets to one location, each its own `move#Stock`; `results` (key, ok, resultCode and result, or reasonCode and message), `movedCount`, `failedCount` |
 | `attach#AssetToContainer` | StockAttach, `STOCK_MOVE` | An asset (or part) into a container where both are, through `move#Asset` at the container's own location, so nothing moves (F9): refuses an asset away from it (`ASSET_AWAY_FROM_CONTAINER`), in another container (`IN_OTHER_CONTAINER`), already in it, another owner's stock in it (`CONTAINER_OWNER`), a status change (`STATUS_CHANGE`) |
 | `detach#AssetFromContainer` | StockDetach, `STOCK_MOVE` | An asset (or part) out of its container at the same location (`NOT_IN_CONTAINER`, `STATUS_CHANGE`) |
@@ -723,7 +726,9 @@ called `issue#Asset`, which needs a shipment, F282).
 the facility's box options; the invoices' status; `canPack`, `canReopen`; without a shipment, the shipments to pack),
 `get#BoxTypes`, `get#FacilityBoxTypes`, `get#PackingSlip`, `get#MaterialSource` and `get#MaterialAction` (MaterialIssueReceipt's
 sources by `sourceType` and `sourceId`, each an entry of `Packing.js` `sources` with its read and its line action:
-`shipmentAssembly` now, the production work effort with P16; values only with financial read) and
+`shipmentAssembly` now, the production work effort with P16; values only with financial read),
+`get#PackSizes` (for the pack capability: the size and weights of the facility's boxes, and the size and weight of each product on the
+shipment or in its packages, a product's shipping size if it is whole, else its own; for a packing plan such as mr-three's, not remote) and
 `get#PackingQueue` (Home). The transitions are `template/WarehousePackParts.xml`'s: `check#Record` of the shipment with `pack`,
 then the entry point with the page's render token or the scan's id.
 

@@ -151,7 +151,8 @@ feature("routing resource summaries distinguish current drafts from retained rel
                 workEffortName: "Resource readback", changeReason: "Resource readback fixture"}).routing.workEffortId
             const op = call(R + "store#RoutingOperation", {workEffortId: resourceRoutingId,
                 workEffortName: "Resource operation", timeUomId: "TF_min", methodBatchQuantity: 1,
-                methodQuantityUomId: "OTH_ea", changeReason: "Resource operation fixture"}).operationWorkEffortId
+                methodQuantityUomId: "OTH_ea", methodWorkCenterId: "BOSS_MFG_LINE_A",
+                changeReason: "Resource operation fixture"}).operationWorkEffortId
             call(R + "store#RoutingResource", {operationWorkEffortId: op, assetProductId,
                 estimatedQuantity: 2, estimatedDuration: 30, changeReason: "Released equipment requirement"})
             call(R + "store#RoutingResource", {operationWorkEffortId: op, skillTypeEnumId,
@@ -244,6 +245,14 @@ feature("Manufacturing owned #path renders in Products read only in #mode", {
             result.output.includes("Review assembly skill")
             if (mode === "html") !result.output.includes("Resource durations")
             else result.output.includes("Resource durations")
+            // the released operations and the draft as lanes, in the browser and the terminal; read only here
+            if (mode === "qvt") {
+                result.output.includes("ReleasedRoutingOperations_views")
+                result.output.includes("NextRoutingOperations_views")
+                result.output.includes("No work center")
+            } else if (mode === "html") !result.output.includes("NextRoutingOperations")
+            !result.output.includes("placeOperation")
+            !result.output.includes("LanesReason")
         }
     }
 })

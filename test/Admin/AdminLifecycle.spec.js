@@ -73,17 +73,22 @@ feature("the operator confirms a disable: access revoked at once, the shared dri
         const preview = asUser(users.identity, () =>
             invoke("ironstone.admin.LifecycleServices.find#OwnedResources", {userId: leaverId})
         )
-        const confirmed = asUser(users.identity, () =>
-            page(
-                "Users/UserDetail/startLifecycle",
-                {userId: leaverId, kind: "disable", reason: "Left Retail", operationKey: "ADM-LIFE-" + run},
-                "html"
-            )
-        )
+        const disable = operationKey =>
+            page("Users/UserDetail/startLifecycle", {userId: leaverId, kind: "disable", reason: "Left Retail", operationKey}, "html")
+        const bulk = () => page("Users/Users/bulkDisable", {userIds: leaverId, reason: "Left Retail"}, "html")
+        // with no recent sign-in: refused by the page's own answer, on which its form asks who the user is, not by a thrown error
+        const stale = asUser(users.identity, () => {
+            for (const username of ["john.doe", users.identity]) ec.user.internalLoginUser(username)
+            return [disable("ADM-LIFE-STALE-" + run), bulk()]
+        })
+        const open = one("moqui.security.UserAccount", {userId: leaverId}).disabled
+        const confirmed = asUser(users.identity, () => disable("ADM-LIFE-" + run))
         operationId = one("mantle.party.UserLifecycleOperation", {operationKey: "ADM-LIFE-" + run})?.userLifecycleOperationId
-        return {preview, confirmed}
+        return {preview, stale, open, confirmed}
     },
-    then({preview, confirmed}) {
+    then({preview, stale, open, confirmed}) {
+        stale.every(({status, errors}) => status == 302 && errors.join() == "Confirm it is you: sign in again to do this")
+        open != "Y"
         const drives = preview.participantList.find(row => row.participantKey == "commons.drives")
         drives.state == "ready" && drives.resourceList.map(row => row.resourceId).join() == driveId
         confirmed.errors.length == 0 && operationId != null
@@ -98,6 +103,45 @@ feature("the operator confirms a disable: access revoked at once, the shared dri
     }
 })
 
+feature("a person with another open account keeps what is theirs as one is disabled, and hands on what the account owns", {
+    when() {
+        const twin = system(() => {
+            const make = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call()
+            const {partyId} = make("mantle.party.PartyServices.create#Person", {firstName: "Tove", lastName: "Twin " + run})
+            const [userId] = ["one", "two"].map(name => {
+                const username = "adm.twin." + name + "." + run
+                return make("mantle.party.PartyServices.create#PartyUserAccount", {partyId, username, emailAddress: username + "@example.com"}).userId
+            })
+            const fromDate = ec.user.nowTimestamp
+            make("create#mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtEmployee",
+                fromPartyId: partyId,
+                toPartyId: ids.organizationId,
+                toRoleTypeId: "OrgInternal",
+                fromDate
+            })
+            const {calendarId} = make("create#mantle.work.calendar.Calendar", {
+                calendarName: "Twin plans",
+                calendarKindEnumId: "CalkShared",
+                ownerPartyId: partyId,
+                createdDate: fromDate
+            })
+            make("create#mantle.work.calendar.CalendarShare", {calendarId, userGroupId: "BOSS_USERS", permissionEnumId: "CalpView", fromDate})
+            return userId
+        })
+        const owned = kind =>
+            asUser(users.identity, () => invoke("ironstone.admin.LifecycleServices.find#OwnedResources", {userId: twin, kind}))
+        const calendars = out =>
+            out.participantList.find(row => row.participantKey === "commons.calendars").resourceList.map(row => row.resourceName).join()
+        const [disable, removal] = [owned("disable"), owned("removeOrganization")]
+        return {disable: [calendars(disable), disable.keptCount], removal: [calendars(removal), removal.keptCount]}
+    },
+    then({disable, removal}) {
+        disable == ["", 1]
+        removal == ["Twin plans", 0]
+    }
+})
+
 feature("LifecycleDetail shows the request and its steps, with Transfer on the waiting drive", {
     when() {
         return asUser(users.identity, () => page("Users/LifecycleDetail", {operationId}))
@@ -109,7 +153,8 @@ feature("LifecycleDetail shows the request and its steps, with Transfer on the w
         output.includes("Left Retail")
         output.includes("Account disabled") && output.includes("Shared drives: Leaver handbook")
         output.includes("Waiting for a new owner")
-        output.includes("Transfer")
+        // with a reason for the operator to give
+        output.split("'moquiFormName':'TransferOwnership'")[1].split("}")[0].includes("'reason':''")
     }
 })
 
@@ -239,6 +284,7 @@ feature(
         },
         then(out) {
             out.applied == false && out.reason.includes("not authorized") && out.reason.includes("transfer#Assignments")
+            !out.reason.startsWith("Error: ")
             steps().find(step => step.stepSeqId == "91").statusId == "UlstFailed"
         }
     }

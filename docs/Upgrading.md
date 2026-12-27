@@ -2,8 +2,45 @@
 
 BOSS's groups and what they open (`data/BossSetup*.xml`, `data/BossAccountingSetupData.xml`) are initial data
 (`seed-initial`), so that a seed load does not undo an administrator's changes to them. A database made before one of them
-changed gets the change only by loading its file. A new database needs nothing. See also Mantle's notes (mr-mantle
+changed gets the change only by loading its file; one made before December 2026 needs all of them ([Run-Deploy](../../../../../docs/Run-Deploy.md)
+has the order). A new database needs nothing. See also Mantle's notes (mr-mantle
 `docs/Upgrading.md`) and Marble's (mr-marble `docs/Upgrading.md`).
+
+## Work orders without a work center (December 2026)
+
+A work order's operation is no longer scheduled at a work center that only the routing's draft names. One without a work center is
+not on the schedule, and the work order's Operations say so and what to do.
+
+A routing is released only when each of its operations has a work center or the new tick **Needs no work center**. How to find
+these orders and routings, and what to do with a release that waits for approval: mr-mantle `docs/Upgrading.md`.
+
+## All day events that repeat (December 2026)
+
+The repeat of an all day event was not made from the event's own day. Weekly with no weekday chosen repeated on Saturday, monthly on
+the 1st, or on the first or last Saturday. It is made from its day now, and what was saved before stays as it is. To find these, look
+in Tools, Data at `mantle.work.effort.WorkEffortAndRecurrence` with `allDayStart` not empty: an `rrule` with `BYDAY=SA`, `BYDAY=1SA`,
+`BYDAY=-1SA` or `BYMONTHDAY=1` may be one. Open the event and save its repeat again. For a weekly
+one, first choose the right weekday in place of Saturday.
+
+## The registrations of a cancelled event (December 2026)
+
+**Cancel its registrations**, on the registrations of a cancelled event, runs in the background and needs a grant of its own
+(`BOSS_SVC_MARKETING_EVENT_MANAGE`), for Marketing's events managers and its administrator. Without it the step says that it is
+not authorized and changes nothing. With the server stopped, load the two files:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupServiceGrantsData.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupZRoleRegistry.xml
+```
+
+They write their groups' grants as shipped, so redo a deployment's own changes to those rows afterwards.
+
+## Who confirms for a mailing list (December 2026)
+
+A list's setting **The person confirms each request** now holds for the people whom staff add, and for a list with no policy: staff
+accept nobody there, and the list's confirmation message asks them (mr-mantle `docs/Upgrading.md`). Look at each list's page after the
+upgrade: it says in its policy box what keeps it from asking. Choose **Staff may accept with evidence** on a list for which staff
+go on accepting. **Ask to confirm**, on a member's page, needs `BossSetupServiceGrantsData.xml` loaded, as above.
 
 ## A project's client and an organization's own settings (December 2026)
 
@@ -232,3 +269,54 @@ moqui load location=runtime/components/addon/mr-boss/data/BossAccountingSetupDat
 ```
 
 It writes Accounting's groups and topics as shipped, so redo a deployment's own changes to them afterwards.
+
+## Flow maps from process stories (December 2026)
+
+Insights' flow editors make a flow map from a process story of the server's components. The new operation and the
+framework's permission to read those stories (`HEMP_STORY_VIEW`) are in the setup data: until it is loaded, a flow editor
+finds an empty list that says which permission is missing. With the server stopped, load the framework's permission first,
+then the flow editors' grants:
+
+```
+moqui load location=runtime/components/base/framework/data/SecurityTypeData.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupData12DeliveryAlertsAndFlows.xml
+```
+
+They write their permissions and groups as shipped, so redo a deployment's own changes to them afterwards. No map that
+exists changes.
+
+## The notice of a high priority order opens the order (December 2026)
+
+It named a page of an app that is not there. The Sales setup data has the link now:
+
+```
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupSalesData.xml
+```
+
+It writes the setup rows of Sales as shipped, so redo a deployment's own changes to them afterwards.
+
+## The notice of a customer's invoice to approve opens the invoice (December 2026)
+
+A customer's invoice or credit that waits for another person is sent to who may approve it. Mantle has the notice's topic, and the
+Accounting setup data its link. With the server stopped, load both, in this order:
+
+```
+moqui load location=runtime/components/addon/mr-mantle/data/15-seed-initial/Accounting.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossAccountingSetupData.xml
+```
+
+They write Accounting's groups and topics, Mantle's accounting jobs and its payment reminder's email as shipped, so redo a deployment's
+own changes to them afterwards.
+
+## The notice of what was decided on a quote opens the quote (December 2026)
+
+Who asked for a quote's approval, and its owner, are told what was decided and why. Mantle has the notice's topic, and the Sales setup
+data its link. With the server stopped, load both, in this order:
+
+```
+moqui load location=runtime/components/addon/mr-mantle/data/15-seed-initial/Notifications.xml
+moqui load location=runtime/components/addon/mr-boss/data/BossSetupSalesData.xml
+```
+
+They write Mantle's topics and email templates and the setup rows of Sales as shipped, so redo a deployment's own changes to them
+afterwards.

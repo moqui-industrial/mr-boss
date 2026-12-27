@@ -68,6 +68,39 @@ occurrences, those changed on their own and its last one go along by their place
 approver waits for the approval; the others are booked at once. A booking's **Cancel the booking** frees it. Calendar >
 Rooms and equipment shows the schedules of the rooms and equipment and books them.
 
+### Sharing a calendar
+
+**Settings**, **Calendars** lists your calendars and those you manage, each with whom it is shared with. **Share** opens one to a
+person, to see only when you are busy, to read, to change its events or to manage it.
+
+When you leave, each calendar you shared gets a new owner. The new owner reads all of its events, also the private ones, even if
+you shared only the busy times. Your default calendar (marked **Default**) stays yours, so keep what is private there. Making
+another calendar the default changes which one stays. Whoever takes a calendar over cannot change the invitations of others in it,
+and you stay the organizer of the events you made.
+
+**Link for anyone** opens a calendar to people without an account. Whoever has the link reads the calendar without signing in,
+and can pass the link on, so send it only to those who should read it. **Make a link** asks:
+
+- **It shows**: only the busy times, with no title, place or people, or all the details of the events. An event that is
+  private to the people on it shows as busy either way.
+- **Last day**: the link stops after it. Without one it goes on until you end it.
+- **Password**: asked of whoever opens the link. Send it another way than the link.
+
+The card then shows the address with a copy button. **Change the link** changes what it shows, its last day and its
+password. **New address** makes a new one, and the one you sent stops at once. **End the link** closes it.
+
+Only the owner of a calendar makes, changes and copies its link. For an organization's calendar that is whoever manages
+it. Someone else who manages your calendar sees that it has a link and may end it, but does not see the address. Who may
+only edit the calendar sees nothing of it. A link that a program made shows here too.
+
+When a calendar is handed to a new owner, as after someone leaves, its link ends. The new owner can make a new one and send
+it to those who used the old one.
+
+The links of your own calendars also end when your account is closed for good: when it is disabled, or its end date comes. A lock
+for a while after wrong passwords ends nothing. Someone else who manages your calendar then sees no link and cannot make one, until
+the calendar is handed to a new owner. If the account opens again, make new links. The link of an organization's calendar goes on,
+whoever made it.
+
 ### With Assist
 
 Assist works this calendar with you: ask what is on, when three people and a room are free for an hour, or to make,

@@ -76,6 +76,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- P8: an emergency contact added, changed or ended (the person and an HR editor of their employer; Mantle checks) -->
     <transition-include name="storeEmergencyContact" location="component://mr-boss/template/PeopleEmergencyContacts.xml"/>
+    <!-- P23: the pay grades of a pay change -->
+    <transition-include name="choices" location="component://mr-boss/template/PeopleParts.xml"/>
     <!-- the person's records kept past their days (template/RecordHold.xml) -->
     <transition-include name="holdRecords" location="component://mr-boss/template/RecordHold.xml"/>
     <transition-include name="endRecordHold" location="component://mr-boss/template/RecordHold.xml"/>
@@ -272,7 +274,7 @@ along with this software (see the LICENSE.md file). If not, see
             const opened = employments.find(row => row.partyRelationshipId && row.partyRelationshipId === record.partyRelationshipId) || employments[0] || null
             stateColors = {current: 'positive', future: 'primary', ended: 'grey-8'}
             openedState = opened ? {stateText: opened.stateText, stateColor: stateColors[opened.state] || 'grey-8'} : null
-            captionText = [employments.map(row => [row.jobTitle, row.organizationName].filter(Boolean).join(', ')).join(' · '),
+            captionText = [Array.from(new Set(employments.map(row => [row.jobTitle, row.organizationName].filter(Boolean).join(', ')))).join(' · '),
                 overview.managers?.length ? 'Reports to ' + overview.managers.map(row => row.personName).join(', ') : ''].filter(Boolean).join(' · ')
             employmentRows = employments
             // the employments the record may be opened on (the person's and HR's, each with its id), when there is a choice
@@ -282,14 +284,16 @@ along with this software (see the LICENSE.md file). If not, see
             // P6: the employment changes the user may see, the waiting ones first, and what each changes as text
             changeRows = Array.from(changesFound?.changes || []).slice(0, 10).map(row => Object.assign({}, row, {
                 termsText: row.changeKindEnumId === 'EckSeparation'
-                    ? [row.terminationType, row.terminationReason, row.closeAccount ? ec.l10n.localize('The account closes') : '']
+                    ? [row.terminationType, row.terminationReason, row.closeAccount
+                            ? ec.l10n.localize('The account closes, unless another employer still employs them') : '']
                         .filter(Boolean).join(' · ')
                     // a pay change's salary is opted out of AI (the user's call of Nov 12, 2026): an agent's render names none
                     : row.isPayChange ? (row.salaryText && !sri.isAgentRender() ? 'Salary ' + row.salaryText : 'A new salary')
                     : row.changeKindEnumId === 'EckLeave' ? (row.returnDateText ? 'Returns ' + row.returnDateText : '')
                     : [row.departmentName, row.positionName, row.managerName ? 'manager ' + row.managerName : '', row.facilityName]
                         .filter(Boolean).join(' · '),
-                waitingText: row.approval?.waitingText || (row.accessFailure ? 'Access request failed: ' + row.accessFailure : row.accessWaitsText || ''),
+                waitingText: row.approval?.waitingText || (row.accessFailure ? 'Access request failed: ' + row.accessFailure
+                    : [row.accessWaitsText, row.resourcesWaitText].filter(Boolean).join(' · ')),
                 approvalId: row.approval?.approvalId || null,
                 // P17: the change's lifecycle letter, HR's under People (the print of its preview is People's route)
                 canIssueLetter: !!row.letterOffered && !row.letterIssued && !!sharedLinks?.['Employees/EmploymentLetter']
@@ -554,9 +558,12 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="fromDateText" hide="!employmentRows.some(row =&gt; row.fromDateText)">
                                         <default-field title="Started"><display/></default-field></field>
                                     <field name="stateText"><default-field title="State"><display/></default-field></field>
+                                    <!-- to the employer's HR: the kinds of what they own that waits after a fixed term's end -->
+                                    <field name="resourcesWaitText" hide="!employmentRows.some(row =&gt; row.resourcesWaitText)">
+                                        <default-field title="Waiting for"><display/></default-field></field>
                                     <columns type="mobile">
-                                        <column><field-ref name="organizationName"/><field-ref name="jobTitle"/></column>
-                                        <column><field-ref name="stateText"/></column>
+                                        <column><field-ref name="organizationName"/><field-ref name="jobTitle"/><field-ref name="stateText"/>
+                                            <field-ref name="resourcesWaitText"/></column>
                                     </columns>
                                 </form-list>
                             </widgets>
@@ -857,8 +864,8 @@ along with this software (see the LICENSE.md file). If not, see
                                         </default-field>
                                     </field>
                                     <columns type="mobile">
-                                        <column><field-ref name="changeText"/><field-ref name="effectiveDateText"/><field-ref name="termsText"/></column>
-                                        <column><field-ref name="statusText"/><field-ref name="actions"/></column>
+                                        <column><field-ref name="changeText"/><field-ref name="effectiveDateText"/><field-ref name="termsText"/>
+                                            <field-ref name="waitingText"/><field-ref name="statusText"/><field-ref name="actions"/></column>
                                     </columns>
                                 </form-list>
                             </box-body-nopad>

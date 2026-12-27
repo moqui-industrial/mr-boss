@@ -73,10 +73,17 @@ along with this software (see the LICENSE.md file). If not, see
                 effectiveText: operation.effectiveDate ? when(operation.effectiveDate) : ec.l10n.localize('At once'),
                 reasonText: operation.reason || ec.l10n.localize('No reason given')}) : {}
             steps = Array.from(found?.stepList || []).map(row => Object.assign({}, row, {
-                stepText: row.title + (row.resourceName ? ': ' + row.resourceName : ''),
+                stepText: row.title + (row.resourceName ? ': ' + row.resourceName
+                    : row.nameWithheld ? ': ' + ec.l10n.localize('name not shown, you have no access to these') : ''),
                 ownerText: row.participant ? row.ownerApp : 'Account',
                 outcomeText: [row.reason, row.toUserName ? ec.resource.expand('New owner ${name}', '', {name: row.toUserName}) : ''].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · '),
                 whenText: when(row.completedDate || row.lastAttemptDate)}))
+            // a separation's things are handed on before its date too
+            leaves = Number(operation?.effectiveDate || 0) > Number(ec.user.nowTimestamp)
+            leaverText = !operation ? '' : leaves
+                ? ec.resource.expand('${name} works here until ${date}. What you hand over now is no longer theirs.', '', {name: operation.userName, date: when(operation.effectiveDate)})
+                : operation.kind === 'disable' ? ec.resource.expand('The account of ${name} is disabled.', '', {name: operation.userName})
+                : ec.resource.expand('${name} no longer works here.', '', {name: operation.userName})
             stateTone = operation?.statusId === 'UlopAttention' ? 'text-warning' : 'text-primary'
         ]]></script>
     </actions>
@@ -135,15 +142,22 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="whenText"><default-field title="When"><display/></default-field></field>
                             <field name="actions">
                                 <default-field title="">
-                                    <link url="retryStep" text="Retry" link-type="hidden-form-link" icon="sym_o_replay" condition="canRetry"
+                                    <!-- one that waited for an operator has not run yet -->
+                                    <link url="retryStep" text="Run" link-type="hidden-form-link" icon="sym_o_play_arrow"
+                                            condition="canRetry &amp;&amp; !attemptCount" confirmation="Run '${stepText}' for ${operation.userName}?"
+                                            parameter-map="{operationId:operationId, stepSeqId:stepSeqId}"/>
+                                    <link url="retryStep" text="Retry" link-type="hidden-form-link" icon="sym_o_replay" condition="canRetry &amp;&amp; attemptCount"
                                             confirmation="Run '${stepText}' again for ${operation.userName}?"
                                             parameter-map="{operationId:operationId, stepSeqId:stepSeqId}"/>
                                     <container-dialog id="TransferOwnership_${stepSeqId}" button-text="Transfer" icon="sym_o_move_up" width="560"
                                             title="New owner of ${stepText}" condition="canTransfer">
-                                        <label type="p" text="${operation.userName} no longer works here. Choose who takes this over: someone of your organizations who can sign in. ${ownerText} checks that they may own it."/>
+                                        <label type="p" text="${leaverText} Choose who takes this over: someone of your organizations who can sign in. ${ownerText} checks that they may own it."/>
+                                        <label type="p" condition="resourceKind === 'calendar'"
+                                                text="The new owner reads all events of this calendar, also the private ones, and changes the ones ${operation.userName} could change."/>
+                                        <!-- the reason is the operator's to give, not the row's outcome -->
                                         <!-- hemp: mr-boss:outline/StaffLeaving#eu0kf -->
                                         <form-single name="TransferOwnership" transition="transferOwnership"
-                                                map="{operationId:operationId, stepSeqId:stepSeqId}">
+                                                map="{operationId:operationId, stepSeqId:stepSeqId, reason:''}">
                                             <field name="operationId"><default-field><hidden/></default-field></field>
                                             <field name="stepSeqId"><default-field><hidden/></default-field></field>
                                             <field name="toUserId">

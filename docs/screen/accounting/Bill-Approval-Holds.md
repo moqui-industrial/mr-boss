@@ -26,6 +26,8 @@ The header shows the supplier's reference, the bill and due dates, the payment t
 action that follows the status:
 
 - **Send for approval** on an incoming bill: it becomes received and the finance approvers are notified.
+  With no one else in the organization who may approve it, the page says that no one was told: the bill waits, so ask
+  someone who may.
 - **Approve bill** on a received bill, for a finance approver: the bill is approved for payment.
 
 Place hold sits beside it. More holds Print, Download PDF, Edit bill, Cancel bill (with a reason), Allocate landed cost
@@ -60,6 +62,10 @@ as its bill, and Apply applies a paid advance to one of the employee's claims ap
 
 ### Approvals
 
-Approvals lists what is waiting for your decision in Accounting: bills to approve, holds whose release is asked for,
-payment runs to approve, spending a budget stop refused and orders held for credit. Opening a row opens its record,
-where the decision is made; the decision marks the row read.
+Approvals lists what is waiting for your decision in Accounting: bills to approve, customer invoices and credits sent
+for approval, holds whose release is asked for, payment runs to approve, spending a budget stop refused and orders held
+for credit. Opening a row opens its record, where the decision is made; the decision marks the row read.
+
+A customer invoice or credit that needs an approver has **Send for approval** on its page for an editor who may not
+approve it: the finance approvers who may open it are notified and the draft stays as it is until one of them approves it.
+When nobody who works for the organization may approve it, the page says that no one was told: ask someone who may.
