@@ -189,9 +189,10 @@ along with this software (see the LICENSE.md file). If not, see
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.KnowledgeServices.get#VersionDiff').parameters({wikiPageId: wikiPageId || null,
                 wikiSpaceId: wikiSpaceId || null, pagePath: pagePath || '', fromVersionName: fromVersionName || null,
-                toVersionName: toVersionName || null}).call()
+                toVersionName: toVersionName || null, wikiPageReviewId: wikiPageReviewId || null}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {fromVersionName: out.fromVersionName, toVersionName: out.toVersionName,
-                fromShort: out.fromShort, toShort: out.toShort, html: out.html, stats: out.stats})
+                fromShort: out.fromShort, toShort: out.toShort, html: out.html, stats: out.stats, boardList: out.boardList, basedText: out.basedText,
+                comparedVersionName: out.comparedVersionName})
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
@@ -274,9 +275,9 @@ along with this software (see the LICENSE.md file). If not, see
         <actions><script><![CDATA[
             const out = ec.service.sync().name('org.moqui.resource.WikiServices.create#WikiBoard').parameters({wikiSpaceId: wikiSpaceId || '',
                 pageName: pageName || ''}).call()
-            const board = (ec.factory.getConfValue('comms@app-root') || '/qapps/BasicComms').replace(/\/+$/, '') + '/Boards/Board'
+            const board = ec.resource.script('component://mr-boss/service/ironstone/commons/BoardPage.js')
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {wikiPageId: out.wikiPageId,
-                boardUrl: board + '?wikiPageId=' + encodeURIComponent(out.wikiPageId),
+                boardUrl: board.editorUrl(out.wikiPageId),
                 messageInfos: [{type: 'success', message: ec.resource.expand('Whiteboard ${name} created', '', {name: pageName})}]})
         ]]></script></actions>
         <default-response type="none"/>
@@ -371,7 +372,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="decideReview" method="post">
         <actions><script><![CDATA[
             const out = ec.service.sync().name('ironstone.commons.KnowledgeServices.decide#Review').parameters({wikiPageReviewId: wikiPageReviewId || '',
-                decision: decision || '', decisionNote: decisionNote || null}).call()
+                decision: decision || '', decisionNote: decisionNote || null, comparedVersionName: comparedVersionName || null}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {statusId: out.statusId, publishedVersionName: out.publishedVersionName,
                 messageInfos: [{type: 'success', message: ec.l10n.localize(out.statusId === 'WprApproved' ? 'Approved and published' : 'Changes requested')}]})
         ]]></script></actions>
@@ -457,9 +458,11 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <render-mode><text type="qvue" location="component://mr-boss/screen/Commons/Knowledge.qvue" template="false"/>
             <!-- the terminal: KnowledgeTui, the plain screen beside this one, on the same space and page (in ProjectDetail's Docs tab the
-                hidden KnowledgeTui ProjectDetail mounts beside it, on the project) -->
+                hidden KnowledgeTui ProjectDetail mounts beside it, on the project); show and review are no parameters of this screen, as
+                its links would then keep them -->
             <text type="tui"><![CDATA[${JSON.stringify([{t: "dynamicContainer", id: "KnowledgeTui", url: sri.buildUrl("../KnowledgeTui")
                 .addParameters({wikiSpaceId: wikiSpaceId || null, pagePath: pagePath || null, wikiPageId: wikiPageId || null,
+                    show: ec.context.get("show") || null, review: ec.context.get("review") || null,
                     workEffortId: ec.context.get("inProjectDetail") ? (ec.context.get("projectTabId") || workEffortId || null) : null}).getUrlWithParams()}])}]]></text></render-mode>
     </widgets>
 </screen>

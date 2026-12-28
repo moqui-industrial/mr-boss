@@ -23,7 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
     previewed per case on BulkReply. -->
 <!-- hemp: mr-boss:outline/CaseList -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Cases" default-menu-index="1">
+        default-menu-title="Cases" update-in-place="true" default-menu-index="1">
     <parameter name="view"/>
     <parameter name="text"/>
     <parameter name="requestCategoryId"/>
@@ -82,7 +82,6 @@ along with this software (see the LICENSE.md file). If not, see
                     statusCategoryEnumId:statusCategoryEnumId, bandEnumId:bandEnumId, customerPartyId:customerPartyId,
                     assigneePartyId:assigneePartyId, requestTypeEnumId:requestTypeEnumId, recordTagDefinitionId:recordTagDefinitionId,
                     pageIndex:pageIndex, pageSize:pageSize, customFind:customFind}"/>
-        <script>ec.message.clearErrors()</script>
         <set field="cases" from="found?.cases || []"/>
         <set field="casesCount" from="found?.casesCount"/>
         <set field="casesPageIndex" from="found?.casesPageIndex"/>
@@ -98,7 +97,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="can.caseEdit">
             <service-call name="ironstone.customerservice.ChannelServices.find#HeldRequests" out-map="heldOut" transaction="force-new"
                     ignore-error="true" in-map="{appRoot:appRoot, countOnly:true}"/>
-            <script>ec.message.clearErrors()</script>
             <set field="heldCount" from="Number(heldOut?.heldCount || 0)"/>
         </if>
         <!-- the board's columns and the row's moves: the default workflow's statuses in order, draft left out -->
@@ -110,8 +108,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="boardLabels" from="Object.fromEntries(statusOptions.map((option) =&gt; [option.key, ec.l10n.localize(option.text)]))"/>
         <set field="filtered" from="!!(text || requestCategoryId || statusCategoryEnumId || bandEnumId || customerPartyId
                 || assigneePartyId || requestTypeEnumId || recordTagDefinitionId)"/>
-        <set field="emptyText" from="filtered ? 'No case matches these filters.' : found?.view === 'slaRisk'
-                ? 'SLA risk shows once service levels are set up.' : found?.view === 'mine'
+        <set field="emptyText" from="filtered ? 'No case matches these filters.' : ['slaRisk', 'breached'].includes(found?.view)
+                ? 'No case here. Service levels, once set up, give a case the times it is held to.' : found?.view === 'mine'
                 ? 'No case is assigned to you. New/unassigned lists the cases waiting for someone.'
                 : 'No case in this view.'"/>
     </actions>
@@ -150,7 +148,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <!-- hemp: mr-boss:outline/CaseList#eci8h -->
                             <form-single name="BulkAssign" transition="bulkCases">
                                 <field name="operation" from="'assign'"><default-field><hidden/></default-field></field>
-                                <field name="assigneePartyId">
+                                <field name="toAssigneePartyId">
                                     <default-field title="Assignee" tooltip="Empty unassigns them">
                                         <drop-down allow-empty="true">
                                             <dynamic-options transition="choices" server-search="true" min-length="0"

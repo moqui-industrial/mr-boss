@@ -32,7 +32,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="appRoot === 'Maintenance' &amp;&amp; maintenanceEquipment == null">
             <service-call name="ironstone.maintenance.EquipmentServices.get#Equipment" in-map="{assetId:assetId}"
                     out-map="maintenanceEquipment" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="found" from="appRoot === 'Maintenance' ? maintenanceEquipment : null"/>
         <set field="asset" from="found?.asset || {}"/>
@@ -44,6 +43,8 @@ along with this software (see the LICENSE.md file). If not, see
                 .filter((r) =&gt; r[1]).map((r) =&gt; ({label: r[0], value: String(r[1])}))"/>
         <set field="warrantyRows" from="[['Through', asset.warrantyThruDate], ['Warrantor', asset.warrantyPartyName]]
                 .filter((r) =&gt; r[1]).map((r) =&gt; ({label: r[0], value: String(r[1])}))"/>
+        <!-- the user is given this record by the service that read it, so its form may be filled in with others (Entity-Watch.md) -->
+        <script>if (found?.asset) ec.entity.watchRecord('mantle.product.asset.Asset', asset.assetId)</script>
         <set field="editValues" from="{assetId: asset.assetId, assetName: asset.assetName, serialNumber: asset.serialNumber,
                 softIdentifier: asset.softIdentifier, classEnumId: asset.classEnumId, parentAssetId: asset.parentAssetId,
                 warrantyThruDate: asset.warrantyThruDate || null, warrantyPartyId: asset.warrantyPartyId, comments: asset.comments,
@@ -105,7 +106,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-dialog id="EditEquipmentDialog" button-text="Edit equipment" title="Edit ${asset.assetName}"
                             icon="sym_o_edit" width="760" type="primary" condition="found.canEdit">
                         <!-- hemp: mr-boss:outline/EquipmentRecord#euwr3 -->
-                        <form-single name="EditEquipment" transition="storeEquipment" map="editValues">
+                        <form-single name="EditEquipment" transition="storeEquipment" map="editValues" co-edit="mantle.product.asset.Asset">
                                 <field name="assetId">
                                     <default-field>
                                         <hidden/>
@@ -201,7 +202,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </field>
                                 <field name="moveToFacilityId">
                                     <default-field title="To facility">
-                                        <drop-down allow-empty="false">
+                                        <drop-down>
                                             <dynamic-options transition="choices" server-search="true" min-length="0"
                                                     parameter-map="{choice:'parentFacilities', selected:moveToFacilityId}"/>
                                         </drop-down>

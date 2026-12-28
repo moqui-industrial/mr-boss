@@ -52,9 +52,14 @@ feature("the demo's review waits on john.doe in To do and on the page, and opens
         const found = sys(() => call("ironstone.commons.KnowledgeServices.find#Reviews", { filter: "toDo" })).reviewList
         const demo = found.find((row) => row.wikiPageReviewId === "BOSS_DEMO_WPR_RELEASE")
         const diff = get("diff", { wikiPageId: demo.wikiPageId, fromVersionName: demo.baseVersionName, toVersionName: demo.versionName })
-        return { toDo, demo, diff, list: render("Knowledge/Review") }
+        // the list of a terminal decides nothing (its condition, as a screen without a terminal's template is rendered in one mode)
+        const links = MNode.parse("component://mr-boss/screen/Commons/Knowledge/Review.xml").descendants("link")
+        const offered = (text, inTerminal) => ec.resource.condition(links.find((link) => link.attribute("text") === text).attribute("condition"), "",
+            { canDecide: true, inTerminal })
+        return { toDo, demo, diff, list: render("Knowledge/Review"), terminal: ["Approve", "See the change"].map((text) => offered(text, true)),
+            approvals: links.filter((link) => link.attribute("url") === "decideReview").length }
     },
-    then({ toDo, demo, diff, list }) {
+    then({ toDo, demo, diff, list, terminal, approvals }) {
         toDo.map((row) => row.wikiPageReviewId) == ["BOSS_DEMO_WPR_RELEASE"]
         demo.canDecide
         demo.baseVersionName == "02"
@@ -68,6 +73,11 @@ feature("the demo's review waits on john.doe in To do and on the page, and opens
         list.status == 200
         list.output.includes("Release process")
         list.output.includes("To do")
+        // in a browser the list approves; the change is a terminal's way, whose list has no Approve
+        list.output.includes("Knowledge/Review/decideReview")
+        !list.output.includes("See the change")
+        terminal == [false, true]
+        approvals == 1
     },
 })
 
@@ -134,6 +144,26 @@ feature("joe.developer asks john.doe; John refuses from the tray with what to ch
     },
 })
 
+feature("a review that is asked for without a link, as for an article drafted from a discussion, opens the page too, also after a load of the framework's seed data", {
+    when() {
+        // the topic as the framework's seed data has it, which an upgrade loads again
+        const topic = MNode.parse("component://framework/entity/ResourceEntities.xml").descendants("moqui.security.user.NotificationTopic")
+            .find((row) => row.attribute("topic") === "WikiPageReview")
+        const loaded = sys(() => ec.entity.makeDataLoader().xmlText(`<entity-facade-xml type="seed">${topic}</entity-facade-xml>`).load())
+        const wikiPageId = pageId("BOSSKB", "Onboarding")
+        const id = as("joe.developer", () => sys(() => call("org.moqui.resource.WikiServices.request#WikiPageReview", { wikiPageId, reviewerUserId: "EX_JOHN_DOE" })))
+            .wikiPageReviewId
+        const tray = approvalFor(id)
+        const cancelled = as("joe.developer", () => post("cancelReview", { wikiPageReviewId: id }))
+        return { wikiPageId, loaded, tray, cancelled }
+    },
+    then({ wikiPageId, loaded, tray, cancelled }) {
+        loaded == 1
+        tray.linkText == `/qapps/Commons/Knowledge?wikiPageId=${wikiPageId}&review=open`
+        cancelled.errors == ""
+    },
+})
+
 feature("on the page: the review is the reviewer's to decide, and a note is not reviewed", {
     when() {
         const expenses = pageId("BOSSKB", "Policies/Expenses")
@@ -141,6 +171,7 @@ feature("on the page: the review is the reviewer's to decide, and a note is not 
         const id = requested.json.wikiPageReviewId
         const notMine = as("joe.developer", () => post("decideReview", { wikiPageReviewId: id, decision: "approve" }))
         const bob = as("bob.developer", () => ({ view: get("page", { wikiPageId: expenses }).json.page,
+            compared: get("diff", { wikiPageId: expenses, wikiPageReviewId: id }),
             changes: post("decideReview", { wikiPageReviewId: id, decision: "changes", decisionNote: "Say which meals count" }) }))
         const note = as("joe.developer", () => post("requestReview", { wikiPageId: pageId("NOTES_ORG_ZIZI_JD", "Conference talk draft") }))
         return { requested, notMine, bob, note, review: review(id), page: pageRow(expenses) }
@@ -150,12 +181,106 @@ feature("on the page: the review is the reviewer's to decide, and a note is not 
         notMine.errors.includes("This review is not yours to decide")
         bob.view.reviews.length == 1
         bob.view.reviews[0].canDecide
+        // the page's first version, with none published, is shown whole: it is approved beside that alone
+        bob.compared.errors == ""
+        [bob.compared.json.fromShort, bob.compared.json.toVersionName] == [null, review.versionName]
+        bob.compared.json.html.includes("moqui-diff")
+        bob.compared.json.stats.insertions > 0 && bob.compared.json.stats.deletions == 0
+        bob.compared.json.basedText == `Version ${bob.compared.json.toShort}, the first of this page`
         bob.changes.errors == ""
         bob.changes.json.messageInfos[0].message == "Changes requested"
         review.statusId == "WprChangesRequested"
         page.publishedVersionName == null
         // a note is not reviewed
         note.errors.includes("A note is not reviewed")
+    },
+})
+
+// what the pictures of a compare draw: the width of each one's shapes, the background left out; null without a picture
+const drawn = (compared) => Array.from(compared.json.boardList || []).map((board) => {
+    const [kind, data] = String(board.previewUrl || "").split(",")
+    if (kind !== "data:image/svg+xml;base64") return null
+    return Array.from(String.fromCharCode(...StringUtilities.base64Decode(data)).matchAll(/<g [^>]*><rect width="(\d+)"/g)).map((found) => Number(found[1]))
+})
+const draw = (id, width) => sys(() => call("org.moqui.resource.WikiServices.update#WikiPage", { wikiSpaceId: "BOSSKB", wikiPageId: id, pageName: pageRow(id).pagePath,
+    pageText: JSON.stringify({ type: "excalidraw", version: 2, appState: {}, files: {},
+        elements: [{ id: "a", type: "rectangle", x: 0, y: 0, width, height: 40, version: width, versionNonce: 1 }] }) })).versionName
+
+feature("a whiteboard's review shows the pictures of its versions, each drawn from what that version holds, and none of its scene as text", {
+    when() {
+        const id = post("createBoard", { wikiSpaceId: "BOSSKB", pageName: "Review board" }).json.wikiPageId
+        const first = get("page", { wikiPageId: id }).json.page.currentVersionName
+        const saved = draw(id, 90)
+        const requested = post("requestReview", { wikiPageId: id, reviewerUserIds: "ORG_ZIZI_BD" })
+        const bob = as("bob.developer", () => ({ compared: get("diff", { wikiPageId: id, wikiPageReviewId: requested.json.wikiPageReviewId }),
+            approved: post("decideReview", { wikiPageReviewId: requested.json.wikiPageReviewId, decision: "approve" }) }))
+        const published = pageRow(id).publishedVersionName
+        // a copy has the files of the board it was made from, and versions of its own that start at 01 again
+        draw(id, 70)
+        made.boardCopy = post("duplicatePage", { wikiPageId: id, toWikiSpaceId: "BOSSKB", toPageName: "Review board copy" }).json.wikiPageId
+        const ofCopy = post("requestReview", { wikiPageId: made.boardCopy, reviewerUserIds: "ORG_ZIZI_BD" })
+        const copy = as("bob.developer", () => get("diff", { wikiPageId: made.boardCopy, wikiPageReviewId: ofCopy.json.wikiPageReviewId }))
+        // a version that is no board has no picture, and the other one keeps its own
+        sys(() => call("org.moqui.resource.WikiServices.get#WikiPageInfo", { wikiPageId: id }).pageReference.putText("no board"))
+        const broken = get("diff", { wikiPageId: id })
+        return { first, saved, requested, bob, published, copy, broken, removed: post("deletePage", { wikiPageId: id }) }
+    },
+    then({ first, saved, requested, bob, published, copy, broken, removed }) {
+        requested.errors == ""
+        bob.compared.errors == ""
+        bob.compared.json.boardList.map((board) => board.versionName) == [first, saved]
+        drawn(bob.compared) == [[], [90]]
+        [bob.compared.json.html, bob.compared.json.stats] == ["", {}]
+        !bob.compared.output.includes("rectangle")
+        bob.approved.errors == ""
+        published == saved
+        copy.json.boardList.map((board) => board.versionName) == ["01"]
+        drawn(copy) == [[70]]
+        broken.errors == ""
+        drawn(broken) == [[70], null]
+        removed.errors == ""
+    },
+})
+
+feature("the picture of a whiteboard's version says what it leaves out: pages embedded in it, links and pictures that are not drawn", {
+    when() {
+        const compare = (elements, files) => {
+            const id = post("createBoard", { wikiSpaceId: "BOSSKB", pageName: "Left out" }).json.wikiPageId
+            const errors = sys(() => call("org.moqui.resource.WikiServices.update#WikiPage", { wikiSpaceId: "BOSSKB", wikiPageId: id, pageName: "Left out",
+                pageText: JSON.stringify({ type: "excalidraw", version: 2, appState: {}, files: files || {},
+                    elements: elements.map((one, at) => ({ id: "e" + at, x: at * 50, y: 0, width: 40, height: 40, version: 1, versionNonce: 1, ...one })) }) }))
+            const board = Array.from(get("diff", { wikiPageId: id }).json.boardList || []).pop()
+            post("deletePage", { wikiPageId: id })
+            return { errors, text: board.notShownText, svg: String.fromCharCode(...StringUtilities.base64Decode(board.previewUrl.split(",")[1])) }
+        }
+        return {
+            hidden: compare([{ type: "embeddable", link: "https://example.org/embedded" }, { type: "image", fileId: "f" }, { type: "ellipse", link: "https://example.org/linked" }],
+                { f: { attachmentName: "drawing.svg", mimeType: "image/svg+xml" } }),
+            plain: compare([{ type: "rectangle", opacity: 20 }, { type: "text", text: "Seen" }, { type: "frame", name: "The plan" }]),
+        }
+    },
+    then({ hidden, plain }) {
+        hidden.text == "The picture leaves out: embedded pages (1, https://example.org/embedded), links (1, https://example.org/linked), pictures (1). Open the board to see them."
+        !hidden.svg.includes("example.org")
+        plain.text == ""
+        // as faint as on the board, and with the name of the frame, which it shows as well
+        plain.svg.includes('opacity="0.2"') && plain.svg.includes(">The plan<")
+    },
+})
+
+feature("a whiteboard moved to a git space has the pictures of its versions there, whose names are new", {
+    requires: ["git"],
+    when() {
+        draw(made.boardCopy, 50)
+        const moved = post("movePage", { wikiPageId: made.boardCopy, toWikiSpaceId: "BOSSENG", toParentPath: "" })
+        const compared = get("diff", { wikiPageId: made.boardCopy })
+        return { moved, compared, removed: post("deletePage", { wikiPageId: made.boardCopy }) }
+    },
+    then({ moved, compared, removed }) {
+        moved.json.replayed
+        compared.json.boardList.every((board) => board.versionName.length == 40)
+        drawn(compared) == [[70], [50]]
+        removed.errors == ""
     },
 })
 
@@ -173,13 +298,25 @@ feature("the one who asked cancels; a review for anyone who may edit goes to the
         const bobView = as("bob.developer", () => get("page", { wikiPageId: pageId("BOSSKB", "Office") }).json.page.reviews)
         const approved = call_("Knowledge/Review/decideReview", { wikiPageReviewId: anyone.json.wikiPageReviewId, decision: "approve", filter: "toDo" }, "post")
         const johnTrayAfter = approvalFor(anyone.json.wikiPageReviewId) != null
+        // another version is published while a review of Office waits: the list names that one, not the one of when it was asked for
+        const officeId = pageId("BOSSKB", "Office")
+        as("joe.developer", () => save(officeId, "# Office\n\nOpen from eight.\n"))
+        const waiting = as("joe.developer", () => post("requestReview", { wikiPageId: officeId, reviewerUserIds: "ORG_ZIZI_BD" })).json.wikiPageReviewId
+        const later = as("joe.developer", () => save(officeId, "# Office\n\nOpen from nine.\n")).json.currentVersionName
+        const publishedLater = post("publishVersion", { wikiPageId: officeId, versionName: later })
         const requestedList = as("joe.developer", () => render("Knowledge/Review", { filter: "requested", status: "any" }))
         const openList = as("joe.developer", () => render("Knowledge/Review", { filter: "requested" }))
-        return { asked, bobTray, bobCancel, cancelled, bobTrayAfter, anyone, johnTray, bobView, approved, johnTrayAfter, requestedList, openList,
-            cancelledReview: review(asked.json.wikiPageReviewId), anyoneReview: review(anyone.json.wikiPageReviewId), office: pageRow(pageId("BOSSKB", "Office")) }
+        const waitingReview = review(waiting)
+        // the page's compare of it is against that one too, and says what an approval takes away
+        const compare = () => as("bob.developer", () => get("diff", { wikiPageId: officeId, wikiPageReviewId: waiting }))
+        const compared = compare()
+        as("joe.developer", () => post("cancelReview", { wikiPageReviewId: waiting }))
+        const decided = compare()
+        return { compared, decided, later, publishedLater, waitingReview, asked, bobTray, bobCancel, cancelled, bobTrayAfter, anyone, johnTray, bobView, approved, johnTrayAfter, requestedList,
+            openList, cancelledReview: review(asked.json.wikiPageReviewId), anyoneReview: review(anyone.json.wikiPageReviewId), office: pageRow(pageId("BOSSKB", "Office")) }
     },
-    then({ asked, bobTray, bobCancel, cancelled, bobTrayAfter, anyone, johnTray, bobView, approved, johnTrayAfter, requestedList, openList, cancelledReview,
-            anyoneReview, office }) {
+    then({ compared, decided, later, publishedLater, waitingReview, asked, bobTray, bobCancel, cancelled, bobTrayAfter, anyone, johnTray, bobView, approved, johnTrayAfter, requestedList,
+            openList, cancelledReview, anyoneReview, office }) {
         asked.errors == ""
         bobTray
         bobCancel.errors.includes("Only the one who asked for a review cancels it")
@@ -201,6 +338,13 @@ feature("the one who asked cancels; a review for anyone who may edit goes to the
         requestedList.output.includes("Approved")
         requestedList.output.includes("Release process")
         !openList.output.includes("Cancelled")
+        publishedLater.errors == ""
+        waitingReview.baseVersionName != later
+        [compared.json.fromVersionName, compared.json.toVersionName] == [later, waitingReview.versionName]
+        compared.json.html.includes("moqui-diff")
+        compared.json.basedText == `Version ${later} was published since this was asked for: approving puts version ${waitingReview.versionName} in its place.`
+        decided.json.html == null && decided.errors.includes("This review was decided already")
+        openList.output.includes(`${waitingReview.versionName} (published ${later})`)
         openList.output.includes("Release process")
     },
 })

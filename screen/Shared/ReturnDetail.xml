@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
 <!-- hemp: mr-boss:outline/ReturnRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Return"
+        default-menu-title="Return" update-in-place="true"
         default-menu-include="false">
     <parameter name="returnId" required="true"/>
     <parameter name="organizationPartyId"/>
@@ -77,17 +77,14 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="appRoot === 'CustomerService'">
             <service-call name="ironstone.customerservice.ReturnServices.get#ReturnDetail"
                     in-map="{appRoot:appRoot, returnId:returnId}" out-map="context" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <set field="returnFound" from="!!returnFound"/>
         </if>
         <!-- Commerce (impl-commerce P8): a return of the user's stores' orders, read only -->
         <if condition="appRoot === 'Commerce'">
             <service-call name="mantle.order.StoreOperationsServices.get#StoreReturn" in-map="{returnId:returnId}"
                     out-map="storeReturn" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <set field="storeReturn" from="storeReturn?.returnHeader ? storeReturn : null"/>
             <service-call name="ironstone.commerce.ContextServices.get#OperationLinks" out-map="linksOut" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <set field="operationLinks" from="linksOut?.links || {}"/>
         </if>
         <if condition="appRoot === 'Purchasing'">

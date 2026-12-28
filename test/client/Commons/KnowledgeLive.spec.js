@@ -152,3 +152,106 @@ feature("nothing takes the page away from who is typing on it, and who may only 
         [reader.following, reader.shown, reader.note.includes("may write")] == ["on", true, false]
     }
 })
+
+feature("a review is compared by the server's word on what an approval takes away, and is decided in the dialog once that is shown", {
+    when() {
+        return page.evaluate(async () => {
+            const screen = vm.$refs.screen
+            const request = moqui.request
+            const [asked, decided] = [[], []]
+            let answer
+            moqui.request = (url, options) => {
+                const name = url.split("/").pop()
+                if (name === "decideReview") { decided.push(options.params); return Promise.reject({status: 400}) }
+                if (name !== "diff") return name === "history" ? Promise.resolve({json: {versionList: []}}) : request(url, options)
+                asked.push(options.params)
+                return new Promise((resolve, reject) => { answer = {resolve: json => resolve({json}), reject} })
+            }
+            const wait = async () => { for (let at = 0; at < 6; at++) await settle() }
+            const buttons = (within, text) => Array.from(document.querySelectorAll(within + " button")).some(one => one.textContent.includes(text))
+            const now = () => ({approve: buttons(".q-dialog", "Approve and publish"),
+                told: document.body.textContent.includes("Version 04 was published")})
+            const out = {}
+            const review = {wikiPageReviewId: "R1", versionName: "03", baseVersionName: "01", canDecide: true, requestedByName: "Ana"}
+            // on the page itself it is only looked at, or sent back
+            screen.page.reviews = [{...review, statusId: "WprRequested"}]
+            await wait()
+            out.onPage = ["See the changes", "Request changes", "Approve and publish"].map(text => buttons("#app", text))
+            screen.openReviewCompare(review)
+            await wait()
+            out.before = now()
+            out.first = asked[0]
+            answer.resolve({html: "<p>change</p>", fromShort: "04", toShort: "03", basedText: "Version 04 was published since", comparedVersionName: "04"})
+            await wait()
+            out.shown = now()
+            // another version is published, which the page is told of: it is compared with that before it can be approved
+            asked.length = 0
+            screen.entityChanged({paths: ["/apps/Commons/Knowledge/page"]})
+            await wait()
+            out.told = {asked: asked.map(one => one.wikiPageReviewId), approve: now().approve}
+            answer.resolve({html: "<p>change</p>", fromShort: "05", toShort: "03", comparedVersionName: "05"})
+            await wait()
+            // the approval says what the change was compared with, and is refused when another is published by then: compared again
+            screen.decide(review, "approve")
+            await wait()
+            out.stale = {decided, asked: asked.length, approve: now().approve}
+            answer.resolve({html: "<p>change</p>", fromShort: "05", toShort: "03", comparedVersionName: "05"})
+            await wait()
+            // other versions are compared: the review's buttons go, also when its own answer comes after theirs
+            screen.compare("01", "02")
+            await wait()
+            answer.resolve({html: "<p>other</p>", fromShort: "01", toShort: "02"})
+            await wait()
+            out.other = now()
+            screen.openReviewCompare(review)
+            await wait()
+            const late = answer
+            screen.compare("01", "02")
+            await wait()
+            answer.resolve({html: "<p>other</p>", fromShort: "01", toShort: "02"})
+            late.resolve({html: "<p>change</p>", fromShort: "04", toShort: "03", basedText: "Version 04 was published since"})
+            await wait()
+            out.late = Object.assign(now(), {html: screen.diff.html})
+            // a whiteboard's versions are pictures: it is approved beside the picture of the one asked about, which must be there
+            const picture = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>')
+            out.boards = []
+            for (const previewUrl of [picture, null, "data:image/svg+xml,broken"]) {
+                screen.openReviewCompare(review)
+                await wait()
+                const failed = new Promise(resolve => document.addEventListener("error", resolve, {capture: true, once: true}))
+                answer.resolve({html: "", stats: {}, boardList: [{versionName: "01", shortName: "01", previewUrl: picture}, {versionName: "03", shortName: "03", previewUrl}]})
+                await wait()
+                if (previewUrl && previewUrl !== picture) { await failed; await wait() }
+                out.boards.push([document.querySelectorAll(".q-dialog img").length, now().approve, buttons(".q-dialog", "Request changes")])
+            }
+            // and with what the picture leaves out
+            screen.openReviewCompare(review)
+            await wait()
+            answer.resolve({html: "", stats: {}, boardList: [{versionName: "03", shortName: "03", previewUrl: picture, notShownText: "The picture leaves out: pictures (1)."}]})
+            await wait()
+            out.leftOut = [document.querySelector(".q-dialog").textContent.includes("The picture leaves out: pictures (1)."), now().approve]
+            screen.openReviewCompare(review)
+            await wait()
+            answer.reject({status: 400})
+            await wait()
+            out.refused = now()
+            screen.page.reviews = []
+            screen.history.open = false
+            moqui.request = request
+            return out
+        })
+    },
+    then({first, onPage, before, shown, told, stale, other, late, boards, leftOut, refused}) {
+        onPage == [true, true, false]
+        [first.wikiPageReviewId, first.fromVersionName] == ["R1", undefined]
+        before == {approve: false, told: false}
+        shown == {approve: true, told: true}
+        told == {asked: ["R1"], approve: false}
+        stale == {decided: [{wikiPageReviewId: "R1", decision: "approve", comparedVersionName: "05"}], asked: 2, approve: false}
+        leftOut == [true, true]
+        other == {approve: false, told: false}
+        late == {approve: false, told: false, html: "<p>other</p>"}
+        boards == [[2, true, true], [1, false, true], [1, false, true]]
+        refused == {approve: false, told: false}
+    }
+})

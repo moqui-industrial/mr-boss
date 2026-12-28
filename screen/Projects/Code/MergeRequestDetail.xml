@@ -126,6 +126,8 @@ along with this software (see the LICENSE.md file). If not, see
             reviewerOptions = detail.reviewerOptions || []
             methodOptions = detail.methodOptions || []
             commitMessage = detail.mergeMethodEnumId === 'GmmSquash' ? detail.squashMessage : detail.mergeMessage
+            // the user is given this record by the service that read it, so its form may be filled in with others (Entity-Watch.md)
+            ec.entity.watchRecord('moqui.resource.GitMergeRequest', mergeRequestId)
             editValue = {mergeRequestId: mergeRequestId, title: mr.title, description: mr.description || '', targetRef: mr.targetRef}
             mergeValue = {mergeRequestId: mergeRequestId, mergeMethodEnumId: detail.mergeMethodEnumId, commitMessage: commitMessage, deleteSourceBranch: mr.deleteSourceBranch ? 'Y' : 'N'}
             targetOptions = []
@@ -167,8 +169,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container style="row items-start q-col-gutter-x-md q-col-gutter-y-sm">
                     <container style="col-12 col-md m-record-title">
                         <container style="row items-center no-wrap">
-                            <render-mode><text type="qvt"><![CDATA[<q-chip dense square class="q-ma-none q-mr-sm text-mono m-tonal text-${mr.statusColor}" icon="${mr.statusIcon}">${WebUtilities.encodeHtml(mr.numText)}</q-chip>]]></text>
-                                <text type="tui"><![CDATA[${JSON.stringify({t: "text", id: "MergeRequestNum", style: "strong", text: mr.numText})}]]></text></render-mode>
+                            <status-chip id="MergeRequestNum" text="${mr.numText}" color="${mr.statusColor}" icon="${mr.statusIcon}" style="q-mr-sm text-mono"/>
                             <label text="${mr.title}" type="h5" style="${mr.isOpen ? '' : 'm-muted'}"/>
                         </container>
                     </container>

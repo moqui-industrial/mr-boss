@@ -35,9 +35,8 @@ const intervals = {
     q: {period: "quarter", label: "Quarter", previous: "the quarter before"},
     y: {period: "year", label: "Year", previous: "the year before"}
 }
-const {blank} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
+const {blank, unique} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const L = text => ec.l10n.localize(text)
-const unique = list => Array.from(new Set(list.filter(Boolean)))
 const now = () => Number(ms(ec.user.nowTimestamp))
 // a number from a decimal or number (a decimal refuses valueOf, so never Number() or + of one)
 const num = value =>
@@ -47,7 +46,8 @@ const dateText = millis => ec.l10n.format(new Date(millis), "d MMM yyyy")
 const stampText = millis => ec.l10n.format(new Date(millis), "d MMM yyyy HH:mm")
 const money = (value, currencyUomId) =>
     value == null ? "" : ec.l10n.formatCurrency(lib.money(String(value), currencyUomId), currencyUomId)
-const plain = value => (value == null ? "" : String(Math.round(num(value) * 100) / 100))
+// an amount for the CSV, rounded to its currency's digits
+const plain = (value, currencyUomId) => (value == null ? "" : String(num(lib.money(String(value), currencyUomId))))
 const percentText = value => (value == null ? "" : ec.l10n.format(toDecimal(String(value)), "0.#") + "%")
 const changeOf = (current, previous) => (previous ? Math.round((1000 * (current - previous)) / Math.abs(previous)) / 10 : null)
 const storeName = productStoreId => one("mantle.product.store.ProductStore", {productStoreId})?.storeName || productStoreId || ""
@@ -313,15 +313,15 @@ function onlineSales(p) {
     )
     for (const row of rows.concat(totalRows))
         Object.assign(row, {
-            grossCsv: plain(row.grossSales),
-            discountCsv: plain(row.discountTotal),
-            netCsv: plain(row.netSales),
-            invoicedCsv: plain(row.invoicedNet),
-            averageCsv: row.averageOrder == null ? "" : plain(row.averageOrder),
+            grossCsv: plain(row.grossSales, row.currencyUomId),
+            discountCsv: plain(row.discountTotal, row.currencyUomId),
+            netCsv: plain(row.netSales, row.currencyUomId),
+            invoicedCsv: plain(row.invoicedNet, row.currencyUomId),
+            averageCsv: row.averageOrder == null ? "" : plain(row.averageOrder, row.currencyUomId),
             orderChangeText: row.orderChange == null ? "" : percentText(row.orderChange),
             netChangeText: row.netChange == null ? "" : percentText(row.netChange)
         })
-    for (const row of topProducts) row.salesCsv = plain(row.sales)
+    for (const row of topProducts) row.salesCsv = plain(row.sales, row.currencyUomId)
     answer.trafficRows = trafficOf(scope, shown.slice(0, 6))
     const tables = [
         {columns: salesColumns, list: scope.stores.length === 1 ? totalRows : storeRows.concat(totalRows)},
@@ -464,7 +464,7 @@ function cartRecovery(p) {
         Object.assign({}, row, {
             storeName: name,
             recoveredText: money(row.recoveredValue, row.currencyUomId),
-            recoveredCsv: plain(row.recoveredValue)
+            recoveredCsv: plain(row.recoveredValue, row.currencyUomId)
         })
     const rows = Array.from(found.rows || [])
         .filter(keep)
@@ -522,8 +522,8 @@ function promotionUse(p) {
             promoCode: row.promoCode || (row.productStoreId ? L("Automatic") : ""),
             discountText: money(row.discount, row.currencyUomId),
             netText: money(row.netSales, row.currencyUomId),
-            discountCsv: plain(row.discount),
-            netCsv: plain(row.netSales),
+            discountCsv: plain(row.discount, row.currencyUomId),
+            netCsv: plain(row.netSales, row.currencyUomId),
             usesLeftText: row.productStoreId ? left(row) : ""
         })
     const rows = Array.from(found.rows || [])
@@ -621,7 +621,9 @@ const operations = {catalogue, onlineSales, homePeriod, cartRecovery, promotionU
 
 // ===== P14: get#ChannelHealth (design §3 ChannelHealth) =====
 // The channel operator's report: Mantle's get#ChannelHealth for the stores and period (COMMERCE_CHANNEL_OPERATE there), its
-// message and feed rows as the screen and the CSV show them.
+// message and feed rows as the screen and the CSV show them. Without a period it is of the last 30 days, those that Mantle takes
+// with no first day, as the counts that open it have them (Home's Integration errors, Today, Insights); interval names them too.
+const LAST_DAYS = "30d"
 const messageColumns = [
     {field: "storeName", title: "Store"},
     {field: "remoteText", title: "Remote"},
@@ -645,14 +647,18 @@ const feedColumns = [
 function channelHealth(p) {
     const scope = scopeOf(p, {reports: true})
     if (!scope.can.channelOperate) denied("PERMISSION_DENIED", L("Channel health is the channel operator's report"))
-    const {periodInfo, current} = singlePeriod(p)
+    const isLastDays = blank(p.interval) || p.interval === LAST_DAYS
+    // of the last days only the end is said: now, or the end of the day chosen
+    const {periodInfo, current} = singlePeriod(isLastDays ? {...p, interval: "d"} : p)
     const found = scope.storeIds.length
         ? call("mantle.product.StoreChannelServices.get#ChannelHealth", {
               productStoreIds: scope.storeIds,
-              fromDate: new Date(current.from),
+              fromDate: isLastDays ? null : new Date(current.from),
               thruDate: new Date(Math.min(current.thru, now()))
           })
         : {messages: [], feeds: [], totals: {}}
+    const lastDaysText = () =>
+        found.fromDate ? dateText(ms(found.fromDate)) + " – " + dateText(ms(found.thruDate) - 1) : L("Last 30 days")
     const omitted = scope.omitted.slice()
     if (found.truncated) omitted.push(L("More than 10000 messages in this period; the first 10000 are counted."))
     const messages = Array.from(found.messages || [])
@@ -664,7 +670,7 @@ function channelHealth(p) {
         })
     )
     const answer = Object.assign(frame(scope, periodInfo, [], omitted), {
-        periodText: current.text,
+        periodText: isLastDays ? lastDaysText() : current.text,
         messages,
         feeds,
         totals: found.totals || {}

@@ -9,7 +9,8 @@ dispatchers; **Message templates** beside it holds the templates a send may star
 **Draft**, **Awaiting approval**, **Approved**, **Scheduled** (released for a later time), **Sending**, **Paused**,
 **Sample sent** (an A/B test's samples went out; the rest waits for the winner), **Completed**, **Completed with
 failures** and **Cancelled**. The messages an automation sends are its steps, kept with the automation, and are not
-listed here.
+listed here. **Due** finds the ones sending
+now or scheduled within a day, **Failed or uncertain** those with such a delivery.
 
 The list shows the open sends of your organizations as a list, a board by state or a calendar by schedule, filtered by
 name, subject or id, organization, campaign, state, scheduled dates and **Mine** (sends you started).
@@ -71,3 +72,11 @@ variant's counts.
 A topic list of phone numbers makes a text message send, offered when the organization has a ready text sending
 profile. Its one text is at most 1,600 characters; Summary and the approver see its encoding, segments and cost
 estimate. A reply of STOP withdraws the person's consent and suppresses the number.
+
+It goes to the phone that the person's place on the list names, else to the mobile phone, else to the primary one, and needs
+a consent for that phone or for none by name.
+
+The **Purpose** of a text sending profile (Settings, Sending profiles) says what its number sends. With **Promotional**, or
+none, it is for campaigns. A ready profile with **Transactional** sends no campaign: it turns on the text that tells a
+customer of a store that their order shipped, to each one who agreed to text messages, and the provider charges for each.
+Set its quiet hours and its limit an hour when you make it; choose Promotional to stop these texts.

@@ -28,7 +28,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="procedureDetail == null &amp;&amp; recordFound">
             <service-call name="mantle.work.ProcessServices.get#WorkProcess" out-map="procedureDetail"
                     transaction="force-new" ignore-error="true" in-map="{workEffortId:workEffortId}"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="procedure" from="procedureDetail?.procedure || null"/>
         <set field="factRows" from="procedure ? [['Organization', procedure.organizationName], ['Maintenance type', procedure.maintenanceTypeText],
@@ -37,6 +36,8 @@ along with this software (see the LICENSE.md file). If not, see
                 ['Copied from', procedure.sourceWorkEffortId], ['Description', procedure.description]]
                 .filter(row =&gt; row[1]).map(row =&gt; ({label: row[0], value: String(row[1])})) : []"/>
         <set field="findingList" from="procedureDetail?.findingList || []"/>
+        <!-- the user is given this record by the service that read it, so its form may be filled in with others (Entity-Watch.md) -->
+        <script>if (procedure) ec.entity.watchRecord('mantle.work.effort.WorkEffort', workEffortId)</script>
         <set field="headerValues" from="procedure ? {workEffortId: workEffortId, workEffortName: procedure.workEffortName,
                 description: procedure.description, estimatedWorkTime: procedure.estimatedWorkTime,
                 maintenanceTypeEnumId: procedure.maintenanceTypeEnumId, applicableProductId: procedure.applicableProductId,
@@ -54,7 +55,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <label text="An approved procedure goes back to Draft when it is changed; work made earlier keeps its own."
                                     type="p" style="text-caption m-muted" condition="procedure.statusId === 'WeApproved'"/>
                             <!-- hemp: mr-boss:outline/ProcedureRecord#etj8d -->
-                            <form-single name="ProcessHeaderEdit" transition="storeProcedure" map="headerValues">
+                            <form-single name="ProcessHeaderEdit" transition="storeProcedure" map="headerValues" co-edit="mantle.work.effort.WorkEffort">
                                 <field name="workEffortId"><default-field><hidden/></default-field></field>
                                 <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
                                 <field name="description"><default-field title="Description"><text-area rows="3"/></default-field></field>

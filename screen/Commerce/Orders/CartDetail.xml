@@ -51,7 +51,6 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.order.StoreOperationsServices.get#StoreCart" in-map="{orderId:orderId}" out-map="found"
                 transaction="force-new" ignore-error="true"/>
-        <script>ec.message.clearErrors()</script>
         <set field="cart" from="found?.cart || null"/>
         <set field="lines" from="found?.lines || []"/>
         <set field="checkout" from="found?.checkout || null"/>
@@ -61,7 +60,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="cart">
             <service-call name="mantle.order.StoreOperationsServices.get#CartRecovery" out-map="recoveryOut" transaction="force-new"
                     ignore-error="true" in-map="{orderId:orderId, preview:!!commerce.capabilities?.recovery}"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="rec" from="recoveryOut?.recovery || null"/>
         <set field="sends" from="rec?.sends || []"/>
@@ -167,7 +165,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <box-header title="Checkout"/>
                             <box-body>
                                 <label type="p" condition="checkout"
-                                        text="${checkout.statusText}${checkout.frozenText ? ', totals frozen ' + checkout.frozenText : ''}${checkout.dueText ? ', due ' + checkout.dueText : ''}${checkout.paymentText ? ', payment ' + checkout.paymentText : ''}."/>
+                                        text="${checkout.statusText}${checkout.frozenText ? ', totals frozen ' + checkout.frozenText : ''}${checkout.dueText ? ', due ##Amount' + checkout.dueText : ''}${checkout.paymentText ? ', payment ' + checkout.paymentText : ''}."/>
                                 <label type="p" condition="!checkout" text="No checkout started."/>
                                 <label type="p" style="text-caption m-muted q-mb-none" condition="access"
                                         text="Shop cart since ${access.createdText}${access.closedText ? '; closed ' + access.closedText : ''}."/>

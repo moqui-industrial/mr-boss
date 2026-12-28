@@ -234,6 +234,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="act" from="detail.actions"/>
             <set field="approval" from="detail.approval"/>
             <set field="primaryAction" from="act.approve ? 'approve' : act.submit ? 'submit' : act.release ? 'release' : null"/>
+            <!-- the user is given this record by the service that read it, so its form may be filled in with others (Entity-Watch.md) -->
+            <script>ec.entity.watchRecord('mantle.party.agreement.Agreement', agreementId)</script>
             <set field="headerValue" from="{agreementId:agreementId, lastUpdatedStamp:agr.lastUpdatedStamp, otherPartyId:agr.supplierPartyId, description:agr.description,
                     textData:agr.textData, fromDate:agr.fromDate, thruDate:agr.thruDate, currencyUomId:agr.currencyUomId}"/>
             <set field="itemValue" from="{agreementId:agreementId, releaseTolerancePercent:'0'}"/>
@@ -313,12 +315,12 @@ along with this software (see the LICENSE.md file). If not, see
                                 <container-dialog id="AgreementEdit" button-text="Edit agreement" icon="sym_o_edit" width="720"
                                         title="Edit agreement ${agreementId}" condition="act.edit">
                                     <!-- hemp: mr-boss:outline/PurchasingAgreement#ei0ov -->
-                                    <form-single name="EditAgreement" transition="updateAgreement" map="headerValue">
+                                    <form-single name="EditAgreement" transition="updateAgreement" map="headerValue" co-edit="mantle.party.agreement.Agreement">
                                         <field name="agreementId"><default-field><hidden/></default-field></field>
                                         <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                                         <field name="otherPartyId">
                                             <default-field title="Supplier">
-                                                <drop-down allow-empty="false">
+                                                <drop-down>
                                                     <dynamic-options transition="choices" server-search="true" min-length="0"
                                                             parameter-map="{choice:'suppliers', selected:headerValue.otherPartyId}"/>
                                                 </drop-down>
@@ -326,7 +328,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         </field>
                                         <field name="currencyUomId">
                                             <default-field title="Currency">
-                                                <drop-down allow-empty="false">
+                                                <drop-down>
                                                     <dynamic-options transition="choices" server-search="true" min-length="0"
                                                             parameter-map="{choice:'currencies', selected:headerValue.currencyUomId}"/>
                                                 </drop-down>
@@ -448,7 +450,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="agreementId"><default-field><hidden/></default-field></field>
                                 <field name="productId">
                                     <default-field title="Product">
-                                        <drop-down allow-empty="false">
+                                        <drop-down>
                                             <dynamic-options transition="choices" server-search="true" min-length="0"
                                                     parameter-map="{choice:'orderProducts'}"/>
                                         </drop-down>
@@ -690,7 +692,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="agreementId" from="agreementId"><default-field><hidden/></default-field></field>
                                 <field name="partyId">
                                     <default-field title="Person">
-                                        <drop-down allow-empty="false">
+                                        <drop-down>
                                             <dynamic-options transition="choices" server-search="true" min-length="0"
                                                     parameter-map="{choice:'agreementSigners', agreementId:agreementId}"/>
                                         </drop-down>
@@ -729,7 +731,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="contentFile"><default-field title="File"><file/></default-field></field>
                                 <field name="contentTypeEnumId">
                                     <default-field title="Kind">
-                                        <drop-down allow-empty="false">
+                                        <drop-down>
                                             <option key="AcntDocument" text="Agreement document"/>
                                             <option key="AcntSupporting" text="Supporting document"/>
                                             <option key="AcntPriceSheet" text="Price sheet"/>

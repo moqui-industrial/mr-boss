@@ -217,6 +217,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <if condition="po">
                     <set field="act" from="po.actions"/>
                     <set field="lineValue" from="{orderId:orderId, quantity:'1'}"/>
+                    <!-- the user is given this record by the service that read it, so its form may be filled in with others (Entity-Watch.md) -->
+                    <script>ec.entity.watchRecord('mantle.order.OrderHeader', orderId)</script>
                     <set field="headerValue" from="{orderId:orderId, lastUpdatedStamp:po.lastUpdatedStamp, orderName:po.orderName, facilityId:po.facilityId,
                             estimatedDeliveryDate:po.estimatedDeliveryDate, settlementTermId:po.settlementTermId,
                             tradeTermEnumId:po.tradeTermEnumId}"/>
@@ -343,7 +345,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <button-menu text="More" icon="more_horiz">
                                             <container-dialog id="PurchaseOrderEdit" button-text="Edit order" icon="sym_o_edit"
                                                     width="560" title="Edit purchase order ${orderId}" condition="act.edit">
-                                                <form-single name="EditPurchaseOrder" transition="updateOrder" map="headerValue">
+                                                <form-single name="EditPurchaseOrder" transition="updateOrder" map="headerValue" co-edit="mantle.order.OrderHeader">
                                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                                     <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                                                     <field name="orderName"><default-field title="Reference"><text-line/></default-field></field>
@@ -530,7 +532,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                                     <field name="productId">
                                                         <default-field title="Product">
-                                                            <drop-down allow-empty="false">
+                                                            <drop-down>
                                                                 <dynamic-options transition="purchaseChoices" server-search="true" min-length="0"
                                                                         parameter-map="{choice:'orderProducts'}"/>
                                                             </drop-down>
@@ -538,7 +540,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                     </field>
                                                     <field name="itemTypeEnumId">
                                                         <default-field title="Bought as">
-                                                            <drop-down allow-empty="false" no-current-selected-key="ItemProduct">
+                                                            <drop-down no-current-selected-key="ItemProduct">
                                                                 <option key="ItemProduct" text="Goods or a service"/>
                                                                 <option key="ItemInventory" text="Inventory"/>
                                                                 <option key="ItemAsset" text="Fixed asset"/>
@@ -596,7 +598,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                                     <field name="itemTypeEnumId">
                                                         <default-field title="Charge">
-                                                            <drop-down allow-empty="false" no-current-selected-key="ItemShipping">
+                                                            <drop-down no-current-selected-key="ItemShipping">
                                                                 <option key="ItemShipping" text="Shipping"/>
                                                                 <option key="ItemFee" text="Fee"/>
                                                                 <option key="ItemMiscCharge" text="Other charge"/>
@@ -667,7 +669,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                                 <field name="productId"><default-field><hidden/></default-field></field>
                                                                 <field name="itemTypeEnumId">
                                                                     <default-field title="Bought as">
-                                                                        <drop-down allow-empty="false" no-current-selected-key="ItemProduct">
+                                                                        <drop-down no-current-selected-key="ItemProduct">
                                                                             <option key="ItemProduct" text="Goods or a service"/>
                                                                             <option key="ItemInventory" text="Inventory"/>
                                                                             <option key="ItemAsset" text="Fixed asset"/>
@@ -708,7 +710,7 @@ along with this software (see the LICENSE.md file). If not, see
                                                                 <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                                                                 <field name="itemTypeEnumId">
                                                                     <default-field title="Charge">
-                                                                        <drop-down allow-empty="false" no-current-selected-key="ItemShipping">
+                                                                        <drop-down no-current-selected-key="ItemShipping">
                                                                             <option key="ItemShipping" text="Shipping"/>
                                                                             <option key="ItemFee" text="Fee"/>
                                                                             <option key="ItemMiscCharge" text="Other charge"/>
