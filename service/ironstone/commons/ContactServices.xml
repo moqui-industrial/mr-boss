@@ -36,7 +36,7 @@ along with this software (see the LICENSE.md file). If not, see
         <description>A party as the current user may see it (the entity filters, and a personal contact only its owner's) and
             what the user may do with it. With need (view, edit or delete) an error when the user may not; a party the user may
             not see is "not found". Who may change a directory party (canEdit, need edit): a contact admin; an internal
-            organization (OrgInternal) only a holder of ADMIN_SETTINGS_MANAGE who works in it (get#PartyOrganizationInfo
+            organization (OrgInternal) only a holder of ADMIN_SETTINGS_MANAGE (a household's own, of HOUSEHOLD_SETTINGS_MANAGE there) who works in it (get#PartyOrganizationInfo
             userOrgIds, its child organizations included; every one for a system administrator), Admin's OrganizationDetail rule
             (SEC-BOS-89). Who may change its
             identity and channels alone (canEditIdentity, need identity: the names, emails, phones, websites and addresses), besides
@@ -82,9 +82,12 @@ along with this software (see the LICENSE.md file). If not, see
                 isDisabled = found.disabled === 'Y'
                 canEdit = !isDisabled && (isMine || (!isPersonal && isContactAdmin))
                 // an internal organization's own record is Admin's (SEC-BOS-89): its configuration administrator in scope alone
-                if (canEdit && !isPersonal && ec.entity.find('mantle.party.PartyRole').condition({partyId: partyId, roleTypeId: 'OrgInternal'})
+                // and a household's is its organizers', by their permission there and no other
+                const access = ec.resource.script('component://mr-mantle/service/mantle/Access.js')
+                if (ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').isHousehold(partyId))
+                    canEdit = !isDisabled && access.managesSettings(partyId)
+                else if (canEdit && !isPersonal && ec.entity.find('mantle.party.PartyRole').condition({partyId: partyId, roleTypeId: 'OrgInternal'})
                         .disableAuthz().count() > 0) {
-                    const access = ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js')
                     canEdit = access.has('ADMIN_SETTINGS_MANAGE') && (access.areaAdmin('ADMIN') || Array.from(ec.service.sync()
                             .name('mantle.party.PartyServices.get#PartyOrganizationInfo').disableAuthz().call()?.userOrgIds || []).includes(partyId))
                 }
@@ -710,6 +713,7 @@ along with this software (see the LICENSE.md file). If not, see
             if (ec.message.hasError()) return
             const cf = ec.entity.conditionFactory
             const now = Number(String(ec.user.nowTimestamp))
+            const appPaths = ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js')
             const day = (millis) => ec.l10n.format(String(millis), 'yyyy-MM-dd')
             const status = (id) => {
                 if (!id) return ''
@@ -733,7 +737,7 @@ along with this software (see the LICENSE.md file). If not, see
                     startMillis: event.startMillis, statusText: status(event.statusId), statusId: event.statusId,
                     upcoming: Number(event.startMillis || 0) >= now, freeBusyOnly: !!event.freeBusyOnly,
                     // an event the user may not open is Busy (get#FullCalendarData) and opens nothing
-                    url: event.freeBusyOnly ? null : '/qapps/Commons/Calendar/EventDetail?workEffortId=' + encodeURIComponent(event.workEffortId)}))
+                    url: event.freeBusyOnly ? null : appPaths.path('event', {workEffortId: event.workEffortId})}))
                 eventList.sort((a, b) => Number(b.startMillis || 0) - Number(a.startMillis || 0))
             } else if (tab === 'tasks') {
                 const closedIds = ['WeComplete', 'WeClosed', 'WeCancelled']
@@ -760,9 +764,9 @@ along with this software (see the LICENSE.md file). If not, see
                     const visible = ec.service.sync().name('mantle.party.CommunicationServices.get#RecordLinkInfo').parameters({
                         recordEntityName: 'mantle.work.effort.WorkEffort', recordId: row.workEffortId, checkOnly: true}).call()
                     if (visible?.recordVisible !== true) continue
-                    taskList.push({workEffortId: row.workEffortId, workEffortName: row.workEffortName || row.workEffortId, statusText: status(row.statusId),
+                    taskList.push({workEffortId: row.workEffortId, workEffortName: row.workEffortName || row.workEffortId, statusId: row.statusId, statusText: status(row.statusId),
                         closed: row.closed, dueText: row.estimatedCompletionDate ? ec.l10n.format(row.estimatedCompletionDate, 'yyyy-MM-dd') : '',
-                        roleText: role(row.roleTypeId), url: '/qapps/Commons/Tasks/TaskDetail?workEffortId=' + encodeURIComponent(row.workEffortId)})
+                        roleText: role(row.roleTypeId), url: appPaths.path('task', {workEffortId: row.workEffortId})})
                 }
             } else if (tab === 'requests') {
                 // the party's newest requests first; the limit of 100 applies to what the user may see, after the request rule, which
@@ -787,7 +791,7 @@ along with this software (see the LICENSE.md file). If not, see
                     if (visible?.recordVisible !== true) continue
                     requestList.push({requestId: request.requestId, requestName: request.requestName || request.requestId, statusText: status(request.statusId),
                         roleText: role(row.roleTypeId), dateText: request.requestDate ? ec.l10n.format(request.requestDate, 'yyyy-MM-dd') : '',
-                        url: '/qapps/Commons/Requests/RequestDetail?requestId=' + encodeURIComponent(request.requestId)})
+                        url: appPaths.path('request', {requestId: request.requestId})})
                 }
             }
         ]]></script></actions>
@@ -1642,14 +1646,16 @@ along with this software (see the LICENSE.md file). If not, see
     </service>
 
     <service verb="save" noun="ImportSource">
-        <description>The import's first step: the file (an upload, or the file already in the draft when none is given) read as
-            text in its character set (mantle.party.ContactImportServices.read#ContactFileText: UTF-8, Windows-1252, ISO-8859-1,
+        <description>The import's first step: the file (an upload, else a file of the user's named by fileSource, else the one
+            already in the draft) read as text in its character set (mantle.party.ContactImportServices.read#ContactFileText: UTF-8, Windows-1252, ISO-8859-1,
             or UTF-16 with or without its byte order mark), kept as the draft's source file, and parsed
             (mantle.party.ContactImportServices.parse#ContactFile) for its kind, preset, columns and mapping, which start the
             draft. A new import gets an id; the same importId replaces its file.</description>
         <in-parameters>
             <parameter name="importId"/>
             <parameter name="contactFile" type="FileItem"/>
+            <parameter name="fileSource"><description>A file the user has here, by its typed keys as JSON: resolved as the user
+                (DocumentSources.js fileFor), so called with authorization on</description></parameter>
             <parameter name="presetId"/>
             <parameter name="characterSet" default-value="UTF-8"/>
         </in-parameters>
@@ -1664,15 +1670,22 @@ along with this software (see the LICENSE.md file). If not, see
                 current = null
             }
             const hasUpload = contactFile != null && Number(contactFile.size || 0) > 0
-            if (!hasUpload && !current?.fileLocation) { ec.message.addValidationError(null, 'contactFile', null, L('Choose a vCard or CSV file'), null); return }
+            let chosen = null
+            if (!hasUpload && fileSource) {
+                const {fileFor} = ec.resource.script('component://framework/service/org/moqui/resource/DocumentSources.js')
+                const {MAX_BYTES} = ec.resource.script('component://mr-mantle/service/mantle/party/ImportFiles.js')
+                chosen = fileFor(fileSource, {maxBytes: MAX_BYTES})
+                if (chosen.reasonCode) { ec.message.addError(chosen.message); return }
+            }
+            if (!hasUpload && !chosen && !current?.fileLocation) { ec.message.addValidationError(null, 'contactFile', null, L('Choose a vCard or CSV file'), null); return }
             const folder = `dbresource://ironstone/ContactImport/${userId}/${importId}`
             let fileName = current?.draft?.fileName || null
             let fileExt = current?.draft?.fileExt || null
             const charset = String(characterSet || 'UTF-8').toUpperCase()
-            if (hasUpload) {
-                fileName = String(contactFile.getName ? contactFile.getName() : contactFile.name || 'contacts')
-                const read = ec.service.sync().name('mantle.party.ContactImportServices.read#ContactFileText').parameters({contactFile: contactFile,
-                    characterSet: charset}).call()
+            if (hasUpload || chosen) {
+                fileName = chosen ? chosen.fileName : String(contactFile.getName ? contactFile.getName() : contactFile.name || 'contacts')
+                const read = ec.service.sync().name('mantle.party.ContactImportServices.read#ContactFileText').parameters({contactFile: chosen ? null : contactFile,
+                    fileLocation: chosen?.location, characterSet: charset}).call()
                 if (ec.message.hasError()) return
                 const text = String(read?.text ?? '')
                 fileExt = /\.vcf$|\.vcard$/i.test(fileName) || /^\s*BEGIN:VCARD/i.test(text) ? 'vcf' : 'csv'

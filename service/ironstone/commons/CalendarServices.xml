@@ -182,20 +182,20 @@ along with this software (see the LICENSE.md file). If not, see
 
     <service verb="save" noun="CalendarRailState">
         <description>What the calendar rail shows, kept as the current user's preferences: the calendars turned off
-            (hiddenCalendarIds, CALENDAR_HIDDEN), the projected calendars turned on (projectionIds, CALENDAR_PROJECTIONS), the
+            (hiddenCalendarIds, CALENDAR_HIDDEN) with the one just turned on (shownCalendarId, which alone turns on one of the user's
+            household: CalendarRail.js), the projected calendars turned on (projectionIds, CALENDAR_PROJECTIONS), the
             tasks (showTasks, CALENDAR_SHOW_TASKS) and declined invitations (showDeclined, CALENDAR_SHOW_DECLINED). A field left
             out is not changed.</description>
         <in-parameters>
             <parameter name="hiddenCalendarIds" type="Object"/>
+            <parameter name="shownCalendarId"/>
             <parameter name="projectionIds" type="Object"/>
             <parameter name="showTasks"/>
             <parameter name="showDeclined"/>
         </in-parameters>
         <actions><script><![CDATA[
             if (hiddenCalendarIds != null) {
-                const list = (Array.isArray(hiddenCalendarIds) ? hiddenCalendarIds : String(hiddenCalendarIds).split(','))
-                        .map((id) => String(id).trim()).filter((id) => id && /^[A-Za-z0-9_.:-]+$/.test(id))
-                ec.user.setPreference('CALENDAR_HIDDEN', Array.from(new Set(list)).slice(0, 200).join(','))
+                ec.resource.script('component://mr-boss/service/ironstone/commons/CalendarRail.js').save(hiddenCalendarIds, shownCalendarId)
             }
             if (projectionIds != null) {
                 const list = (Array.isArray(projectionIds) ? projectionIds : String(projectionIds).split(','))
@@ -212,7 +212,7 @@ along with this software (see the LICENSE.md file). If not, see
     <service verb="get" noun="CalendarSetup">
         <description>What the calendar needs before its events: the user's calendars for the rail (mine, subscriptions and shared
             with me, from mantle.work.CalendarServices.get#UserCalendars, the default made on first use), each with whether it is
-            shown and may take new events, a subscription's last fetch with a warning when it failed; the calendar defaults; the
+            shown (one of the user's household only once they turned it on here: CalendarRail.js) and may take new events, a subscription's last fetch with a warning when it failed; the calendar defaults; the
             user's time zone, today and now in it; secondTimeZone and secondTimeZoneLabel, the zone of the grid's second hour column
             (the preference, else the zone of the user's organization when it is not the user's; none when the user turned it
             off); the user's party and name; the bookable meeting rooms for the quick event, a room in another zone with its city in
@@ -256,7 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
             nowText = ec.l10n.format(String(nowMs), 'yyyy-MM-dd HH:mm')
             const partyId = ec.user.userAccount?.partyId || null
             me = {partyId: partyId, name: ec.user.userAccount?.userFullName || ec.user.username, userId: ec.user.userId}
-            const hidden = new Set(defaults.hiddenCalendarIds || [])
+            const rail = ec.resource.script('component://mr-boss/service/ironstone/commons/CalendarRail.js')
             // the second hour column: the chosen zone, else the zone set for the user's organization (TimeZones.js), none when
             // turned off, when the organization sets none, or when it shows the user's own times
             const zones = ec.resource.script('component://mr-mantle/service/mantle/party/TimeZones.js')
@@ -266,8 +266,9 @@ along with this software (see the LICENSE.md file). If not, see
                 if (chosen === 'none') return
                 let zone = zones.isZone(chosen) ? chosen : null
                 if (!zone && partyId) {
-                    const orgIds = Array.from(ec.service.sync().name('mantle.party.PartyServices.get#PartyInternalOrgIds')
-                            .parameters({partyId: partyId}).call()?.userOrgIds || [])
+                    const orgIds = ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').inMode(
+                            ec.service.sync().name('mantle.party.PartyServices.get#PartyInternalOrgIds')
+                            .parameters({partyId: partyId}).call()?.userOrgIds)
                     zone = orgIds.length ? zones.knownOrganizationZone(orgIds[0]) : null
                 }
                 if (zone && zones.wallIn(nowMs, zone) !== nowText) secondTimeZone = zone
@@ -277,6 +278,9 @@ along with this software (see the LICENSE.md file). If not, see
                 const out = ec.service.sync().name('mantle.work.CalendarServices.get#UserCalendars').parameters({ensureDefault}).call()
                 if (ec.message.hasError()) return
                 defaultCalendarId = out?.defaultCalendarId || null
+                // with those of the user's household that they have not turned on here
+                defaults.hiddenCalendarIds = rail.hiddenOf(Array.from(out?.calendarList || []))
+                const hidden = new Set(defaults.hiddenCalendarIds)
                 for (const calendar of Array.from(out?.calendarList || [])) {
                     const subscription = calendar.subscription
                     let warning = null
@@ -348,6 +352,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="failedSources" type="List"/>
         </out-parameters>
         <actions><script><![CDATA[
+            const appPaths = ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js')
             eventList = []
             skippedCalendarIdList = []
             failedSources = []
@@ -426,8 +431,8 @@ along with this software (see the LICENSE.md file). If not, see
                         // its times where it is local, when that is another zone than the user's (TimeZones.js)
                         ...homeTimes(event),
                         isOrganizer: isOrganizer, hasAttendees: (others.get(event.workEffortId) || 0) > 0,
-                        url: event.freeBusyOnly ? null : '/qapps/Commons/Calendar/EventDetail?workEffortId=' + encodeURIComponent(event.workEffortId)
-                            + (instanceStart && event.recurringEventId === event.workEffortId ? '&instanceStart=' + encodeURIComponent(instanceStart) : '')})
+                        url: event.freeBusyOnly ? null : appPaths.path('event', {workEffortId: event.workEffortId,
+                            instanceStart: (event.recurringEventId === event.workEffortId && instanceStart) || null})})
                 }
             })
             if (showTasks && partyId) attempt('tasks', () => {
@@ -452,7 +457,7 @@ along with this software (see the LICENSE.md file). If not, see
                     const startText = ec.l10n.format(String(dueMs - 1800000), 'yyyy-MM-dd HH:mm')
                     eventList.push({kind: 'task', key: 'task|' + task.id, workEffortId: task.id, title: task.title, start: due.substring(0, 10) === startText.substring(0, 10) ? startText : due,
                         end: due, allDay: false, color: null, statusId: row?.statusId || null, done: ['WeComplete', 'WeClosed'].includes(row?.statusId),
-                        canEdit: false, url: '/qapps/Commons/Tasks/TaskDetail?workEffortId=' + encodeURIComponent(task.id)})
+                        canEdit: false, url: appPaths.path('task', {workEffortId: task.id})})
                 }
             })
             // the projected calendars turned on, each read in its own attempt (Big-Reviews1 6.7): times from epoch millis to the
@@ -781,8 +786,8 @@ along with this software (see the LICENSE.md file). If not, see
                 calendars: calendars, calendar: calendars[0] || null, organizer: row.ownerPartyId ? {partyId: row.ownerPartyId, name: shownName(row.ownerPartyId),
                     isMe: row.ownerPartyId === myPartyId} : null,
                 attendees: attendees, attendeeCount: attendees.filter((party) => !party.isOrganizer).length, rooms: rooms, equipment: equipment,
-                myStatusId: myStatusId, url: '/qapps/Commons/Calendar/EventDetail?workEffortId=' + encodeURIComponent(workEffortId)
-                    + (instanceText && !instanceLink && recurrence?.rrule ? '&instanceStart=' + encodeURIComponent(instanceText.substring(0, allDay ? 10 : 16)) : '')}
+                myStatusId: myStatusId, url: ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js').path('event', {workEffortId,
+                    instanceStart: instanceText && !instanceLink && recurrence?.rrule ? instanceText.substring(0, allDay ? 10 : 16) : null})}
         ]]></script></actions>
     </service>
 
@@ -1026,7 +1031,7 @@ along with this software (see the LICENSE.md file). If not, see
             if (ec.message.hasError()) return
             if (attendees.length) soft(L('Invitations'), () => {
                 const sent = ec.service.sync().name('mantle.work.EventServices.send#EventInvitations').parameters({workEffortId: workEffortId,
-                    partyIdList: attendees, eventUrl: url}).call()
+                    partyIdList: attendees, eventUrl: ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js').stored('event', {workEffortId})}).call()
                 if (ec.message.hasError()) return
                 invitedPartyIdList = Array.from(sent?.sentPartyIdList || [])
                 warningList.push(...ec.resource.script('component://mr-boss/service/ironstone/commons/CalendarPlaces.js').notInvited(sent?.skippedList))
@@ -1049,7 +1054,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="ironstone.commons.CalendarServices.get#EventAccessInfo" in-map="{workEffortId:workEffortId, need:'view'}" out-map="access"/>
             <if condition="ec.message.hasError()"><return/></if>
             <service-call name="mantle.work.EventServices.respond#EventInvitation" out-map="answer" in-map="{workEffortId:workEffortId, response:response,
-                    message:message, eventUrl:'/qapps/Commons/Calendar/EventDetail?workEffortId=' + encodeURIComponent(workEffortId)}"/>
+                    message:message, eventUrl:ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js').stored('event', {workEffortId})}"/>
             <if condition="ec.message.hasError()"><return/></if>
             <set field="statusId" from="answer.statusId"/>
             <set field="resultMessage" from="ec.l10n.localize({accept: 'You accepted', tentative: 'You answered maybe', decline: 'You declined'}[String(response).toLowerCase()] || 'Answer saved')"/>
@@ -1108,6 +1113,7 @@ along with this software (see the LICENSE.md file). If not, see
             const recurring = new Set(Array.from(eventRows.find('mantle.work.effort.WorkEffortRecurrence').condition(cf.makeCondition('workEffortId', 'in', Array.from(ids)))
                     .selectField('workEffortId').list()).map((row) => row.workEffortId))
             const {calendarDateText} = ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js')
+            const appPaths = ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js')
             const items = rows.map((row) => {
                 const startMs = toMillis(row.actualStartDate || row.estimatedStartDate)
                 const allDay = startMs == null && row.allDayStart != null
@@ -1116,7 +1122,7 @@ along with this software (see the LICENSE.md file). If not, see
                 return {workEffortId: row.workEffortId, name: row.workEffortName || '(no title)', location: row.location || null, dayText: dayText,
                     whenText: allDay ? ec.l10n.format(dayText, 'EEE, MMM d, yyyy') : (startMs != null ? ec.l10n.format(String(startMs), 'EEE, MMM d, yyyy h:mm a') : ''),
                     recurring: recurring.has(row.workEffortId), upcoming: sortMs >= nowMs - 86400000 || recurring.has(row.workEffortId), sortMs: sortMs,
-                    url: '/qapps/Commons/Calendar/EventDetail?workEffortId=' + encodeURIComponent(row.workEffortId)}
+                    url: appPaths.path('event', {workEffortId: row.workEffortId})}
             })
             const upcoming = items.filter((item) => item.upcoming).sort((a, b) => a.sortMs - b.sortMs)
             const past = items.filter((item) => !item.upcoming).sort((a, b) => b.sortMs - a.sortMs)

@@ -27,6 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <always-actions>
         <set field="appRoot" value="Manufacturing"/>
+        <!-- an app's own screens leave nothing out: a request parameter of the name is no policy (ScreenMount.js) -->
+        <set field="mountPolicy" from="null"/>
 
         <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="context"/>
         <set field="panelName" from="(() => { const names = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String);
@@ -62,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- palette types, quick create, Today sources and notification topics grow with the phases that build their records
         (M1, CX-SHELL): P5 a draft work order (NewWorkOrder), P11 a downtime report, each for the groups that may create it -->
-    <shell-providers>
+    <shell-providers suite="business">
         <!-- whose custom fields the user defines, in Settings › Custom fields -->
         <custom-field-screens name="boss.recordFields" service="ironstone.shared.RecordFieldServices.get#ManagedScreens"/>
         <!-- P1: runs, methods, routings, work centers and scoped equipment in the palette (search#Records) -->

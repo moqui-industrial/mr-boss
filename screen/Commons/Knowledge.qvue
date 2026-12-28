@@ -60,11 +60,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <div v-if="project && project.storageText" class="text-caption m-muted ellipsis">{{project.storageText}}</div>
                 </div>
                 <template v-else>
-                <div class="col">
+                <div v-if="hide.pageSpaces" class="col text-subtitle2 ellipsis" style="min-width:0">{{space ? space.description : ''}}</div>
+                <div v-else class="col">
                     <m-drop-down id="boss-knowledge-space" name="knowledgeSpace" :model-value="spaceId" :options="spaceOptions" :label="t('Space')"
                             @update:model-value="openSpace"></m-drop-down>
                 </div>
-                <q-btn flat dense round icon="sym_o_settings" class="q-ml-xs" :aria-label="t('Spaces and their settings')" @click="go(spacesUrl)"><q-tooltip>{{t('Spaces and their settings')}}</q-tooltip></q-btn>
+                <q-btn v-if="ready && !hide.pageSpaces" flat dense round icon="sym_o_settings" class="q-ml-xs" :aria-label="t('Spaces and their settings')" @click="go(spacesUrl)"><q-tooltip>{{t('Spaces and their settings')}}</q-tooltip></q-btn>
                 </template>
                 <q-btn v-if="!wide" flat dense round icon="close" @click="sideOpen = false"></q-btn>
             </div>
@@ -155,16 +156,16 @@ along with this software (see the LICENSE.md file). If not, see
                 </div>
             </div>
             <q-list v-else dense>
-                <q-item clickable dense class="rounded-borders q-px-xs" @click="go(reviewUrl)">
+                <q-item v-if="ready && !hide.pageReview" clickable dense class="rounded-borders q-px-xs" @click="go(reviewUrl)">
                     <q-item-section avatar style="min-width:28px"><q-icon name="sym_o_rate_review" size="xs"></q-icon></q-item-section>
                     <q-item-section>{{t('Reviews')}}</q-item-section>
                     <q-item-section v-if="reviewCount" side><q-badge color="primary" :label="reviewCount"></q-badge></q-item-section>
                 </q-item>
-                <q-item clickable dense class="rounded-borders q-px-xs" @click="go(spacesUrl)">
+                <q-item v-if="ready && !hide.pageSpaces" clickable dense class="rounded-borders q-px-xs" @click="go(spacesUrl)">
                     <q-item-section avatar style="min-width:28px"><q-icon name="sym_o_folder_shared" size="xs"></q-icon></q-item-section>
                     <q-item-section>{{t('Spaces')}}</q-item-section>
                 </q-item>
-                <q-item clickable dense class="rounded-borders q-px-xs" @click="go(notesUrl)">
+                <q-item v-if="notesUrl" clickable dense class="rounded-borders q-px-xs" @click="go(notesUrl)">
                     <q-item-section avatar style="min-width:28px"><q-icon name="sym_o_sticky_note_2" size="xs"></q-icon></q-item-section>
                     <q-item-section>{{t('My notes')}}</q-item-section>
                 </q-item>
@@ -238,7 +239,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <div class="row items-center q-gutter-x-xs q-mt-xs">
                                 <q-chip v-if="page.restricted" dense square icon="sym_o_lock" class="m-tonal text-warning">{{page.restrictView ? t('Restricted page') : t('Members only')}}
                                     <q-tooltip>{{page.restrictView ? t('Only the people named on this page may read it') : t('Only the members of this space may read it')}}</q-tooltip></q-chip>
-                                <template v-if="!page.isNotes && page.exists">
+                                <template v-if="!page.isNotes && page.exists && !hide.pageReview">
                                     <q-chip v-if="page.isPublished" dense square icon="sym_o_public" class="m-tonal text-positive">{{t('Published')}} {{page.publishedShort}}</q-chip>
                                     <q-chip v-else-if="page.publishedVersionName" dense square icon="sym_o_edit_note" class="m-tonal text-info">{{t('Draft')}} · {{t('published')}} {{page.publishedShort}}</q-chip>
                                     <q-chip v-else dense square icon="sym_o_edit_note" class="m-tonal">{{t('Draft')}}</q-chip>
@@ -343,7 +344,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <div class="col" style="min-width:0">
                         <!-- edited together (m-coedit over the page's co-edited document), also to see what others write -->
                         <m-coedit v-if="useCoedit" v-show="editing || following === 'on'" id="boss-knowledge-editor" :key="'coedit-' + page.wikiPageId" :doc-key="'WikiPage:' + page.wikiPageId"
-                                rows="20" :placeholder="t('Write the page; others editing it now see each change')" :follows="!!following" @status="coeditStatusIs" @fallback="coeditFallback"
+                                rows="20" :placeholder="t('Write the page; others editing it now see each change')" :follows="!!following" :image-source="imageSource" @status="coeditStatusIs" @fallback="coeditFallback"
                                 @saved="coeditSaved" @wrote="coeditWrote"></m-coedit>
                         <div v-if="following === 'on'" id="boss-knowledge-following" class="text-caption m-muted q-mt-xs" role="status">{{canEdit ? t('Others are writing this page: you see each change, and may write too.') : t('Others are writing this page: you see each change.')}}</div>
                         <!-- the editor -->
@@ -468,6 +469,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <q-item-section side>
                                         <div class="row no-wrap">
                                             <q-btn v-if="canAskAssist && !page.viewingOld" flat round dense size="sm" icon="sym_o_auto_awesome" :aria-label="t('Ask Assist')" @click="askPage(file)"><q-tooltip>{{t('Ask Assist')}}</q-tooltip></q-btn>
+                                            <m-file-openers :source="page.wikiPageId ? { kind: 'wiki', wikiPageId: page.wikiPageId, attachment: file.filename } : null" :name="file.filename" round size="sm"></m-file-openers>
                                             <q-btn flat round dense size="sm" icon="sym_o_download" @click="download(fileUrl(file, false))"><q-tooltip>{{t('Download')}}</q-tooltip></q-btn>
                                             <q-btn v-if="page.canUpdate" flat round dense size="sm" color="negative" icon="sym_o_delete" @click="confirmRemoveFile(file)"><q-tooltip>{{t('Remove')}}</q-tooltip></q-btn>
                                         </div>
@@ -553,7 +555,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <span class="text-weight-medium">{{version.shortName}}</span>
                             <span class="m-muted"> · {{version.dateText}} · {{version.userName || t('unknown')}}</span>
                             <q-chip v-if="version.isCurrent" dense square class="m-tonal text-primary q-my-none">{{t('current')}}</q-chip>
-                            <q-chip v-if="version.isPublished" dense square class="m-tonal text-positive q-my-none">{{t('published')}}</q-chip>
+                            <q-chip v-if="version.isPublished && !hide.pageReview" dense square class="m-tonal text-positive q-my-none">{{t('published')}}</q-chip>
                         </q-item-label>
                         <q-item-label v-if="version.note || version.movedFrom" caption>
                             {{version.note}}<span v-if="version.movedFrom">{{version.note ? ' · ' : ''}}{{t('moved from')}} {{version.movedFrom}}</span>
@@ -589,6 +591,9 @@ along with this software (see the LICENSE.md file). If not, see
             <div v-else class="text-caption m-muted">{{t('A whiteboard is made at the top of the space and opens in the board editor.')}}</div>
             <div class="text-caption m-muted">{{t("Letters, digits, spaces and . , ' - _ : ( ) ! ? The name is part of the page's address, so links can name it.")}}</div>
             <div class="row justify-end q-gutter-sm">
+                <!-- hemp: mr-boss:outline/KnowledgePages#ei4pf -->
+                <q-btn v-if="canImport && newPage.kind !== 'excalidraw'" id="boss-knowledge-fromfile" flat no-caps color="primary" icon="sym_o_upload_file" :label="t('From a file')" @click="importPage"></q-btn>
+                <q-space></q-space>
                 <q-btn flat no-caps :label="t('Cancel')" v-close-popup></q-btn>
                 <q-btn unelevated no-caps color="primary" :label="t('Create and edit')" :disable="!String(newPage.name || '').trim()" :loading="newPage.busy" @click="createPage"></q-btn>
             </div>
@@ -698,7 +703,7 @@ module.exports = {
     name: 'BossKnowledge',
     data() {
         return {
-            ready: false, spaces: [], spaceId: null, recent: [], reviewCount: 0, me: {}, sideOpen: false,
+            ready: false, spaces: [], spaceId: null, recent: [], reviewCount: 0, me: {}, hide: {}, notesUrl: null, sideOpen: false,
             page: null, loadingPage: false, notAvailable: false, loadedKey: '', pageSeq: 0, pageShown: 0, outline: [],
             treeCache: {}, treeNodes: [], expandedKeys: [], treeReady: false, treeSpaceId: null,
             drag: null, dropHint: { key: null, position: null },
@@ -758,7 +763,7 @@ module.exports = {
         linkPath() { return this.$root.linkBasePath + '/' + (this.kIndex >= 0 ? this.pathList.slice(0, this.kIndex + 1) : ['Commons', 'Knowledge']).join('/'); },
         spacesUrl() { return this.linkPath + '/Spaces'; },
         reviewUrl() { return this.linkPath + '/Review'; },
-        notesUrl() { return this.$root.linkBasePath + '/Commons/Notes'; },
+        canImport() { return !!(moqui.files && moqui.files.opener('page')); },
         params() { return this.$root.currentParameters || {}; },
         space() { return this.spaces.find((space) => space.wikiSpaceId === this.spaceId) || null; },
         spaceOptions() { return this.spaces.map((space) => ({ value: space.wikiSpaceId, label: space.description })); },
@@ -785,9 +790,9 @@ module.exports = {
         isBoard() { return !!this.page && this.page.wikiType === 'excalidraw'; },
         // a whiteboard is approved beside the picture of the version asked about, the last of the compare, which says what it leaves out
         changeShown() { return !this.diff.boards.length || !!this.diff.boards[this.diff.boards.length - 1].previewUrl; },
-        canPublish() { return !this.inCommerce && !!(this.page && this.page.exists && this.page.canUpdate && !this.page.isNotes && this.page.wikiPageId && !this.page.isPublished && this.page.currentVersionName && !this.page.viewingOld); },
-        canRequestReview() { return !this.inCommerce && !!(this.page && this.page.exists && this.page.canUpdate && !this.page.isNotes && this.page.wikiPageId && !this.page.viewingOld); },
-        openReviews() { return this.page ? (this.page.reviews || []).filter((review) => review.statusId === 'WprRequested') : []; },
+        canPublish() { return !this.inCommerce && !this.hide.pageReview && !!(this.page && this.page.exists && this.page.canUpdate && !this.page.isNotes && this.page.wikiPageId && !this.page.isPublished && this.page.currentVersionName && !this.page.viewingOld); },
+        canRequestReview() { return !this.inCommerce && !this.hide.pageReview && !!(this.page && this.page.exists && this.page.canUpdate && !this.page.isNotes && this.page.wikiPageId && !this.page.viewingOld); },
+        openReviews() { return this.page && !this.hide.pageReview ? (this.page.reviews || []).filter((review) => review.statusId === 'WprRequested') : []; },
         reviewChipText() { return this.openReviews.map((review) => this.reviewText(review)).join(' · '); },
         missingLinks() {
             if (!this.page) return [];
@@ -932,6 +937,9 @@ module.exports = {
                 this.spaces = json.spaceList || [];
                 this.recent = json.recentList || [];
                 this.reviewCount = json.reviewCount || 0;
+                // what the app that mounts the pages leaves out of them (ScreenMount.js)
+                this.hide = json.hide || {};
+                this.notesUrl = 'notesUrl' in json ? json.notesUrl : this.$root.linkBasePath + '/Commons/Notes';
                 this.me = json.me || {};
                 this.project = json.project || null;
                 this.service = json.service || null;
@@ -1044,6 +1052,11 @@ module.exports = {
             const missing = target.found === false;
             return { href: this.pageUrl(target.wikiSpaceId, target.pagePath), missing, title: missing ? this.t('This page has not been made yet') : '' };
         },
+        // the address a picture is shown by in the editor: also of a file that someone added since the page was loaded
+        imageSource(src) {
+            const filename = moqui.markdown.attachmentName(src);
+            return filename ? this.fileUrl({ filename }, true) : this.resolveLink(src, { image: true });
+        },
         // the outline beside the page: its headings to the fourth level
         onOutline(list) { this.outline = (list || []).filter((entry) => entry.level <= 4); },
         // a link to a page here opens it in place (an edit not saved asks first); Ctrl or Cmd opens a new tab, as m-markdown leaves it
@@ -1123,9 +1136,14 @@ module.exports = {
         expandTo(path) {
             const parts = String(path || '').split('/').filter((part) => part);
             const ancestors = [];
-            for (let i = 1; i < parts.length; i++) ancestors.push(parts.slice(0, i).join('/'));
             let chain = Promise.resolve();
-            for (const ancestor of ancestors) chain = chain.then(() => (this.treeCache[ancestor] ? null : this.fetchChildren(ancestor)));
+            // also again where the page on the way is not listed: it was made since, as from a file
+            parts.forEach((part, i) => {
+                const parent = parts.slice(0, i).join('/');
+                const child = parts.slice(0, i + 1).join('/');
+                if (parent) ancestors.push(parent);
+                chain = chain.then(() => ((this.treeCache[parent] || []).some((item) => item.pagePath === child) ? null : this.fetchChildren(parent)));
+            });
             return chain.then(() => {
                 this.rebuildTree();
                 const keys = new Set(this.expandedKeys);
@@ -1335,7 +1353,7 @@ module.exports = {
                 .then(() => { this.page.records = this.page.records.filter((item) => item !== record); }, () => {});
         },
         fileUrl(file, inline) {
-            return this.url('attachment') + '?' + moqui.objToSearch(this.withProject({ wikiPageId: this.page ? this.page.wikiPageId : '', filename: file.filename, inline: inline ? 'true' : 'false' }));
+            return moqui.withPageParameters(this.url('attachment') + '?' + moqui.objToSearch(this.withProject({ wikiPageId: this.page ? this.page.wikiPageId : '', filename: file.filename, inline: inline ? 'true' : 'false' })));
         },
         openFile(file) {
             if (file.isImage) this.preview = { open: true, src: this.fileUrl(file, true), name: file.filename };
@@ -1382,6 +1400,12 @@ module.exports = {
             this.request('pageOptions', { wikiSpaceId: this.spaceId }).then((json) => { this.newPage.options = json.optionList || this.newPage.options; }, () => {});
             this.$nextTick(() => setTimeout(() => { const el = document.getElementById('boss-knowledge-newname'); if (el) el.focus(); }, 150));
             return true;
+        },
+        // a document of the user's device made a page here: PageImport asks for it, in the shell's dialog and so after this one
+        importPage() {
+            const at = { wikiSpaceId: this.spaceId, parentPath: this.newPage.parentPath || '' };
+            this.newPage.open = false;
+            this.$nextTick(() => moqui.files.open(moqui.files.opener('page'), null, at));
         },
         createPage() {
             const name = String(this.newPage.name || '').trim();
@@ -1493,7 +1517,7 @@ module.exports = {
             const loaded = this.request('history', page.wikiPageId ? { wikiPageId: page.wikiPageId } : { wikiSpaceId: page.wikiSpaceId, pagePath: page.pagePath }).then((json) => {
                 this.history.versions = json.versionList || [];
                 this.history.canRestore = !!json.canRestore;
-                this.history.canPublish = !!json.canPublish;
+                this.history.canPublish = !!json.canPublish && !this.hide.pageReview;
                 this.history.storage = json.storage;
                 this.history.loading = false;
             }, () => { this.history.loading = false; });

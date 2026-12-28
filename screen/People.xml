@@ -74,6 +74,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <always-actions>
         <set field="appRoot" value="People"/>
+        <!-- an app's own screens leave nothing out: a request parameter of the name is no policy (ScreenMount.js) -->
+        <set field="mountPolicy" from="null"/>
 
         <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="context"/>
         <!-- P30: a shared device's request (a clocking kiosk; its route group admits Time/ClockingKiosk and its transitions alone) runs
@@ -141,7 +143,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- P1: the people keymap (P3: g o and g c; P4: g s; P5: g a; P8: g m; P9: g w; P10: g t and g r; P11: g b; P14: g h; P16: g n and g v; P18: g k and g q). P2: the palette's directory (Employees, as Commons' People group is its contacts) and the Person
         record-lookup over the directory projection (design §1.4). Quick create and Today (design §1.4) come with their records. -->
-    <shell-providers>
+    <shell-providers suite="business">
         <!-- whose custom fields the user defines, in Settings › Custom fields -->
         <custom-field-screens name="boss.recordFields" service="ironstone.shared.RecordFieldServices.get#ManagedScreens"/>
         <palette-source group="Employees" label="Employee directory" icon="sym_o_badge"
