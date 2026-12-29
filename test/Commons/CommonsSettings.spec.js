@@ -37,6 +37,12 @@ function get(path, parameters) {
     try { json = JSON.parse(output) } catch (err) { json = null }
     return { status: str.status, output, json: json || {} }
 }
+// a user's photo by user id, at the address of every app's avatars (screen-extend/webroot apps.xml)
+function photoOf(userId) {
+    const {status, output} = ec.screen.makeTest().rootScreen(webroot).render("apps/userPhoto", {userId}, null)
+    ec.message.clearErrors()
+    return {status, output: String(output || "")}
+}
 function as(username, run) {
     login(username)
     try { return run() } finally { login("john.doe") }
@@ -100,9 +106,39 @@ feature("the notification topics are described in the user's language", {
     },
 })
 
+feature("What one's pages report is chosen up to what the server collects, and is one's own", {
+    when() {
+        const KEY = "telemetry.client.level"
+        const read = () => JSON.parse(ec.screen.makeTest().rootScreen(webroot).render("apps/Commons/Settings/Preferences/actions", {}, null).output || "{}").reportChoice
+        const nothing = read()
+        return withConf("telemetry/client@level", "error", () => {
+            try {
+                const first = read()
+                const above = post("Settings/Preferences/saveReports", { level: "interaction" })
+                const kept = ec.user.getPreference(KEY)
+                const off = post("Settings/Preferences/saveReports", { level: "off" })
+                return { nothing, first, above, kept, off, chosen: ec.user.getPreference(KEY), after: read() }
+            } finally {
+                sys(() => ec.entity.find("moqui.security.UserPreference").condition({ userId: "EX_JOHN_DOE", preferenceKey: KEY }).deleteAll())
+            }
+        })
+    },
+    then({ nothing, first, above, kept, off, chosen, after }) {
+        // a server that collects nothing has nothing to choose
+        nothing.levelList.length == 0
+        first.level == "error"
+        first.levelList.map((row) => row.level).join() == "error,crash,off"
+        above.errors != ""
+        !kept
+        off.errors == ""
+        chosen == "off"
+        after.level == "off"
+    },
+})
+
 feature("Preferences shows the keys of the shell and of the apps, saves an override in KEYMAP and resets it", {
     when() {
-        const before = render("Settings/Preferences")
+        const before = withConf("telemetry/client@level", "error", () => render("Settings/Preferences"))
         const saved = post("Settings/Preferences/setKey", { scope: "global", id: "g c", keys: "g x", defaultKeys: "g c" })
         const keymap = ec.user.getPreference("KEYMAP")
         const after = render("Settings/Preferences")
@@ -119,6 +155,8 @@ feature("Preferences shows the keys of the shell and of the apps, saves an overr
         before.output.includes("Contacts")
         // the Calendar box, whose defaults CalendarSettings saves
         before.output.includes("Week starts on")
+        // the framework's box of what one's pages report, shown while the server offers a choice
+        before.output.includes("Reports of errors and use")
         // The static template binds this hidden field and posts the one cached /apps action from every shell, so the
         // prepared value (withStaticData appends each value on a line of its own) is what tells the Material shell apart.
         before.output.includes("appearanceUiPrefix")
@@ -311,13 +349,13 @@ feature(
             })
             const page = render("Settings/Account")
             const photo = get("Settings/Account/myPhoto")
-            const byUser = get("Settings/Account/userPhoto", {userId: "EX_JOHN_DOE"})
-            const noUser = get("Settings/Account/userPhoto", {userId: "no-such-user"})
+            const byUser = photoOf("EX_JOHN_DOE")
+            const noUser = photoOf("no-such-user")
             // another user's id is that user's photo, not the viewer's: Joe Developer has none
             const joeId = sys(() =>
                 ec.entity.find("moqui.security.UserAccount").condition("username", "joe.developer").one()
             ).userId
-            const otherUser = get("Settings/Account/userPhoto", {userId: joeId})
+            const otherUser = photoOf(joeId)
             // Chatter: a note by john.doe has his face image, which the panel's avatar transition serves
             const request = {recordEntity: "mantle.request.Request", recordId: "BOSS_DEMO_REQUEST"}
             const noteId = post("Chatter/logNote", Object.assign({body: "<p>With my photo.</p>"}, request)).json
@@ -329,7 +367,7 @@ feature(
             const afterJoe = faces("EX_JOHN_DOE").length
             const removed = post("Settings/Account/removePhoto", {})
             const noPhoto = get("Settings/Account/myPhoto")
-            const noByUser = get("Settings/Account/userPhoto", {userId: "EX_JOHN_DOE"})
+            const noByUser = photoOf("EX_JOHN_DOE")
             const pageAfter = render("Settings/Account")
             sys(() =>
                 call(

@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         /apps, where a transition answers an image request: under /qapps the request gets the page shell, so no image loads.
         An existing database needs this row loaded (the STRT_AVATAR_URL enumeration comes with the framework seed). -->
     <moqui.screen.ScreenThemeResource screenThemeId="DEFAULT_QUASAR" sequenceNum="311" resourceTypeEnumId="STRT_AVATAR_URL"
-            resourceValue="/apps/Commons/Settings/Account/userPhoto?userId=${userId}"/>
+            resourceValue="/apps/userPhoto?userId=${userId}"/>
     <!-- Contacts (design-drawers-commons.md §6, impl M4): contact admins change and delete directory contacts and review the
         duplicates (Commons/Contacts/Duplicates), with Mantle's CONTACT_ADMIN permission (which the ADMIN group has too). A pair
         a contact admin marks "not a duplicate" is Mantle's PartyNotDuplicate; the PartySetting BossNotDuplicates that held such
@@ -76,6 +76,9 @@ along with this software (see the LICENSE.md file). If not, see
         internal organization's own address needs ADMIN_SETTINGS_MANAGE too, as SEC-BOS-89). Sales' account editors, who change a contact's
         addresses too, do not hold it: the adapter's reach (every party of the user's organizations) is wider than Sales' own. -->
     <moqui.security.UserGroupPermission userGroupPermissionId="SEED_UGP_0428" userGroupId="BOSS_CONTACT_ADMIN" userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
+    <!-- the search of an address in Maps at a service outside this server, while the administrator has one on (the framework's
+        MapGeocoders.js): for who works here, as before it had a permission of its own. IronStone HOME gives it to nobody. -->
+    <moqui.security.UserGroupPermission userGroupPermissionId="SEED_UGP_MAPS_OUTSIDE_BOSS" userGroupId="BOSS_USERS" userPermissionId="MAPS_OUTSIDE_SEARCH" fromDate="0"/>
     <ironstone.commons.ContactServices.migrate-NotDuplicateSettings/>
     <!-- long work a person asked for that ran in the background (mr-mantle record/BackgroundRuns.js) opens its record's page -->
     <moqui.security.user.NotificationTopic topic="BackgroundRun"

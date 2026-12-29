@@ -175,6 +175,8 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="requireVisible" type="Boolean" default="false"/>
             <parameter name="forFiles" type="Boolean" default="false"><description>For the record's files (RecordFiles): a client
                 contact (the PROJECT_CLIENT permission) sees the files of a request only (impl-projects.md P10)</description></parameter>
+            <parameter name="nameOnly" type="Boolean" default="false"><description>For the record's name and link alone, with nothing kept on it: a
+                person of the household in use has a name there, and no panel (Mantle's get#RecordLinkInfo withRecords)</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="visible" type="Boolean"/>
@@ -189,7 +191,7 @@ along with this software (see the LICENSE.md file). If not, see
         <actions><script><![CDATA[
             visible = false
             info = null
-            isClient = !!ec.user.userId && ec.user.hasPermission('PROJECT_CLIENT')
+            isClient = !!ec.user.userId && ec.resource.script('component://mr-mantle/service/mantle/Access.js').projectClient()
             if (!recordEntityName || !recordId) {
                 if (requireVisible) ec.message.addError(ec.l10n.localize('No record given'))
                 return
@@ -201,7 +203,7 @@ along with this software (see the LICENSE.md file). If not, see
             let why = null
             try {
                 out = ec.service.sync().name('mantle.party.CommunicationServices.get#RecordLinkInfo')
-                        .parameters({recordEntityName: recordEntityName, recordId: recordId, checkOnly: true}).call()
+                        .parameters({recordEntityName: recordEntityName, recordId: recordId, checkOnly: true, withRecords: !nameOnly}).call()
                 if (ec.message.hasError()) why = ec.message.getErrorsString()
                 else if (out?.recordVisible !== true) why = out?.notVisibleReason || `${recordEntityName} ${recordId} not found`
                 else if (forFiles && isClient && out.recordEntityName !== 'mantle.request.Request') why = `${recordEntityName} ${recordId} has no files for a client`
@@ -213,7 +215,9 @@ along with this software (see the LICENSE.md file). If not, see
             }
             if (why) {
                 ec.logger.warn(`Chatter: ${recordEntityName} ${recordId} is not visible to user ${ec.user.username}, nothing shown: ${why}`)
-                if (requireVisible) ec.message.addError(why)
+                // a home's page is told so without an id
+                if (requireVisible) ec.message.addError(ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').mode()
+                        ? ec.l10n.localize('This is not available to you') : why)
                 return
             }
             info = out
@@ -330,7 +334,8 @@ along with this software (see the LICENSE.md file). If not, see
             (the userId), value (the same), label, partyId}. Only the people the user may reach, as the framework's people search:
             a user the apps' chat-target providers refuse (IronStone's: the users of parties the user may see, Comms.xml) is left out, as one that
             does not exist (org.moqui.chat.ChatServices get#RefusedUsers; SEC-COM-01). A project's client contact may be found,
-            as Projects mentions them.</description>
+            as Projects mentions them. In a household's request those of the household in use and its guests, and nobody else to a guest or
+            who is in none.</description>
         <in-parameters>
             <parameter name="term"/>
             <parameter name="limit" type="Integer" default="10"/>
@@ -339,6 +344,11 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="termText" from="String(term || '').trim()"/>
             <set field="pageLimit" from="Math.min(Math.max(Number(limit) || 10, 1), 50)"/>
+            <script><![CDATA[
+                const households = ec.resource.script('component://mr-mantle/service/mantle/party/Households.js')
+                const now = households.mode()
+                homePartyIds = !now ? null : households.inside(now) ? households.peopleOf(now.householdPartyId, true) : ['_NA_']
+            ]]></script>
             <!-- more than a page, so the people left out below seldom leave it short -->
             <entity-find entity-name="moqui.security.UserAccount" list="accountList" limit="${Math.min(pageLimit * 3, 150)}">
                 <econditions combine="or">
@@ -347,11 +357,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="partyId" from="String(term || '').trim()"/>
                 </econditions>
                 <econdition field-name="partyId" operator="is-not-null"/>
+                <econdition field-name="partyId" operator="in" from="homePartyIds" ignore="homePartyIds == null"/>
                 <econdition field-name="disabled" operator="not-equals" value="Y" or-null="true"/>
                 <order-by field-name="^userFullName,^username"/>
             </entity-find>
             <script><![CDATA[
-                const refused = refusedOf(Array.from(accountList).map((account) => account.userId))
+                // the people of one's household are found, whatever the chat-target of a business says of them
+                const refused = homePartyIds ? new Set() : refusedOf(Array.from(accountList).map((account) => account.userId))
                 userList = Array.from(accountList).filter((account) => !refused.has(account.userId)).slice(0, pageLimit)
                     .map((account) => ({id: account.userId, value: account.userId,
                     label: account.userFullName || account.username, partyId: account.partyId}))
@@ -839,7 +851,7 @@ along with this software (see the LICENSE.md file). If not, see
                         .parameters({recordEntityName: entityName, recordId: recordId}).call()?.canMessage
                     : ec.artifactExecution.isPermitted('mantle.party.communication.CommunicationEvent', 'AT_ENTITY', 'create')
                 // another user's note deleted: RECORD_NOTE_ADMIN, as Mantle's delete of a note asks it
-                const isAdmin = !forClient && !!ec.user.userId && ec.user.hasPermission('RECORD_NOTE_ADMIN')
+                const isAdmin = !forClient && !!ec.user.userId && ec.resource.script('component://mr-mantle/service/mantle/Access.js').holds('RECORD_NOTE_ADMIN')
                 const canPrivateNote = entityName === 'mantle.work.effort.WorkEffort' &&
                         ec.resource.script('component://mr-mantle/service/mantle/work/PrivateNotes.js').canWrite(recordId)
                 // the notes of this page that have replies, which are not deleted until their replies are
@@ -1116,7 +1128,7 @@ along with this software (see the LICENSE.md file). If not, see
                 const clientOfRecord = partyId => clients.includes(partyId) || (clients.length > 0 &&
                         current(ec.entity.find('mantle.party.PartyRelationship').condition('fromPartyId', partyId)
                             .condition('relationshipTypeEnumId', 'in', CONTACT).condition('toPartyId', 'in', clients)).count() > 0)
-                const client = ec.user.hasPermission('PROJECT_CLIENT') || (toOut.partyIdList || []).some(clientOfRecord)
+                const client = ec.resource.script('component://mr-mantle/service/mantle/Access.js').projectClient() || (toOut.partyIdList || []).some(clientOfRecord)
                 messageAudience = client ? 'RecExternal' : 'RecInternal'
             ]]></script>
             <service-call name="mantle.party.CommunicationServices.create#Message" out-map="messageOut" in-map="{communicationEventTypeId:'Message',
@@ -1687,7 +1699,7 @@ along with this software (see the LICENSE.md file). If not, see
         <out-parameters><parameter name="card" type="Map"/></out-parameters>
         <actions>
             <service-call name="ironstone.shared.ChatterServices.get#RecordInfo" out-map="recordOut"
-                    in-map="{recordEntityName:recordEntityName, recordId:recordId}"/>
+                    in-map="{recordEntityName:recordEntityName, recordId:recordId, nameOnly:true}"/>
             <if condition="!recordOut.visible"><set field="card" from="{id:recordId, title:recordId}"/><return/></if>
             <service-call name="mantle.GeneralServices.lookup#ById" in-map="{lookupId:recordId}" out-map="found"/>
             <script><![CDATA[
@@ -1728,7 +1740,7 @@ along with this software (see the LICENSE.md file). If not, see
                     else fields.push({label: L('Due'), value: dateText(row.estimatedCompletionDate)})
                     fields.push({label: L('Purpose'), value: enumText(row.purposeEnumId)})
                 } else if (entityName === 'mantle.party.Party') {
-                    fields.push({label: L('Id'), value: row.pseudoId || ''})
+                    if (!ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').mode()) fields.push({label: L('Id'), value: row.pseudoId || ''})
                 } else if (entityName === 'mantle.order.OrderHeader') {
                     if (row.grandTotal != null && ec.resource.script('component://mr-mantle/service/mantle/order/OrderAmounts.js').amountsShown(recordId))
                         fields.push({label: L('Total'), value: ec.l10n.formatCurrency(row.grandTotal, row.currencyUomId || 'USD')})

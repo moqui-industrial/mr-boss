@@ -325,6 +325,8 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="modifiedPeriod"/>
             <parameter name="modifiedByUserId"/>
             <parameter name="limit" type="Integer" default="100"/>
+            <parameter name="excludeLocationPrefixList" type="List"><description>Of a search: the places left out before the limit
+                (FileServices.find#Resources)</description></parameter>
         </in-parameters>
         <out-parameters>
             <parameter name="fileList" type="List"/>
@@ -385,7 +387,7 @@ along with this software (see the LICENSE.md file). If not, see
                 rows = Array.from(found.resultList || []).map((row) => Object.assign({}, row))
             } else if (view === 'search') {
                 const parameters = {limit: limit || 100, text: text || null, fileType: fileType || null, modifiedPeriod: modifiedPeriod || null,
-                    modifiedByUserId: modifiedByUserId || null}
+                    modifiedByUserId: modifiedByUserId || null, excludeLocationPrefixList}
                 if (driveId) { parameters.driveId = driveId; parameters.path = path || null }
                 const found = ec.service.sync().name(`${FILES}.find#Resources`).parameters(parameters).call()
                 if (ec.message.hasError()) return
@@ -490,6 +492,12 @@ along with this software (see the LICENSE.md file). If not, see
                 if (row) Object.assign(item, {favorite: row.favorite, tags: row.tags || [], shared: row.shared})
             } finally { ec.message.clearErrors(); ec.message.popErrors() }
             if (item.tags == null) item.tags = []
+            // why the user gives out no link of it where a household says who may (Mantle's HouseholdShares.js)
+            const householdPartyId = ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdFiles.js').householdOf(driveId)
+            const isHome = !!ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').mode()
+            if (!ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdShares.js').mayLink(householdPartyId)) access.linkNote = ec.l10n.localize('An organizer of the household says who may give out a link')
+            else if (levels.level < 3 && (householdPartyId || isHome))
+                access.linkNote = ec.l10n.localize(householdPartyId ? "Only an organizer gives out a link of the household's files" : 'Only the one whose drive it is in gives out a link')
             const shares = ec.service.sync().name(`${FILES}.get#Shares`).parameters({driveId: driveId, path: path}).call()
             const {shareNote} = ec.resource.script('component://mr-boss/service/ironstone/commons/ShareNotes.js')
             const noted = (share) => Object.assign({}, share, {stateNote: shareNote(share)})
@@ -785,7 +793,7 @@ along with this software (see the LICENSE.md file). If not, see
             }
             // below the manage level a group only of the sharer's own, never every BOSS user or external users (SEC-BOS-106);
             // share#Resource holds the framework's half of it (its own groups, ALL_USERS, EXTERNAL_USER)
-            if (groupId) {
+            if (groupId && groupId !== ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdShares.js').audience()) {
                 const level = Number(ec.service.sync().name('org.moqui.resource.FileServices.get#DriveAccess').parameters({driveId: driveId, path: path}).call()?.level || 0)
                 if (ec.message.hasError()) return
                 if (!ec.resource.script('component://mr-boss/service/ironstone/commons/ShareGroups.js').forLevel(level)(groupId)) {
@@ -807,7 +815,7 @@ along with this software (see the LICENSE.md file). If not, see
             const authorName = ec.user.userAccount?.userFullName || ec.user.username
             ec.message.pushErrors()
             try {
-                const nm = ec.makeNotificationMessage().topic('FileShare').message({fileName: itemName, location: url, authorUserId: ec.user.userId,
+                const nm = ec.makeNotificationMessage().topic('FileShare').message({fileName: itemName, authorUserId: ec.user.userId,
                     authorName: authorName, driveId: driveId, path: path, isDirectory: isDirectory, permissionEnumId: parameters.permissionEnumId,
                     note: note || null}).link(ec.resource.script('component://mr-mantle/service/mantle/record/RecordRoutes.js')
                         .noticeLinks(url, 'moqui.resource.ResourceDrive', driveId, place))
@@ -833,23 +841,31 @@ along with this software (see the LICENSE.md file). If not, see
             (user:userId) and the user groups whose name or id has it (group:userGroupId), as [{value, label, kind}]. Below the
             manage level of the item (driveId and path; get#DriveAccess) only the groups share#Item takes from such a sharer: their
             own, not every user (ALL_USERS, BOSS_USERS), not a group of external users, and one whose every member works for one
-            of the sharer's top-level organizations (ShareGroups.js, SEC-BOS-106).</description>
+            of the sharer's top-level organizations (ShareGroups.js, SEC-BOS-106). In a household's request its people and, first, all of it,
+            and no group of a business; in a business's no household's group (Mantle's HouseholdShares.js).</description>
         <in-parameters><parameter name="term"/><parameter name="driveId"/><parameter name="path"/></in-parameters>
         <out-parameters><parameter name="optionList" type="List"/></out-parameters>
         <actions><script><![CDATA[
             const text = String(term || '').trim()
             optionList = []
+            const {audience, groupName, offered} = ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdShares.js')
+            const household = audience()
+            if (household) {
+                const label = ec.resource.expand('Everyone in ${householdName}', '', {householdName: groupName(household)})
+                if (label.toLowerCase().includes(text.toLowerCase())) optionList.push({value: 'group:' + household, label, kind: 'group'})
+            }
             const level = driveId ? Number(ec.service.sync().name('org.moqui.resource.FileServices.get#DriveAccess').parameters({driveId: driveId,
                 path: path || ''}).call()?.level || 0) : 0
             ec.message.clearErrors()
             const groupAllowed = ec.resource.script('component://mr-boss/service/ironstone/commons/ShareGroups.js').forLevel(level)
             const users = ec.service.sync().name('ironstone.shared.ChatterServices.search#Users').parameters({term: text, limit: 10}).call().userList || []
             for (const user of Array.from(users)) if (user.value !== ec.user.userId) optionList.push({value: 'user:' + user.value, label: user.label, kind: 'user'})
-            if (text.length >= 2) {
+            if (text.length >= 2 && !ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').mode()) {
                 const lower = text.toLowerCase()
+                const isOffered = offered()
                 for (const group of ec.entity.find('moqui.security.UserGroup').useCache(true).disableAuthz().list()) {
                     if (optionList.length >= 16) break
-                    if (!groupAllowed(group.userGroupId)) continue
+                    if (!isOffered(group.userGroupId) || !groupAllowed(group.userGroupId)) continue
                     const name = String(group.description || group.userGroupId)
                     if (name.toLowerCase().includes(lower) || String(group.userGroupId).toLowerCase().includes(lower))
                         optionList.push({value: 'group:' + group.userGroupId, label: name + ' (' + ec.l10n.localize('group') + ')', kind: 'group'})
@@ -884,7 +900,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <service verb="search" noun="PaletteFiles">
         <description>The palette's Files group (a palette-source of Commons): files and folders by name across the drives the
-            user may open (FileServices.find#Resources), without records the user may not see, each to its place in Files.</description>
+            user may open (FileServices.find#Resources), without records the user may not see, each to its place in Files. At work
+            none of a household's drive.</description>
         <in-parameters>
             <parameter name="text" required="true"/>
             <parameter name="limit" type="Integer" default="5"/>
@@ -894,10 +911,12 @@ along with this software (see the LICENSE.md file). If not, see
         <out-parameters><parameter name="rows" type="List"/><parameter name="moreUrl"/></out-parameters>
         <actions><script><![CDATA[
             rows = []
-            const out = ec.service.sync().name('ironstone.commons.DriveServices.find#FileRows').parameters({view: 'search', text: text, limit: (limit || 5) * 3}).call()
+            const {found, placesApart} = ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdFiles.js')
+            const out = ec.service.sync().name('ironstone.commons.DriveServices.find#FileRows').parameters({view: 'search', text: text, limit: (limit || 5) * 3,
+                excludeLocationPrefixList: placesApart()}).call()
             if (ec.message.hasError()) return
             const appPaths = ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js')
-            for (const row of Array.from(out.fileList || []).slice(0, limit || 5)) {
+            for (const row of found(Array.from(out.fileList || [])).slice(0, limit || 5)) {
                 rows.push({title: row.name, subtitle: [row.driveName, row.folderPath].filter((part) => part).join(' · '), icon: row.icon,
                     url: appPaths.path('files', {drive: row.driveId, path: row.isDirectory ? row.path : row.folderPath, file: row.isDirectory ? null : row.path})})
             }
@@ -993,6 +1012,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="memberList" type="List"/>
             <parameter name="isAdmin" type="Boolean"/>
             <parameter name="ownerName"/>
+            <parameter name="isOfHousehold" type="Boolean"><description>A household's own drive, whose members are its people</description></parameter>
         </out-parameters>
         <actions><script><![CDATA[
             // a mirror made and fetched: GIT_REPOSITORY_ADMIN, as fetchMirror and FileServices create#Drive ask it
@@ -1007,8 +1027,10 @@ along with this software (see the LICENSE.md file). If not, see
             ownerName = owner ? (owner.userFullName || owner.username) : null
             if (drive.driveKindEnumId === 'RdkPersonal' || drive.driveKindEnumId === 'RdkRecords') return
             const LEVEL = {RdpView: 'View', RdpEdit: 'Edit', RdpManage: 'Manage'}
+            const {groupName} = ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdShares.js')
+            isOfHousehold = !!ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdFiles.js').householdOf(driveId)
             memberList = Array.from(ec.service.sync().name('org.moqui.resource.FileServices.get#DriveMembers').parameter('driveId', driveId).call().memberList || [])
-                    .map((member) => Object.assign({}, member, {permissionLabel: ec.l10n.localize(LEVEL[member.permissionEnumId] || 'View'),
+                    .map((member) => Object.assign({}, member, {name: (member.userGroupId && groupName(member.userGroupId)) || member.name, permissionLabel: ec.l10n.localize(LEVEL[member.permissionEnumId] || 'View'),
                         kind: member.userId ? 'user' : 'group'}))
         ]]></script></actions>
     </service>

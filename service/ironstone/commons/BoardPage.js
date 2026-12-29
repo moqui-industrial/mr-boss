@@ -4,15 +4,24 @@ function isBoard(pageReference) {
     return /\.excalidraw$/i.test(String(pageReference?.location || ""))
 }
 
+// In a request of HOME it is in HOME's Comms, with the household that the page is of, and null for who has none there or has it
+// off in that household
 function editorUrl(wikiPageId) {
-    const root = (ec.factory.getConfValue("comms@app-root") || "/qapps/BasicComms").replace(/\/+$/, "")
-    return root + "/Boards/Board?wikiPageId=" + encodeURIComponent(wikiPageId || "")
+    const comms = ec.resource.script("component://framework/service/org/moqui/ui/CommsLinks.js")
+    const home = ec.resource.script("component://mr-mantle/service/mantle/party/Households.js").mode()
+    const root = home ? comms.appRoots().find(({ suite }) => suite === "home")?.path : comms.appRoot()
+    if (!root) return null
+    if (home && !ec.resource.script("component://mr-mantle/service/mantle/record/RecordRoutes.js").isAppOn(root.split("/").pop())) return null
+    const household = home?.householdPartyId ? "&householdPartyId=" + encodeURIComponent(home.householdPartyId) : ""
+    return root + "/Boards/Board?wikiPageId=" + encodeURIComponent(wikiPageId || "") + household
 }
 
-// The picture kept of the board as saved last, null when there is none.
+// The picture kept of the board as saved last, null when there is none. Who has no editor sees it drawn from its scene.
 function pictureUrl(pageReference, wikiPageId) {
+    const editor = editorUrl(wikiPageId)
     if (!wikiPageId || !pageReference.getChild("_attachments")?.getChild("_board.svg")?.exists) return null
-    return editorUrl(wikiPageId).replace("?", "/image?") + "&filename=_board.svg"
+    if (!editor) return versionPicture(pageReference, null)?.url || null
+    return editor.replace("?", "/image?") + "&filename=_board.svg"
 }
 
 // What of a board its picture does not show (WikiBoardScene.js draw), for one who judges the board by it; empty when it shows all.
