@@ -398,7 +398,7 @@ along with this software (see the LICENSE.md file). If not, see
                 const access = ec.service.sync().name(`${FILES}.get#DriveAccess`).parameter('driveId', driveId).call()
                 if (!access.drive || access.level < 1) { ec.message.addError(L('Drive not found')); return }
                 const records = access.drive.driveKindEnumId === 'RdkRecords'
-                drive = Object.assign({}, access.drive, {canWrite: !records && access.canWrite})
+                drive = Object.assign({}, access.drive, {canWrite: !records && access.canWrite, canTrash: !records && access.canTrash})
                 const listed = Array.from(ec.service.sync().name(`${FILES}.list#Trash`).parameter('driveId', driveId).call().trashList || [])
                 const recordTrash = records ? ec.resource.script('component://mr-boss/service/ironstone/shared/RecordTrash.js') : null
                 // a records drive's trash rows in one read, and each record's info, content type and change check once for
@@ -424,7 +424,7 @@ along with this software (see the LICENSE.md file). If not, see
                         } finally { ec.message.clearErrors(); ec.message.popErrors() }
                     }
                     rows.push(Object.assign({}, row, {driveId, driveName: access.drive.driveName, modified: row.trashedDate,
-                        trashedByName: nameOf(row.trashedByUserId), canRestore: records || access.canWrite}))
+                        trashedByName: nameOf(row.trashedByUserId), canRestore: records || access.canTrash}))
                 }
             } else { ec.message.addError(`Unknown view ${view}`); return }
             if (ec.message.hasError()) return
@@ -791,6 +791,10 @@ along with this software (see the LICENSE.md file). If not, see
                 if (userId) parameters.sharedWithUserId = userId
                 else parameters.sharedWithUserGroupId = groupId
             }
+            // somebody of a household that a child's own trusts, who is no guest yet, is asked first (Mantle's TrustedGuests.js)
+            message = userId && ec.resource.script('component://mr-mantle/service/mantle/party/TrustedGuests.js').ask({userId, thingKey: ['drive', driveId, encodeURIComponent(path)].filter(Boolean).join(':'),
+                permissionEnumId: parameters.permissionEnumId, thruDate: parameters.expireDate}) || null
+            if (message) return
             // below the manage level a group only of the sharer's own, never every BOSS user or external users (SEC-BOS-106);
             // share#Resource holds the framework's half of it (its own groups, ALL_USERS, EXTERNAL_USER)
             if (groupId && groupId !== ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdShares.js').audience()) {
@@ -813,6 +817,12 @@ along with this software (see the LICENSE.md file). If not, see
             const place = isDirectory ? {path} : {view: 'shared', file: path}
             const url = ec.resource.script('component://mr-boss/service/ironstone/shared/AppPaths.js').stored('files', {drive: driveId, ...place})
             const authorName = ec.user.userAccount?.userFullName || ec.user.username
+            message = ec.resource.expand('Shared ${name}', '', {name: itemName})
+            // a person whom the share does not reach is not told of it, nor the sharer that they are not (Mantle's HouseholdReach.js)
+            if (userId && !ec.resource.script('component://mr-mantle/service/mantle/party/HouseholdReach.js').reachedUsers([userId]).length) {
+                notifiedUserIds = [userId]
+                return
+            }
             ec.message.pushErrors()
             try {
                 const nm = ec.makeNotificationMessage().topic('FileShare').message({fileName: itemName, authorUserId: ec.user.userId,
@@ -832,7 +842,6 @@ along with this software (see the LICENSE.md file). If not, see
                 ec.message.clearErrors()
                 ec.message.popErrors()
             }
-            message = ec.resource.expand('Shared ${name}', '', {name: itemName})
         ]]></script></actions>
     </service>
 
@@ -858,8 +867,10 @@ along with this software (see the LICENSE.md file). If not, see
                 path: path || ''}).call()?.level || 0) : 0
             ec.message.clearErrors()
             const groupAllowed = ec.resource.script('component://mr-boss/service/ironstone/commons/ShareGroups.js').forLevel(level)
-            const users = ec.service.sync().name('ironstone.shared.ChatterServices.search#Users').parameters({term: text, limit: 10}).call().userList || []
+            const users = ec.service.sync().name('ironstone.shared.ChatterServices.search#Users').parameters({term: text, limit: 10, toShare: true}).call().userList || []
             for (const user of Array.from(users)) if (user.value !== ec.user.userId) optionList.push({value: 'user:' + user.value, label: user.label, kind: 'user'})
+            // whom a child may ask in as a guest, by sharing something of their own
+            if (path) for (const person of ec.resource.script('component://mr-mantle/service/mantle/party/TrustedGuests.js').offered(text)) optionList.push({value: 'user:' + person.userId, label: person.label, kind: 'user'})
             if (text.length >= 2 && !ec.resource.script('component://mr-mantle/service/mantle/party/Households.js').mode()) {
                 const lower = text.toLowerCase()
                 const isOffered = offered()
@@ -942,7 +953,7 @@ along with this software (see the LICENSE.md file). If not, see
             const out = ec.service.sync().name('org.moqui.resource.FileServices.get#UserDrives').parameters({includeArchived: true, includeUsage: true}).call()
             if (ec.message.hasError()) return
             const STORAGE = {folder: 'Folder', 'git-db': 'Version-controlled in the database', 'git-local': 'Version-controlled on disk',
-                'git-remote': 'Mirror', other: 'Records'}
+                'git-remote': 'Mirror', disk: 'Folder of the server', other: 'Records'}
             const fmtSize = (bytes) => {
                 if (bytes == null) return ''
                 const n = Number(bytes)
