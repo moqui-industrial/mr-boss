@@ -7,6 +7,7 @@
 const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
 const purchasing = ec.resource.script("component://mr-boss/service/ironstone/purchasing/Purchasing.js")
 const policy = ec.resource.script("component://mr-mantle/service/mantle/order/PurchasePolicy.js")
+const notChanged = ec.resource.script("component://mr-boss/service/ironstone/shared/NotChanged.js")
 const {find, one, rows, ms, denied} = lib
 
 const PROFILE = "mantle.party.supplier.SupplierProfile"
@@ -151,7 +152,7 @@ function findSuppliers(p) {
                 .map(row => row.partyId)
         )
     const query = () => {
-        let built = purchasing.supplierFind(userScope)
+        let built = purchasing.supplierFind(userScope, lib.checkedFind)
         for (const condition of conditions) built = built.condition(condition)
         return built.selectField("partyId").selectField("pseudoId").selectField("ownerPartyId").distinct(true)
     }
@@ -302,13 +303,12 @@ function bulkChange(p) {
             const out = lib.probe(service, parameters)
             results.push({partyId, supplierName: partyName(partyId), resultCode: out.changed ? "CHANGED" : "UNCHANGED"})
         } catch (error) {
-            ec.logger.warn("Supplier " + partyId + " " + change + " change refused: " + error.message)
             results.push({
                 partyId,
                 supplierName: partyName(partyId),
                 resultCode: "REFUSED",
                 errorCode: lib.reasonCode(error) || "REFUSED",
-                message: String(error.message || error)
+                message: notChanged.why("Supplier " + partyId + ": change of its " + change, error)
             })
         }
     }

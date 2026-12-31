@@ -199,20 +199,41 @@ along with this software (see the LICENSE.md file). If not, see
             const label = (entityName, field, id) => id ? (ec.entity.find(entityName).condition(field, id).useCache(true).one()?.description || id) : ''
             const colors = ec.service.sync().name('org.moqui.ui.StatusServices.get#StatusColors').parameters({statusIdList: Array.from(new Set(projects
                     .map((row) => row.statusId).filter((id) => id)))}).call()?.colors || {}
-            const nameOf = (partyId) => {
-                if (!partyId) return ''
-                const party = ec.entity.find('mantle.party.PartyDetail').condition('partyId', partyId).one()
-                return party ? (party.organizationName || [party.firstName, party.lastName].filter((part) => part).join(' ') || partyId) : partyId
+            // each kind of row is read with one find for all of the projects, those of the same time in the order of their IDs
+            const ids = Array.from(new Set(projects.map((row) => row.workEffortId)))
+            const groupBy = (rows, field) => {
+                const groups = new Map()
+                for (const row of rows) groups.has(row[field]) ? groups.get(row[field]).push(row) : groups.set(row[field], [row])
+                return (id) => groups.get(id) || []
             }
-            const parties = (id, roles) => Array.from(ec.entity.find('mantle.work.effort.WorkEffortParty').condition('workEffortId', id).condition('roleTypeId', 'in', roles)
-                    .condition(cf.makeConditionDate('fromDate', 'thruDate', null)).orderBy('fromDate').list())
+            const managerRoles = ['ProjectManager', 'Manager']
+            const partiesOf = groupBy(ec.entity.find('mantle.work.effort.WorkEffortParty').condition('workEffortId', 'in', ids)
+                    .condition('roleTypeId', 'in', ['Customer'].concat(managerRoles)).condition(cf.makeConditionDate('fromDate', 'thruDate', null)).orderBy('fromDate,partyId').list(), 'workEffortId')
+            const people = new Map(ids.map((id) => {
+                const managers = partiesOf(id).filter((row) => managerRoles.includes(row.roleTypeId))
+                return [id, {client: partiesOf(id).find((row) => row.roleTypeId === 'Customer'),
+                    manager: managers.find((row) => row.roleTypeId === 'ProjectManager') || managers[0]}]
+            }))
+            const managerIds = Array.from(new Set(Array.from(people.values(), ({manager}) => manager?.partyId).filter((partyId) => partyId)))
+            const partyIds = Array.from(new Set(managerIds.concat(Array.from(people.values(), ({client}) => client?.partyId).filter((partyId) => partyId))))
+            const names = new Map(partyIds.length ? Array.from(ec.entity.find('mantle.party.PartyDetail').condition('partyId', 'in', partyIds).list(), (party) => [party.partyId,
+                party.organizationName || [party.firstName, party.lastName].filter((part) => part).join(' ')]) : [])
+            const nameOf = (partyId) => partyId ? names.get(partyId) || partyId : ''
+            const usersOf = groupBy(managerIds.length ? ec.entity.find('moqui.security.UserAccount').condition('partyId', 'in', managerIds).selectField('userId,partyId')
+                    .orderBy('userId').disableAuthz().list() : [], 'partyId')
+            const milestonesOf = groupBy(ec.entity.find('mantle.work.effort.WorkEffort').condition('rootWorkEffortId', 'in', ids).condition('workEffortTypeEnumId', 'WetMilestone')
+                    .condition(cf.makeCondition('statusId', 'not-in', ['WeComplete', 'WeClosed', 'WeCancelled'], true))
+                    .condition('estimatedCompletionDate', 'is-not-null', null).orderBy('estimatedCompletionDate,workEffortId').list(), 'rootWorkEffortId')
+            const subProjectsOf = groupBy(ec.entity.find('mantle.work.effort.WorkEffort').condition('parentWorkEffortId', 'in', ids).condition('workEffortTypeEnumId', 'WetProject')
+                    .condition(cf.makeCondition('isTemplate', 'not-equals', 'Y', true)).selectField('workEffortId,parentWorkEffortId').list(), 'parentWorkEffortId')
             const hiddenItems = ec.resource.script('component://mr-boss/service/ironstone/projects/HiddenItems.js')
-            const itemStats = (id) => {
+            // (a confidential issue's task the user is no Owner of is in no count: HiddenItems.js)
+            const itemMax = 10000
+            const findItems = (projectIds) => hiddenItems.without(ec.entity.find('mantle.work.effort.WorkEffort').condition('rootWorkEffortId', 'in', projectIds).condition('workEffortTypeEnumId', 'WetTask'))
+                    .selectField('rootWorkEffortId,statusId,estimatedCompletionDate,estimatedWorkTime,actualWorkTime,remainingWorkTime').limit(itemMax).list()
+            const itemStats = (items) => {
                 const stats = {total: 0, done: 0, open: 0, overdue: 0, actual: 0, estimated: 0, remaining: 0}
-                // (a confidential issue's task the user is no Owner of is in no count: HiddenItems.js)
-                for (const item of hiddenItems.without(ec.entity.find('mantle.work.effort.WorkEffort').condition('rootWorkEffortId', id).condition('workEffortTypeEnumId', 'WetTask'))
-                        .selectField('statusId').selectField('estimatedCompletionDate').selectField('estimatedWorkTime').selectField('actualWorkTime')
-                        .selectField('remainingWorkTime').limit(10000).list()) {
+                for (const item of items) {
                     if (item.statusId === 'WeCancelled') continue
                     stats.total++
                     const done = item.statusId === 'WeComplete' || item.statusId === 'WeClosed'
@@ -225,27 +246,31 @@ along with this software (see the LICENSE.md file). If not, see
                 }
                 return stats
             }
+            // the items of some projects at a time, only their sums are kept; where they reach the limit each project is read by itself, up to that limit
+            const statsById = new Map()
+            for (let from = 0; from < ids.length; from += 25) {
+                const some = ids.slice(from, from + 25)
+                const items = findItems(some)
+                const itemsOf = groupBy(items, 'rootWorkEffortId')
+                for (const id of some) statsById.set(id, itemStats(items.length < itemMax ? itemsOf(id) : findItems([id])))
+            }
             const hoursShared = ec.resource.script('component://mr-boss/service/ironstone/projects/ProjectAccess.js')
                     .hoursShared(ec.service.sync().name('mantle.work.ProjectServices.get#VisibleProjectInfo').call())
             const sharesHours = (id) => !hoursShared || hoursShared.has(id)
             const byId = new Map()
             for (const project of projects) {
                 const id = project.workEffortId
-                const stats = itemStats(id)
+                const stats = statsById.get(id)
                 if (!sharesHours(id)) stats.actual = 0
                 byId.set(id, stats)
-                const client = parties(id, ['Customer'])[0]
-                const managers = parties(id, ['ProjectManager', 'Manager'])
-                const manager = managers.find((row) => row.roleTypeId === 'ProjectManager') || managers[0]
-                const managerUser = manager ? ec.entity.find('moqui.security.UserAccount').condition('partyId', manager.partyId).selectField('userId').orderBy('userId').disableAuthz().list()[0] : null
-                const milestone = Array.from(ec.entity.find('mantle.work.effort.WorkEffort').condition('rootWorkEffortId', id).condition('workEffortTypeEnumId', 'WetMilestone')
-                        .condition(cf.makeCondition('statusId', 'not-in', ['WeComplete', 'WeClosed', 'WeCancelled'], true))
-                        .condition('estimatedCompletionDate', 'is-not-null', null).orderBy('estimatedCompletionDate').limit(1).list())[0]
+                const {client, manager} = people.get(id)
+                const managerUser = manager ? usersOf(manager.partyId)[0] : null
+                const milestone = milestonesOf(id)[0]
                 const budget = num(project.totalTimeAllowed)
                 let budgetUsedText = ''
                 let warning = false
                 if (money) {
-                    const out = ec.service.sync().name('mantle.work.ProjectServices.get#ProjectStats').parameters({workEffort: project}).call() || {}
+                    const out = ec.service.sync().name('mantle.work.ProjectServices.get#ProjectStats').parameters({workEffort: project, withTaskCounts: false}).call() || {}
                     if (num(project.totalClientCostAllowed) > 0) budgetUsedText = ec.l10n.format(Math.round(num(out.clientBudgetUsedPercent)), '#,##0') + '%'
                     warning = !!(out.projectWarning || out.projectDanger)
                 }
@@ -261,8 +286,7 @@ along with this software (see the LICENSE.md file). If not, see
                     nextMilestoneText: milestone ? (milestone.workEffortName || milestone.workEffortId) + ' · ' + ec.l10n.format(milestone.estimatedCompletionDate, 'MMM d') : '',
                     totalTimeAllowed: budget, budgetUsedText: budgetUsedText, warning: warning || (budget > 0 && stats.actual + stats.remaining > budget),
                     hoursOver: budget > 0 && stats.actual + stats.remaining > budget,
-                    subProjectCount: ec.entity.find('mantle.work.effort.WorkEffort').condition('parentWorkEffortId', id).condition('workEffortTypeEnumId', 'WetProject')
-                        .condition(cf.makeCondition('isTemplate', 'not-equals', 'Y', true)).count(),
+                    subProjectCount: subProjectsOf(id).length,
                     estimatedStartDate: project.estimatedStartDate ?? null, estimatedCompletionDate: project.estimatedCompletionDate ?? null,
                     dueText: project.estimatedCompletionDate != null ? ec.l10n.format(project.estimatedCompletionDate, 'MMM d, yyyy') : '',
                     updatedText: project.lastUpdatedStamp != null ? ec.l10n.format(project.lastUpdatedStamp, 'MMM d') : ''})
@@ -309,7 +333,9 @@ along with this software (see the LICENSE.md file). If not, see
             if (!['manager', 'hold', 'close'].includes(action)) { ec.message.addError(ec.resource.expand('${action} is not a bulk change', '', {action})); return }
             if (!ids.length) { ec.message.addError(ec.l10n.localize('Select one or more projects first')); return }
             if (action === 'manager' && !value) { ec.message.addError(ec.l10n.localize('Choose the manager')); return }
+            const notChanged = ec.resource.script('component://mr-boss/service/ironstone/shared/NotChanged.js')
             for (const id of ids) {
+                const what = `Projects bulk ${action}: ${id}`
                 ec.message.pushErrors()
                 let reason = null
                 try {
@@ -325,9 +351,9 @@ along with this software (see the LICENSE.md file). If not, see
                             if (ec.message.hasError()) break
                         }
                     }
-                    if (!reason && ec.message.hasError()) reason = ec.message.getErrorsString()
+                    if (!reason) reason = notChanged.why(what)
                 } catch (err) {
-                    reason = String(err && err.message ? err.message : err)
+                    reason = notChanged.why(what, err)
                 } finally {
                     ec.message.clearErrors()
                     ec.message.popErrors()
@@ -335,7 +361,6 @@ along with this software (see the LICENSE.md file). If not, see
                 if (reason) {
                     failedCount++
                     failures.push(id + ' ' + reason)
-                    ec.logger.warn(`Projects bulk ${action}: ${id} skipped: ${reason}`)
                 } else doneCount++
             }
             message = ec.resource.expand('${count} projects changed', '', {count: doneCount}) + (failedCount ? ec.resource.expand('; ${count} skipped: ${reasons}', '',

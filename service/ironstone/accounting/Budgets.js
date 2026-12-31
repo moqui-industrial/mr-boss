@@ -98,7 +98,9 @@ function budgets(p) {
     const owners = organizations(scope)
     const query = () => {
         let query = searched(
-            find("mantle.other.budget.Budget").condition("organizationPartyId", "in", owners.length ? owners : ["_DENIED_"]),
+            policy.lib
+                .checkedFind("mantle.other.budget.Budget")
+                .condition("organizationPartyId", "in", owners.length ? owners : ["_DENIED_"]),
             ["budgetId", "description"],
             p.text
         )
@@ -265,6 +267,8 @@ function budgetDetail(p) {
         revisionText:
             revisionNumber == null ? "Draft" : revisionNumber === 0 ? "As approved" : "As of revision " + revisionNumber,
         canEdit: !!c.budgetEdit && statusId === "BudgetDraft",
+        // what the approval names
+        recordRevision: amounts.recordRevision || null,
         canApprove: !!c.budgetApprove && statusId === "BudgetDraft",
         // why not, for one who wrote it
         approveRefusal:

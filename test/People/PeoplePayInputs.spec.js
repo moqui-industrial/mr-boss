@@ -1,13 +1,15 @@
 // People's hours for pay and pay adjustments screens (impl-people P24; design-people §6 HoursForPay, §8 PayAdjustments): the payroll
 // operator's one html render of HoursForPay with Ines's employment opened after her period was prepared (her approved hours,
 // payable and prepared, Prepare inputs and Resolve a day, her timesheet linked), the payroll approver's one html render of
-// PayAdjustments' To decide with the payroll operator's adjustment waiting (its amount, Approve and Refuse), and the
+// PayAdjustments' To decide with the payroll operator's adjustment waiting (its amount, Approve and Refuse), its approval at the
+// revision listed alone, and the
 // choices P24 adds (the pay groups of hours for pay, for payroll and for a manager whose report is paid in one, a group's periods,
 // and an employment's advances), each with a selected value that is not on the page. Mantle's rules (each input once, the time
 // basis, the worker invoice, the source guards, the adjustment's approval) are Mantle's PayInputs; the access case (preparing and
 // adjusting payroll's, HR refused with the same parameters, Services' group missing to Retail's payroll, the screens) is
 // PeoplePayrollAccess's. The usable-when walk is the acceptance PeoplePayInputsUsable. Run: ./moq test mr-boss --spec PeoplePayInputs
 const lib = ec.resource.script("component://mr-boss/test/People/PeopleSpecLib.js")
+const links = ec.resource.script("component://mr-boss/test/LinksLib.js")
 const {ids, users, asUser, system, invoke, page, deviceRequest} = lib
 const S = "mantle.humanres.PayrollInputServices."
 const choices = "ironstone.people.ContextServices.get#Choices"
@@ -196,12 +198,21 @@ feature(
                 signedInAgo(6)
                 return page("Payroll/PayAdjustments/approveSelected", {show: "decide", selectedIds: payrollInputId})
             }).errors.join(" ")
+            // who made it does not decide it, and is told why not in words
+            const toldMaker = asUser(users.payroll, () => {
+                ec.message.clearAll()
+                page("Payroll/PayAdjustments/approveSelected", {show: "decide", selectedIds: payrollInputId})
+                const told = Array.from(ec.message.messageInfos || []).map(info => String(info.message))
+                ec.message.clearAll()
+                return told
+            })
             const {statusId} = ec.entity.find("mantle.humanres.payroll.PayrollInput").condition({payrollInputId}).disableAuthz().one()
             return {
                 status: rendered.status,
                 errors: rendered.errors,
                 problems,
                 unconfirmed: [unconfirmed.includes("Confirm it is you"), statusId],
+                toldMaker,
                 adjusted: state.adjustment.statusId,
                 payrollGroups: values(
                     options(users.payroll, {choice: "hoursGroups", term: "zzz no match", selected: state.group})
@@ -227,12 +238,14 @@ feature(
                 hrAdvances: values(options(users.hr, {choice: "payAdvances", partyRelationshipId: employmentId})).length
             }
         },
-        then({status, errors, problems, unconfirmed, adjusted, payrollGroups, managerGroups, hrGroups, periods, advances, hrAdvances}) {
+        then({status, errors, problems, unconfirmed, toldMaker, adjusted, payrollGroups, managerGroups, hrGroups, periods, advances, hrAdvances}) {
             status == 200
             errors == []
             problems == []
             adjusted == "PinProposed"
             unconfirmed == [true, "PinProposed"]
+            toldMaker.length == 1 && toldMaker[0].startsWith("0 adjustments approved; not approved: ")
+            !/server's log|Error|[A-Z]_[A-Z]+:/.test(toldMaker[0])
             payrollGroups == [state.group]
             managerGroups
             hrGroups == 0
@@ -242,3 +255,54 @@ feature(
         }
     }
 )
+
+feature("an adjustment is approved at the revision that the approver's list showed: one changed since is refused, alone and among those selected", {
+    when() {
+        const asPayroll = (service, parameters) => asUser(users.payroll, () => system(() => invoke(service, parameters)))
+        const listed = id =>
+            asUser(users.payApprover, () => system(() => invoke(S + "find#Adjustments", {show: "decide"}))).adjustments.find(
+                row => row.payrollInputId === id
+            )
+        const now = id => {
+            const input = ec.entity.find("mantle.humanres.payroll.PayrollInput").condition({payrollInputId: id}).disableAuthz().one()
+            return input.statusId + " " + input.amount.toString()
+        }
+        const decides = (path, parameters) =>
+            asUser(users.payApprover, () => links.told("apps/People/Payroll/PayAdjustments/" + path, {show: "decide", ...parameters}))
+        const [changed, other] = ["150", "80"].map(
+            amount =>
+                asPayroll(S + "store#Adjustment", {
+                    partyRelationshipId: employmentId,
+                    payrollComponentId: state.bonus,
+                    inputDate: "2026-03-11",
+                    amount,
+                    reason: "Spec revision"
+                }).payrollInputId
+        )
+        const before = [listed(changed), listed(other)]
+        const [{revision}] = before
+        asPayroll(S + "store#Adjustment", {payrollInputId: changed, expectedRevision: revision, amount: "900", reason: "More"})
+        const approve = row =>
+            decides("decideAdjustment", {
+                payrollInputId: row.payrollInputId,
+                decision: "approve",
+                recordRevision: row.revision
+            })
+        // told, no error: the page is drawn again with what it is now
+        const alone = approve(before[0])
+        const afterAlone = now(changed)
+        const selected = decides("approveSelected", {selectedIds: before.map(row => row.leadInputId + "@" + row.revision).join(",")})
+        const together = [now(changed), now(other)]
+        // looked at again, it is approved as it is now
+        const again = approve(listed(changed))
+        return {alone, afterAlone, selected, together, again, last: now(changed)}
+    },
+    then({alone, afterAlone, selected, together, again, last}) {
+        alone == ["This adjustment changed since it was read; open it again"]
+        selected == ["1 adjustment approved; not approved: Ines Varga: This adjustment changed since it was read; open it again"]
+        afterAlone == "PinProposed 900"
+        together == ["PinProposed 900", "PinApproved 80"]
+        again == ["Adjustment approved"]
+        last == "PinApproved 900"
+    }
+})
