@@ -99,6 +99,10 @@ feature("Returns: the user's organizations and customers only, and closed to the
     then({agent, services, reader, awaiting}) {
         agent.returnRows.some(row => row.returnId == state.returnId && row.customerReference == "JQP-CSRS-1")
         !services.returnRows.some(row => row.returnId == state.returnId)
+        // the count is of the returns listed
+        agent.returnRowsCount == agent.returnRows.length
+        services.returnRowsCount == services.returnRows.length
+        awaiting.approvalCount >= awaiting.approvalRows.length
         reader.includes("PERMISSION_DENIED")
         awaiting.approvalRows.some(row => row.returnId == state.returnId && row.previewExpireText)
     }
@@ -159,6 +163,56 @@ feature("ReturnDetail's audience: settlement for F only, receipt for W only, the
         agent.rh.canReceive == false
         warehouse.rh.canReceive == warehouse.rh.settlementRequired
         agent.shipmentRows.length == 1
+    }
+})
+
+feature("a return's assignees are the user's teams, and who has the return at hand already", {
+    when() {
+        const choices = parameters =>
+            asUser(users.agent, () =>
+                Array.from(
+                    invoke(
+                        "ironstone.customerservice.AccessServices.get#Choices",
+                        Object.assign(
+                            {appRoot: "CustomerService", choice: "returnAssignees", selected: "EX_JOHN_DOE"},
+                            parameters
+                        )
+                    ).options
+                ).map(row => row.value)
+            )
+        const before = choices({returnId: state.returnId})
+        // the return given to somebody outside the teams, and back
+        const PARTY = "mantle.order.return.ReturnParty"
+        const assignees = partyId => ec.entity.find(PARTY).condition({returnId: state.returnId, roleTypeId: "Assignee", partyId})
+        const [assignee] = system(() =>
+            Array.from(ec.entity.find(PARTY).condition({returnId: state.returnId, roleTypeId: "Assignee"}).list())
+        ).map(row => row.partyId)
+        system(() => {
+            assignees(assignee).updateAll({thruDate: ec.user.nowTimestamp})
+            ec.entity
+                .makeValue(PARTY)
+                .setAll({
+                    returnId: state.returnId,
+                    partyId: "EX_JOHN_DOE",
+                    roleTypeId: "Assignee",
+                    fromDate: ec.user.nowTimestamp
+                })
+                .setSequencedIdPrimary()
+                .create()
+        })
+        try {
+            return {before, named: choices({returnId: state.returnId}), other: choices({})}
+        } finally {
+            system(() => {
+                assignees("EX_JOHN_DOE").deleteAll()
+                assignees(assignee).updateAll({thruDate: null})
+            })
+        }
+    },
+    then({before, named, other}) {
+        !before.includes("EX_JOHN_DOE") && before.length > 0
+        named.includes("EX_JOHN_DOE")
+        !other.includes("EX_JOHN_DOE")
     }
 })
 
